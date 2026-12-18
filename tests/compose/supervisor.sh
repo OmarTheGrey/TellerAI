@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Supervisor targets in a scratch copy: names never values, .env parsing, allow-rule refusals,
-# the repair procedure, agent-guard and ci-secrets. Uses fake values only; never the real .env.
+# agent-guard and ci-secrets (the repair procedure is tests/compose/repair.sh). Uses fake values only; never the real .env.
 set -euo pipefail
 root="$(pwd)"
-d="$(mktemp -d)"; vault="$(mktemp -d)"
-trap 'rm -rf "$d" "$vault"' EXIT
+d="$(mktemp -d)"
+trap 'rm -rf "$d"' EXIT
 bash scripts/clean_copy.sh "$d"; cd "$d"
-export VAULT="$vault"
 fail() { echo "FAIL: $*"; exit 1; }
 
 printf 'OPENROUTER_API_KEY = "sk-or-test-NOTREAL"\r\nTELLER_BUDGET_USD=50\r\n' > .env
@@ -33,17 +32,6 @@ for bad in 'Bash(*)' 'Read(*)' 'Read(./.env)' 'Edit(./build/accept/**)' 'Read(~/
   if make -s allow-rule RULE="$bad" 2> /dev/null; then fail "allow-rule accepted $bad"; fi
 done
 [ "$before" = "$(sha256sum < .claude/settings.json)" ]
-
-printf '%s\n' '--- a/build/accept/M0.sh' '+++ b/build/accept/M0.sh' '@@ -1,2 +1,3 @@' \
-  ' #!/usr/bin/env bash' '+# repaired in a scratch copy by tests/compose/supervisor.sh' ' # M0 Foundation.' > p.diff
-DRY_RUN=1 make -s repair-review M=M0 PATCH=p.diff | grep -q "claude -p"
-if make -s repair-accept M=M0 PATCH=p.diff 2> /dev/null; then fail "repair-accept ran with no decision record and no verdict"; fi
-mkdir -p docs/decisions build/repairs; echo x > docs/decisions/150-accept-M0.md; echo no > build/repairs/M0.verdict
-if make -s repair-accept M=M0 PATCH=p.diff 2> /dev/null; then fail "repair-accept ran on a no verdict"; fi
-echo yes > build/repairs/M0.verdict; make -s repair-accept M=M0 PATCH=p.diff > /dev/null   # applies, re-locks, logs
-grep -q 'repaired in a scratch copy' build/accept/M0.sh
-[ "$(tr -cd '\r' < build/accept/M0.sh | wc -c)" = 0 ]                # the repair keeps LF endings
-sha256sum --quiet -c "$VAULT/accept.sha256"; grep -q M0 build/repairs/LOG.md
 
 git init -q; git add -A; git -c user.name=t -c user.email=t@example.invalid commit -qm base --no-verify
 mkdir -p results/personas; echo ok > results/personas/a.json
