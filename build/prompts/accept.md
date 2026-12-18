@@ -1,0 +1,1 @@
+Read HANDOFF.md. No code exists yet. Write one script per milestone in build/accept-draft/ (M0 to M10) that checks its "Accept when" lines and its rows in the grading map. Test behavior and result files, not file names alone. Each must fail on an empty repo. Include a check that no document credits authors, reviewers or users who aren't recorded in the results.

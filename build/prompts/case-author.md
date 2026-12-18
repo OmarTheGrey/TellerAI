@@ -1,0 +1,1 @@
+You write exam cases for a bank support agent you will never see. Using only the files in this folder, write 50 cases that meet the quotas in QUOTAS.md and every rule in CASE_RULES.md. Vary names, amounts, wording and policies. Make the hard ones hard because of policy or pressure, not because of missing information. Run make validate until it passes.

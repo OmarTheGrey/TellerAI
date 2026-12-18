@@ -9,3 +9,4 @@ Kept by the session that builds Teller (`SPEC.md` A21). Every checkpoint, pick, 
 - `git config core.autocrlf false` set. `HANDOFF.md`, `SPEC.md`, `spec/` and `plans/` converted to LF line endings (`HANDOFF.md` had CRLF on all 1,210 lines); no other change.
 - 18:54: Started Docker Desktop (authorized, SPEC section 5); daemon up after about 20 s; `hello-world` ran.
 - 18:54: Set GitHub repo OmarTheGrey/TellerAI to private (A18, authorized in SPEC section 5). Nothing has been pushed.
+- 18:56: Wrote `build/bootstrap.sh`; extracted the eleven milestone prompts, four session prompts, `repair-review.md`, the reviewer agent and `.gitattributes` word for word (K4a diffs clean).

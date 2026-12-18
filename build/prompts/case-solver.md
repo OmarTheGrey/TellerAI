@@ -1,0 +1,1 @@
+For each file in cases/, act as the bank's agent. Read only the customer script, the tools and the policies. Work out the correct calls and parameters and write them to solutions/. Use only the files in this folder. If a case is ambiguous, say so.
