@@ -32,7 +32,7 @@ Those in `plans/README.md`, plus:
 2. **An instructor's case with a typo in a tool name:** expected: one line saying which name is wrong and the nearest real one, well inside the five minutes. Task 3.
 3. **A claim whose source files changed after the report was written:** expected: `make reproduce` prints a different value and says the report is stale, not a silent match. Task 2.
 4. **A number typed by hand into the report:** expected: `make report-check` fails on it. Task 1.
-5. **The demo machine with no key, a failing model, or OpenRouter down:** expected: a clear message naming the missing key; a failing model falls back to the second family's model; OpenRouter itself down gives a message that says so. Task 3.
+5. **The demo machine with no key, a failing model, or OpenRouter down:** expected: a clear message naming the missing key; a failing snapshot falls back to the fallback snapshot; OpenRouter itself down gives a message that says so. Task 3.
 
 ## Part A: the held-out run (`bash scripts/heldout.sh final`)
 

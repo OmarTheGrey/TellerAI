@@ -124,20 +124,20 @@ Each checkpoint is decided by the state of the repo, not by what happened last, 
 2. If it fails, the session writes `build/WAITING.md`, tells Omar what is missing, and ends its turn. This is the only wait that depends on Omar. No paid milestone starts without both.
 3. If it succeeds, `make checkpoint-m0` runs once: `models-pick`, then `ci-secrets`. It records that it ran in `build/state/`.
 
-`make models-pick` lists the models OpenRouter offers (`GET https://openrouter.ai/api/v1/models`), groups them by the vendor part of the ID, and writes LiteLLM IDs (`openrouter/<vendor>/<model>`) to `.env` by this rule (A19, A22). Here "provider" means a vendor family on OpenRouter: the agent provider is `anthropic`, the second provider is `openai`.
+`make models-pick` writes the fixed assignment below (A19, A22) after checking each ID against OpenRouter's public model list (`GET https://openrouter.ai/api/v1/models`): it must exist and list `tools` among its supported parameters. It then sends each one tiny request through the key. If any check fails it writes nothing and says which ID failed; the session then records the problem in `build/NEEDS_INPUT.md` rather than substituting another model.
 
-| Variable | Rule |
+| Variable | Model (LiteLLM ID) |
 | --- | --- |
-| `TELLER_MODEL_STRONG` | The agent provider's current mid-tier general model. The agent provider is Anthropic if it is reachable, otherwise the first provider that is |
-| `TELLER_MODEL_CHEAP` | The agent provider's smallest current model |
-| `TELLER_MODEL_FALLBACK` | The second provider's mid-tier model; with one provider, the cheap model |
-| `TELLER_MODEL_USER_SIM` | The second provider's smallest current model. Never changed afterwards |
-| `TELLER_MODEL_JUDGE` | The second provider's most capable general model, so the judge and the agent differ in family |
-| `TELLER_MODEL_REFLECTION` | Same as strong |
-| `TELLER_MODELS_COMPARE` | Strong, cheap, and the second provider's mid-tier model |
-| `TELLER_MODEL_LABELERS` | Three models, none of them the judge: strong, the agent provider's most capable model, and the second provider's mid-tier model |
+| `TELLER_MODEL_STRONG` | `openrouter/deepseek/deepseek-v4.1-flash` |
+| `TELLER_MODEL_CHEAP` | `openrouter/deepseek/deepseek-v4.1-flash` |
+| `TELLER_MODEL_REFLECTION` | `openrouter/deepseek/deepseek-v4.1-flash` |
+| `TELLER_MODEL_FALLBACK` | `openrouter/deepseek/deepseek-v4.1-flash-1017` |
+| `TELLER_MODEL_USER_SIM` | `openrouter/deepseek/deepseek-v4.1-flash-1017`. Never changed afterwards |
+| `TELLER_MODEL_JUDGE` | `openrouter/deepseek/deepseek-v4.1-flash-1214` |
+| `TELLER_MODELS_COMPARE` | All three snapshots, in the order above |
+| `TELLER_MODEL_LABELERS` | `openrouter/deepseek/deepseek-v4.1-flash` and `openrouter/deepseek/deepseek-v4.1-flash-1017`: two, because the third snapshot is the judge |
 
-Before writing, `models-pick` makes one tiny request to each picked model through the key and drops any that fails, so a model the account can't use is never picked. With only one reachable provider: the judge and the simulated customer use different models from that provider, the third comparison model is its most capable one, the labellers are three of its models other than the judge, and the report states that the judge and the agent share a provider. The picks and the list they were chosen from go in `docs/decisions/101-model-ids.md`; decision record 004 later cites it.
+The assignment, the catalogue entries it was checked against (ID, `canonical_slug`, prices) and the date go in `docs/decisions/101-model-ids.md`; decision record 004 later cites it.
 
 `make ci-secrets` uploads the keys and model IDs from `.env` to the repo's GitHub Actions secrets. It sets `TELLER_CI_BUDGET_USD` to the amount the main ledger reserves for the CI rows, so CI spend stays inside the ceiling. After each CI run that spent money, `make ci-ledger` copies its spend into the main ledger.
 

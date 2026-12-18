@@ -41,7 +41,7 @@ Those in `plans/README.md`, plus:
 | `src/teller/recorded/keys.py`, `store.py`, `app.py` | Request key, recording file, replay endpoint |
 | `scripts/check.sh` | What `make check` runs inside the image |
 | `scripts/budget.py`, `scripts/budget_rows.yaml` | Ledger and rows |
-| `scripts/supervisor/*.sh`, `models_pick.py`, `model_tiers.yaml` | Checkpoint targets |
+| `scripts/supervisor/*.sh`, `models_pick.py`, `models.yaml` | Checkpoint targets |
 | `scripts/clean_copy.sh` | Copy tracked and unignored files to a folder |
 | `.gitleaks.toml`, `scripts/install_hooks.sh` | Secret scanning |
 | `.github/workflows/pr.yml` | CI |
@@ -459,16 +459,16 @@ Standard library plus PyYAML. Appends are single `write` calls of one line.
 ### Task 8: Supervisor targets
 
 **Files:**
-- Create: `scripts/supervisor/ready.sh`, `env_check.sh`, `env_set.sh`, `models_pick.py`, `model_tiers.yaml`, `ci_secrets.sh`, `checkpoint_m0.sh`, `ci_ledger.sh`, `allow_rule.sh`, `repair_review.sh`, `repair_accept.sh`, `ci_push.sh`, `publish.sh`, `agent_guard.sh`, `tests/supervisor/test_models_pick.py`, `tests/compose/supervisor.sh`
+- Create: `scripts/supervisor/ready.sh`, `env_check.sh`, `env_set.sh`, `models_pick.py`, `models.yaml`, `ci_secrets.sh`, `checkpoint_m0.sh`, `ci_ledger.sh`, `allow_rule.sh`, `repair_review.sh`, `repair_accept.sh`, `ci_push.sh`, `publish.sh`, `agent_guard.sh`, `tests/supervisor/test_models_pick.py`, `tests/compose/supervisor.sh`
 - Modify: `Makefile` (one target per script, named as in `spec/01-contracts.md` section 18)
 
 **Interfaces:**
 - Produces:
   - `make ready`: host tools only. Exit 0 when `.env` has a value for `TELLER_BUDGET_USD` and for at least one of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `XAI_API_KEY`. Prints names only.
   - `scripts/supervisor/env_set.sh KEY VALUE`: sets or adds one line in `.env`; prints nothing.
-  - `group_by_vendor(models: list[dict]) -> dict[str, list[ModelInfo]]` in `models_pick.py`: OpenRouter's model list to providers, IDs prefixed `openrouter/`.
-  - `pick(available: dict[str, list[ModelInfo]], tiers: dict) -> dict[str, str]` in `models_pick.py`, where `ModelInfo` has `id`, `created`. Returns the eight variables of `spec/04-runbook.md` section 4. Raises `CannotClassify(model_id)` when no tier pattern fits.
-  - `make models-pick`: lists OpenRouter's models (`GET https://openrouter.ai/api/v1/models`), groups them into providers by the vendor part of each ID (`anthropic/claude-…` → `anthropic`), calls `pick`, probes each picked model with one tiny request, writes LiteLLM IDs `openrouter/<id>` with `env_set.sh`, and writes `docs/decisions/101-model-ids.md` with each model's `canonical_slug` and the date (`SPEC.md` A22).
+  - `scripts/supervisor/models.yaml`: the fixed assignment in `spec/04-runbook.md` section 4, variable to OpenRouter ID.
+  - `assign(catalogue: list[dict], wanted: dict[str, str]) -> dict[str, str]` in `models_pick.py`: checks every wanted ID is in OpenRouter's catalogue and lists `tools` in `supported_parameters`; returns the variables with LiteLLM IDs (`openrouter/<id>`, comma-joined for the two list variables). Raises `MissingModel(model_id, reason)` otherwise. Never substitutes another model.
+  - `make models-pick`: fetches the catalogue (`GET https://openrouter.ai/api/v1/models`), calls `assign`, probes each distinct model with one tiny request, then writes with `env_set.sh` and writes `docs/decisions/101-model-ids.md` (IDs, `canonical_slug`, prices, date). Writes nothing if any step fails.
   - `make allow-rule RULE=…`, `make repair-review M=… PATCH=…`, `make repair-accept M=… PATCH=…`, `make ci-push`, `make publish`, `make agent-guard DIR=…`, `make ci-secrets`, `make checkpoint-m0`, `make ci-ledger`.
   - Overrides for tests: `ENV_FILE`, `SETTINGS_FILE`, `ACCEPT_DIR`, `VAULT`, `DRY_RUN=1` (print the outward command instead of running it).
 
@@ -477,34 +477,28 @@ Standard library plus PyYAML. Appends are single `write` calls of one line.
 `tests/supervisor/test_models_pick.py`:
 
 ```python
-TWO = {"anthropic": [M("openrouter/anthropic/claude-haiku-5.5"), M("openrouter/anthropic/claude-sonnet-5.5"), M("openrouter/anthropic/claude-opus-5.5")],
-       "openai":    [M("openrouter/openai/gpt-x-mini"), M("openrouter/openai/gpt-x"), M("openrouter/openai/gpt-x-pro")]}   # made-up IDs for the test
+CAT = [{"id": i, "canonical_slug": i + "-2026", "supported_parameters": ["tools", "temperature"]}
+       for i in ("deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash-1017", "deepseek/deepseek-v4.1-flash-1214")]
+WANTED = yaml.safe_load(open("scripts/supervisor/models.yaml"))
 
-def test_group_openrouter_ids_by_vendor():
-    assert group_by_vendor([{"id": "anthropic/claude-sonnet-5.5", "created": 1}, {"id": "openai/gpt-x", "created": 1}]).keys() == {"anthropic", "openai"}
+def test_assignment_matches_runbook():
+    p = assign(CAT, WANTED)
+    assert p["TELLER_MODEL_STRONG"] == p["TELLER_MODEL_CHEAP"] == p["TELLER_MODEL_REFLECTION"] == "openrouter/deepseek/deepseek-v4.1-flash"
+    assert p["TELLER_MODEL_USER_SIM"] == p["TELLER_MODEL_FALLBACK"] == "openrouter/deepseek/deepseek-v4.1-flash-1017"
+    assert p["TELLER_MODEL_JUDGE"] == "openrouter/deepseek/deepseek-v4.1-flash-1214"
+    assert len(set(p["TELLER_MODELS_COMPARE"].split(","))) == 3
 
-def test_two_providers():
-    p = pick(TWO, TIERS)
-    assert p["TELLER_MODEL_STRONG"] == "openrouter/anthropic/claude-sonnet-5.5" and p["TELLER_MODEL_CHEAP"] == "openrouter/anthropic/claude-haiku-5.5"
-    assert p["TELLER_MODEL_USER_SIM"] == "openrouter/openai/gpt-x-mini" and p["TELLER_MODEL_JUDGE"] == "openrouter/openai/gpt-x-pro"
-    assert p["TELLER_MODEL_FALLBACK"] == "openrouter/openai/gpt-x" and p["TELLER_MODEL_REFLECTION"] == p["TELLER_MODEL_STRONG"]
-    assert p["TELLER_MODELS_COMPARE"].split(",") == ["openrouter/anthropic/claude-sonnet-5.5", "openrouter/anthropic/claude-haiku-5.5", "openrouter/openai/gpt-x"]
-
-def test_judge_is_never_a_labeller():
-    p = pick(TWO, TIERS); assert p["TELLER_MODEL_JUDGE"] not in p["TELLER_MODEL_LABELERS"].split(",")
-    assert len(set(p["TELLER_MODEL_LABELERS"].split(","))) == 3
-
-def test_one_provider():
-    p = pick({"anthropic": TWO["anthropic"]}, TIERS)
+def test_judge_is_never_a_labeller_nor_the_agent():
+    p = assign(CAT, WANTED)
+    assert p["TELLER_MODEL_JUDGE"] not in p["TELLER_MODEL_LABELERS"].split(",")
     assert p["TELLER_MODEL_JUDGE"] != p["TELLER_MODEL_STRONG"] and p["TELLER_MODEL_USER_SIM"] != p["TELLER_MODEL_STRONG"]
-    assert p["TELLER_MODELS_COMPARE"].split(",")[2] == "openrouter/anthropic/claude-opus-5.5"
 
-def test_newest_in_tier_wins():
-    more = {**TWO, "anthropic": TWO["anthropic"] + [M("openrouter/anthropic/claude-sonnet-5.6", created=2)]}
-    assert pick(more, TIERS)["TELLER_MODEL_STRONG"] == "openrouter/anthropic/claude-sonnet-5.6"
+def test_missing_model_is_an_error_not_a_substitute():
+    with pytest.raises(MissingModel): assign(CAT[:2], WANTED)
 
-def test_unknown_family_is_an_error_not_a_guess():
-    with pytest.raises(CannotClassify): pick({"anthropic": [M("openrouter/anthropic/claude-mystery-9")]}, TIERS)
+def test_model_without_tool_support_refused():
+    no_tools = [dict(c, supported_parameters=["temperature"]) if c["id"].endswith("1214") else c for c in CAT]
+    with pytest.raises(MissingModel): assign(no_tools, WANTED)
 ```
 
 `tests/compose/supervisor.sh`, in a scratch copy:
@@ -532,7 +526,7 @@ echo "ok: supervisor targets"
 
 - [ ] **Step 3: Implement**
 
-- `model_tiers.yaml` maps name patterns to small, mid and top for each vendor on OpenRouter. Anthropic: `haiku` small, `sonnet` mid, `opus` and `fable` top. For OpenAI, write the patterns from OpenRouter's model list at the time, and note them in the decision record. Models whose ID marks them as not general chat models (embedding, image, audio, `:free` variants) are skipped before classifying.
+- `models.yaml` holds exactly the runbook's table. The probe request uses the configured client in live mode with a one-cent reservation from the budget ledger.
 - `allow_rule.sh` refuses a rule whose argument is only `*`, and any rule naming `.env`, `.teller`, `build/accept` or `evals/splits`. It appends a line to `build/SUPERVISOR_LOG.md`.
 - `repair_review.sh` starts `claude -p` with `build/prompts/repair-review.md` and the three texts, allowing only the Read tool, and writes the first word of the reply to `build/repairs/<M>.verdict`.
 - `ci_push.sh` pushes to `build/ci-<milestone>-<short commit>`, waits for the run, writes `docs/evidence/ci/<milestone>.json` in the shape in `spec/01-contracts.md` section 10.
