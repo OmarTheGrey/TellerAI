@@ -1,0 +1,33 @@
+# Every number in HANDOFF "Orchestration limits", "Context budget" and the tool runtime table
+# (contracts section 2). Read only through teller.config.Settings; no limit appears in code.
+
+orchestration:
+  tool_calls_per_turn: 40          # then escalate
+  tool_calls_per_conversation: 80  # then escalate
+  identical_calls: 3               # the same call with the same arguments: stop the loop, replan
+  replans_per_step: 2              # then escalate
+  model_call_s: 45                 # then retry once, then the fallback model
+  model_retries: 1
+  turn_s: 120                      # customer turn time: escalate
+  spend_per_conversation_usd: 0.05 # set from the M1 pilot's measured cost (docs/cost-projection.md)
+
+context_budget:                    # tokens per model call
+  total_input: 16000
+  instructions_and_policy: 3000
+  plan_and_state: 2000
+  facts: 4000
+  recent_turns: 4000
+  lessons_and_exemplars: 1500
+  tool_schemas: 1500
+
+tool_runtime:
+  read_timeout_s: 5
+  write_timeout_s: 10
+  max_tries: 3                     # only when the error is retryable
+  retry_base_s: 0.25               # randomized, growing waits between tries
+  retry_max_s: 2.0
+  breaker_failures: 5              # failures within the window open the breaker
+  breaker_window_s: 60
+  breaker_open_s: 30
+  gate_token_ttl_s: 60
+  max_result_chars: 20000          # longer results are truncated and flagged

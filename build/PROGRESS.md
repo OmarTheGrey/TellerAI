@@ -43,3 +43,9 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ## M1 Tools and baselines (plans/02-m1-tools-baselines.md)
 
 ### [x] Task 1: Catalogue, input models, result envelope, error mapping
+
+### [x] Task 2: Bank server and worlds
+
+- Parity, worlds and token tests in `make check`; `tests/compose/bank_restart.sh` passes against the stack (Postgres, streamable HTTP).
+
+### [x] Task 3: Tool runtime

@@ -58,9 +58,43 @@ services:
     <<: *placeholder
     networks: [back]
 
-  # The bank server: back network only, no host port.
+  # The bank server (mcp_server/): back network only, no host port. Non-root, read-only disk, no
+  # added privileges, memory and CPU limits (contracts section 17). Worlds live in Postgres.
   mcp-bank:
-    <<: *placeholder
+    build:
+      context: .
+      dockerfile: mcp_server/Dockerfile
+    image: teller-mcp-bank
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: teller
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/teller-secrets/postgres_password
+      TELLER_GATE_KEY_FILE: /run/teller-secrets/gate_hmac_key
+    volumes:
+      - secrets:/run/teller-secrets:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 20s
+    depends_on:
+      init-secrets:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
     networks: [back]
 
   simulator:
@@ -161,6 +195,27 @@ services:
       - dev-venv:/work/.venv
       - dev-uv-cache:/root/.cache/uv
     networks: [front, back]
+
+  # The dev toolbox plus the local secrets, for the targets that talk to the running bank server
+  # (break-probe, mcp-latency). .env stays masked. Never used for tests.
+  dev-bank:
+    build:
+      context: docker
+      dockerfile: dev.Dockerfile
+    image: teller-dev
+    profiles: [tools]
+    working_dir: /work
+    environment:
+      TELLER_GATE_KEY_FILE: /run/teller-secrets/gate_hmac_key
+      TELLER_BANK_URL: http://mcp-bank:8080
+      PYTHONPATH: /work
+    volumes:
+      - .:/work
+      - /dev/null:/work/.env:ro
+      - dev-venv:/work/.venv
+      - dev-uv-cache:/root/.cache/uv
+      - secrets:/run/teller-secrets:ro
+    networks: [back]
 
 networks:
   front: {}
