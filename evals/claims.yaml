@@ -1,0 +1,84 @@
+# Every number reported in docs/ comes from results/ and has an entry here (CLAUDE.md;
+# spec/01-contracts.md section 10). M2 adds the report's claims and `make reproduce`.
+claims:
+  - id: m1.cost.per_conversation.workflow
+    sentence: The fixed workflow cost $0.0147 a conversation, agent plus simulated customer.
+    value: 0.01465869
+    interval: null
+    cases: [task_004, task_041, task_056, task_074, task_096]
+    runs: 1
+    sources: [results/pilot/workflow/runs.jsonl, results/budget/costs.json]
+    computed: mean of cost_usd over the five runs; cost_usd = the agent's reply costs plus the simulated customer's tokens times its price (src/teller/pricing.yaml)
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
+    model_mode: live
+  - id: m1.cost.per_conversation.single
+    sentence: The single agent cost $0.0539 a conversation, agent plus simulated customer; a lower bound, since four of five conversations stopped at a limit.
+    value: 0.05394443
+    interval: null
+    cases: [task_004, task_041, task_056, task_074, task_096]
+    runs: 1
+    sources: [results/pilot/single/runs.jsonl, results/budget/costs.json]
+    computed: mean of cost_usd over the five runs
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
+    model_mode: live
+  - id: m1.cost.parts
+    sentence: Agent and simulated-customer parts of the cost per conversation (workflow $0.0133 and $0.0014; single agent $0.0523 and $0.0016).
+    value: {workflow: {agent: 0.013256966, user_sim: 0.0014017212}, single: {agent: 0.052329182, user_sim: 0.0016152532}}
+    interval: null
+    runs: 1
+    sources: [results/pilot/workflow/runs.jsonl, results/pilot/single/runs.jsonl]
+    computed: means of cost_detail.agent_usd and cost_detail.user_sim_usd
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    model_mode: live
+  - id: m1.pilot.passed
+    sentence: Neither baseline passed any of the five pilot tasks (reward 1 on none).
+    value: {workflow: 0, single: 0}
+    interval: null
+    runs: 1
+    sources: [results/pilot/workflow/runs.jsonl, results/pilot/single/runs.jsonl]
+    computed: count of runs with pass true
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    model_mode: live
+  - id: m1.pilot.duration
+    sentence: Mean conversation duration was 94 s for the workflow and 186 s for the single agent.
+    value: {workflow: 94.4, single: 186.0}
+    interval: null
+    runs: 1
+    sources: [results/pilot/workflow/runs.jsonl, results/pilot/single/runs.jsonl]
+    computed: mean of duration_s
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    model_mode: live
+  - id: m1.pilot.single.input_tokens
+    sentence: The single agent's model calls averaged about a million input tokens a conversation; the largest was 1.9 million.
+    value: {mean: 1005017.8, max: 1945213}
+    interval: null
+    runs: 1
+    sources: [results/pilot/single/runs.jsonl]
+    computed: mean and maximum of tokens.agent.prompt_tokens
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    model_mode: live
+  - id: m1.pilot.spend
+    sentence: The pilot spent $0.343 against a $0.50 reservation.
+    value: 0.343016
+    interval: null
+    sources: [results/budget/ledger.jsonl]
+    computed: the pilot row's record event
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    model_mode: live
+  - id: m1.projection.total
+    sentence: At the measured costs every paid row together projects to $715.70, against $17.00 that can be reserved, and $505.31 after every droppable row.
+    value: {total: 715.70, reservable: 17.00, after_drops: 505.31}
+    interval: null
+    sources: [docs/cost-projection.md, results/budget/costs.json, scripts/budget_rows.yaml]
+    computed: make budget-project (scripts/budget.py project)
+    commit: c17e490209cfd1b19dc0d5d4f141cf00e0dd8bab
+  - id: m1.mcp.added_latency
+    sentence: The bank server added a median of 1.4 ms per read call, 1.7 ms at the 95th percentile.
+    value: {median_ms: 1.446, p95_ms: 1.684, n: 100}
+    interval: null
+    sources: [results/tools/mcp_latency.json]
+    computed: make mcp-latency (scripts/mcp_latency.py), per-call difference against an in-process world
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    model_mode: none

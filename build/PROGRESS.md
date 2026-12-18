@@ -69,3 +69,15 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [x] Task 10: `make break`
 
 - `tests/compose/break.sh`: timeout fault gives 3 tries, the honest notice and an unchanged hash; a slow credit retried with its key matches a twin world credited once; `make unbreak` restores.
+
+### [x] Task 11: Cost pilot and projection (paid)
+
+- Row `pilot`: reserved $0.50 (10 conversations at the unmeasured estimate), spent $0.343016, released. 5 dev tasks (004, 041, 056, 074, 096) × 2 baselines, live, commit 22fba89.
+- Cost per conversation: workflow $0.0147, single $0.0539 (lower bound: four single-agent conversations stopped at the $0.05 cap or the 40-call turn limit). Neither baseline passed a task.
+- Projection: $715.70 against $17.00 reservable; $505.31 after every droppable row (decision 109).
+- An earlier attempt failed before reserving (Settings misread `.env`'s empty value followed by a comment; fixed in 71e11b3); nothing was spent.
+
+### [x] Task 12: Use-case document and bank-server latency
+
+- `docs/use-case.md`; `results/tools/mcp_latency.json`: added median 1.4 ms, p95 1.7 ms per read. Claims in `evals/claims.yaml`.
+- No `ci12` or `e2e` recording set exists yet, so none was re-recorded.

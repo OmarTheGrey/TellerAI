@@ -1,0 +1,23 @@
+{
+  "added": {
+    "median_ms": 1.446,
+    "p95_ms": 1.684
+  },
+  "calls": [
+    "get_user_information_by_id",
+    "get_credit_card_accounts_by_user",
+    "get_current_time"
+  ],
+  "direct": {
+    "median_ms": 0.09,
+    "p95_ms": 0.166
+  },
+  "measured_at": "2026-12-18",
+  "n": 100,
+  "transport": "one MCP session reused for all calls; dev-bank and mcp-bank containers on the compose back network, same host",
+  "via_mcp": {
+    "median_ms": 1.551,
+    "p95_ms": 1.781
+  },
+  "what": "added latency of a read through the bank server (runtime, MCP streamable HTTP, Postgres-backed world) against the same call on an in-process world"
+}

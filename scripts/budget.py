@@ -450,7 +450,7 @@ def cmd_project(args: argparse.Namespace) -> int:
         n = remaining(spec, dropped_n, name)
         usd = n * per
         total += usd
-        unit = f" {spec['unit']}s" if spec.get("unit") else ""
+        unit = f" (unit: {spec['unit']})" if spec.get("unit") else ""
         lines.append(
             f"| {name} | {spec['system']} | {n}{unit} | {per:.4f} | {usd:.2f} | {basis} | "
             f"{'yes' if spec.get('protected') else 'no'} | {spec.get('drop_rank') or '-'} |"
