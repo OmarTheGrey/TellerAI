@@ -1,5 +1,6 @@
 # Container paths live here, never on a make or shell command line, so Git Bash can't rewrite them.
 # Every image is pinned to an exact tag plus digest; the comment beside it records the digest.
+# Host ports bind to 127.0.0.1 only, so the stack is not reachable from the LAN.
 # `docker compose up --wait` with no .env and no key ends with every service healthy.
 
 x-python: &python-image
@@ -42,7 +43,7 @@ services:
     environment:
       PORT: "3000"
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
     networks: [front]
 
   api:
@@ -50,7 +51,7 @@ services:
     environment:
       PORT: "8000"
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
     networks: [front, back]
 
   worker:
@@ -93,7 +94,7 @@ services:
     image: grafana/otel-lgtm:0.42.0@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
     restart: unless-stopped
     ports:
-      - "${GRAFANA_PORT:-3001}:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health > /dev/null"]
       interval: 10s

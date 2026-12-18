@@ -11,9 +11,17 @@ for s in web api worker mcp-bank postgres lgtm simulator; do
   [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q $s)")" = healthy ]
 done
 curl -fsS "http://localhost:13001/api/health" > /dev/null             # Grafana on the overridden port
-a=$(docker compose exec -T api cat /run/teller-secrets/gate_hmac_key)
-[ -n "$a" ]
+for s in "web 3000" "api 8000" "lgtm 3000"; do                        # host ports bind to loopback only
+  set -- $s
+  case "$(docker compose port "$1" "$2" | tr -d '\r')" in 127.0.0.1:*) ;; *) echo "FAIL: $1 is published beyond 127.0.0.1"; exit 1 ;; esac
+done
+names="postgres_password gate_hmac_key operator_password hook_secret"
+read_all() { for n in $names; do docker compose exec -T api cat "/run/teller-secrets/$n"; echo; done; }
+first="$(read_all)"
+for v in $first; do [[ "$v" =~ ^[0-9a-f]{64}$ ]] || { echo "FAIL: a generated secret is not 64 hex characters"; exit 1; }; done
+[ "$(wc -w <<< "$first")" = 4 ]
+docker compose run --rm init-secrets > /dev/null 2>&1                  # running the generator again...
 docker compose restart api > /dev/null
-[ "$a" = "$(docker compose exec -T api cat /run/teller-secrets/gate_hmac_key)" ]   # generated once
+[ "$first" = "$(read_all)" ]                                          # ...changes nothing: generated once
 [ -z "$(docker compose port mcp-bank 8080 2> /dev/null)" ]            # the bank server has no host port
 echo "ok: stack starts healthy with no key"
