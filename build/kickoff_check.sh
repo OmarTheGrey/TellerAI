@@ -88,5 +88,9 @@ case "${1:?step}" in
       echo "set: $out"
       grep -q 'Hand-overs' build/SUPERVISOR_LOG.md
       ok K6 ;;
+  K7) grep -q 'Smoke tests' build/SUPERVISOR_LOG.md
+      grep -q 'separate session: passed' build/SUPERVISOR_LOG.md
+      grep -q 'container mount: passed' build/SUPERVISOR_LOG.md
+      ok K7 ;;
   *) echo "unknown step $1"; exit 2 ;;
 esac
