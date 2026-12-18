@@ -27,3 +27,8 @@ commit appears in `pyproject.toml`, `uv.lock` (the source path) and the installe
 
 **Cost if wrong.** A later milestone that needs another domain's data or another language pack adds
 its folder to the sparse-checkout list in `docker/dev.Dockerfile`.
+
+**Side effect on language packs.** `tau2.multilingual.runtime.list_languages()` discovers packs by
+folder, so in this checkout it returns only `en`. The repository at the pinned commit ships packs
+for `en`, `es`, `hi`, `ko`, `pt` and `zh` (section 1 is right about that); none for `ar`. The run
+language stays English, so nothing in the build needs the other packs.

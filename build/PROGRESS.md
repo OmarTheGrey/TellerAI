@@ -22,4 +22,14 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 
 ### [x] Task 9: CI
 
-### [ ] Task 10: Close the milestone
+### [x] Task 10: Close the milestone
+
+- `make check`, warm, three runs: 28 s, 30 s, 24 s (limit 120 s).
+- `make check-compose`: all five scripts print `ok:` (ci workflow, make contract, planted secret caught, supervisor targets, stack starts healthy with no key).
+- `git check-ignore build/logs/x` succeeds.
+
+## M0 decision records
+
+- `docs/decisions/102-tau2-source.md`: tau2-bench installed from a verified sparse checkout at d92229001 in the dev image, not a git URL.
+- `docs/decisions/103-hidden-tool-count.md`: 44 hidden agent tools, not 45 (contracts section 1 corrected).
+- `docs/decisions/104-budget-before-costs.md`: reservations before `costs.json` exists use a high per-conversation estimate.
