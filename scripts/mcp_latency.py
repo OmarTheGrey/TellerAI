@@ -42,7 +42,12 @@ def summarize(direct_ms: list[float], mcp_ms: list[float]) -> dict[str, Any]:
     def stats(v: list[float]) -> dict[str, float]:
         return {"median_ms": round(statistics.median(v), 3), "p95_ms": round(pct(v, 0.95), 3)}
 
-    return {"n": len(added), "direct": stats(direct_ms), "via_mcp": stats(mcp_ms), "added": stats(added)}
+    return {
+        "n": len(added),
+        "direct": stats(direct_ms),
+        "via_mcp": stats(mcp_ms),
+        "added": stats(added),
+    }
 
 
 def main() -> int:  # pragma: no cover - needs the running stack
@@ -75,7 +80,9 @@ def main() -> int:  # pragma: no cover - needs the running stack
             for i in range(N):
                 tool, args = CALLS[i % len(CALLS)]
                 call = ToolCall.make(f"l{i}", tool, args, "123")
-                meta = CallMeta(None, sign_token(key, tool, args, "123", world, time.time()), world, "123")
+                meta = CallMeta(
+                    None, sign_token(key, tool, args, "123", world, time.time()), world, "123"
+                )
                 t0 = time.perf_counter()
                 res = await rt.execute(call, meta)
                 out.append((time.perf_counter() - t0) * 1000)
@@ -93,7 +100,9 @@ def main() -> int:  # pragma: no cover - needs the running stack
         "measured_at": time.strftime("%Y-%m-%d", time.gmtime()),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    OUT.write_text(
+        json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    )
     print(json.dumps(result["added"]))
     return 0
 
