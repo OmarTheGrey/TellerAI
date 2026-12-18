@@ -21,10 +21,11 @@ _MODEL_EXACT = re.compile(r"^TELLER_MODEL[A-Z_]*=")
 
 
 def _value(raw: str) -> str:
-    raw = raw.lstrip()
-    if raw[:1] in ("'", '"'):
-        end = raw.find(raw[0], 1)
-        return raw[1:] if end < 0 else raw[1:end]
+    stripped = raw.lstrip()
+    if stripped[:1] in ("'", '"'):
+        end = stripped.find(stripped[0], 1)
+        return stripped[1:] if end < 0 else stripped[1:end]
+    # The comment rule applies before leading spaces are trimmed, so `NAME=   # note` is empty.
     return re.sub(r"\s+#.*$", "", raw).strip()
 
 

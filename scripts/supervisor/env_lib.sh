@@ -19,10 +19,14 @@ env_get() {
       gsub(/[[:space:]]+$/, "", k)
       if (k != want || found) next
       found = 1
+      raw = v
       sub(/^[[:space:]]+/, "", v)
       if (v ~ /^"/) { v = substr(v, 2); j = index(v, "\""); if (j) v = substr(v, 1, j - 1) }
       else if (v ~ /^\047/) { v = substr(v, 2); j = index(v, "\047"); if (j) v = substr(v, 1, j - 1) }
-      else { sub(/[[:space:]]+#.*$/, "", v); gsub(/[[:space:]]+$/, "", v) }
+      else {
+        # The comment rule applies before leading spaces are trimmed: `NAME=   # note` is empty.
+        v = raw; sub(/[[:space:]]+#.*$/, "", v); sub(/^[[:space:]]+/, "", v); gsub(/[[:space:]]+$/, "", v)
+      }
       val = v
     }
     END { printf "%s", val }'

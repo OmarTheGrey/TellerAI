@@ -159,3 +159,11 @@ def test_tasks_are_a_seeded_sample_of_the_dev_split() -> None:
     picked = pilot.pick_tasks(dev, 5)
     assert picked == pilot.pick_tasks(list(reversed(dev)), 5) and len(set(picked)) == 5
     assert set(picked) <= set(dev)
+
+
+def test_latency_summary_has_median_and_p95() -> None:
+    from scripts.mcp_latency import summarize
+
+    s = summarize([1.0] * 20, [3.0] * 19 + [13.0])
+    assert s["n"] == 20 and s["added"]["median_ms"] == 2.0
+    assert s["added"]["p95_ms"] > 2.0 and s["direct"]["median_ms"] == 1.0

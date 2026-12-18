@@ -17,6 +17,8 @@ CASES = {
     "export_and_single_quotes": "export A='one # two'\nB = ' spaced '\n",
     "comments_blank": "# TELLER_BUDGET_USD=999\n\n   \nC=3\n",
     "empty_value": 'TELLER_BUDGET_USD=\nD=""\n',
+    # .env.example's style: an empty value, whitespace, then a comment, is empty (decision 105).
+    "empty_then_comment": "TELLER_BUDGET_USD=    # hard stop\nA= # note\nB=#kept\n",
 }
 KEYS = ["OPENROUTER_API_KEY", "TELLER_BUDGET_USD", "A", "B", "C", "D"]
 
@@ -67,3 +69,7 @@ def test_problems_flag_hidden_model_lines_and_duplicates(text: str) -> None:
 def test_no_problems_in_a_plain_file() -> None:
     text = 'OPENROUTER_API_KEY = "x"\r\nTELLER_MODEL_STRONG=a\nTELLER_MODELS_COMPARE=a,b\n'
     assert problems(text) == []
+
+
+def test_empty_value_then_comment_is_empty() -> None:
+    assert parse(CASES["empty_then_comment"]) == {"TELLER_BUDGET_USD": "", "A": "", "B": "#kept"}
