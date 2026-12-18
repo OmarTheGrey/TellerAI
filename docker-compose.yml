@@ -1,0 +1,20 @@
+# Container paths live here, never on a make or shell command line, so Git Bash can't rewrite them.
+services:
+  # The toolbox every make target runs in. Not started by `docker compose up` (profile tools).
+  dev:
+    build:
+      context: docker
+      dockerfile: dev.Dockerfile
+    image: teller-dev
+    profiles: [tools]
+    working_dir: /work
+    volumes:
+      - .:/work
+      - dev-venv:/work/.venv
+      - dev-uv-cache:/root/.cache/uv
+      - dev-node-modules:/work/web/node_modules
+
+volumes:
+  dev-venv:
+  dev-uv-cache:
+  dev-node-modules:

@@ -1,0 +1,35 @@
+[project]
+name = "teller"
+version = "0.1.0"
+description = "Teller: a bank support agent built on tau-bench banking_knowledge"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy",
+    "pytest",
+    "pytest-xdist",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "slow: takes longer than make check allows; runs under its own target",
+    "paid: calls a paid model API; never run by make check",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+# Python only: ruff would otherwise also lint and format code blocks in the Markdown docs.
+include = ["*.py", "*.pyi"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
