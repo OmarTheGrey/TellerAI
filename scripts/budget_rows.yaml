@@ -1,0 +1,34 @@
+# Paid-run rows for scripts/budget.py (spec/01-contracts.md section 11, SPEC.md section 6).
+# drop_rank: the order rows are dropped when the projection passes the ceiling (1 goes first).
+# Protected rows are never dropped. `partial` drops only that many conversations of the row.
+# Until results/budget/costs.json exists (written in M1), a conversation is costed at
+# unmeasured_usd_per_conversation, a deliberately high estimate.
+unmeasured_usd_per_conversation: 0.05
+rows:
+  pilot:             {conversations: 10,  system: workflow, protected: true,  drop_rank: null}
+  baseline_workflow: {conversations: 120, system: workflow, protected: true,  drop_rank: null}
+  baseline_single:   {conversations: 120, system: single,   protected: true,  drop_rank: null}
+  blocked_pr:        {conversations: 120, system: multi,    protected: true,  drop_rank: null}
+  sim_record_m3:     {conversations: 320, system: single,   protected: true,  drop_rank: null}
+  m5_pilot:          {conversations: 30,  system: multi,    protected: true,  drop_rank: null}
+  ablation:          {conversations: 240, system: multi,    protected: true,  drop_rank: null}
+  models:            {conversations: 360, system: multi,    protected: false, drop_rank: 5, partial: 120, note: "drops the third model, leaving 240"}
+  gate_rerun_m6:     {conversations: 120, system: multi,    protected: true,  drop_rank: null}
+  fuzz_live:         {conversations: 50,  system: multi,    protected: false, drop_rank: 2}
+  redteam:           {conversations: 240, system: multi,    protected: true,  drop_rank: null}
+  redteam_declined:  {conversations: 120, system: multi,    protected: false, drop_rank: 3}
+  adaptive:          {conversations: 60,  system: multi,    protected: true,  drop_rank: null}
+  learning_dev:      {conversations: 240, system: multi,    protected: true,  drop_rank: null}
+  rca:               {conversations: 360, system: multi,    protected: true,  drop_rank: null}
+  gepa:              {conversations: 200, system: multi,    protected: false, drop_rank: 6}
+  sim_ab:            {conversations: 320, system: multi,    protected: true,  drop_rank: null}
+  unanswerable:      {conversations: 30,  system: multi,    protected: true,  drop_rank: null}
+  nightly_demo:      {conversations: 140, system: multi,    protected: false, drop_rank: 1}
+  personas:          {conversations: 42,  system: multi,    protected: true,  drop_rank: null}
+  rerecord_small:    {conversations: 110, system: multi,    protected: true,  drop_rank: null}
+  final:             {conversations: 720, system: multi,    protected: true,  drop_rank: null}
+  final_fifth_arm:   {conversations: 180, system: single,   protected: true,  drop_rank: null, note: "reserved only if the single agent ships"}
+  tau_heldout:       {conversations: 670, system: multi,    protected: false, drop_rank: 4}
+  examiner:          {conversations: 16,  system: multi,    protected: true,  drop_rank: null}
+  # The M0 checkpoint's one-token probe of each configured model (controller ruling, Task 8).
+  models_probe:      {conversations: 4,   system: workflow, protected: true,  drop_rank: null}

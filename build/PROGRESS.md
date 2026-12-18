@@ -16,7 +16,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 
 ### [x] Task 6: Secret scanning
 
-### [ ] Task 7: The budget ledger
+### [x] Task 7: The budget ledger
 
 ### [ ] Task 8: Supervisor targets
 

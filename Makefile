@@ -24,3 +24,7 @@ dev-image:
 # Secret scans (gitleaks from a pinned image; the repo path lives in docker-compose.yml).
 secrets-staged: ; docker compose run --rm -T gitleaks git --pre-commit --staged --redact --no-banner
 secrets-history: ; docker compose run --rm -T gitleaks git --redact --no-banner
+
+# The budget ledger (scripts/budget.py).
+budget: dev-image ; $(DEV) uv run python scripts/budget.py status
+budget-check: dev-image ; $(DEV) uv run python scripts/budget.py project && $(DEV) uv run python scripts/budget.py drop-plan
