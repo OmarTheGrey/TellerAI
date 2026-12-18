@@ -38,5 +38,48 @@ case "${1:?step}" in
       diff <(block spec/04-runbook.md '### A5: `.gitattributes`' text) .gitattributes
       crfree build/prompts .claude .gitattributes
       ok K4a ;;
+  K4b) . build/bootstrap.sh --lib
+      n=$(block HANDOFF.md "### CLAUDE.md" markdown | wc -l)
+      [ "$n" -gt 30 ]
+      diff <(block HANDOFF.md "### CLAUDE.md" markdown | sed 's|^- One test file: .*|- One test file: make test T=tests/path/test_x.py|') <(head -n "$n" CLAUDE.md)
+      grep -qx -- '- One test file: make test T=tests/path/test_x.py' CLAUDE.md
+      [ "$(sed -n "$((n + 1))p" CLAUDE.md)" = "" ]
+      diff <(block spec/04-runbook.md '### A3 and A16: `CLAUDE.md`' markdown) <(tail -n +"$((n + 2))" CLAUDE.md)
+      grep -qx '# Execution spec' CLAUDE.md
+      jq -e 'has("hooks") | not' .claude/settings.json > /dev/null
+      for r in 'Edit(./scripts/lib.sh)' 'Edit(./scripts/accept.sh)' 'Edit(./scripts/heldout.sh)' 'Edit(./scripts/milestone.sh)' \
+               'Read(./.env)' 'Read(~/.teller/**)' 'Edit(~/.teller/**)' 'Edit(./build/accept/**)' 'Edit(./evals/splits/**)' 'Bash(git push --force *)'; do
+        jq -e --arg r "$r" '.permissions.deny | index($r) != null' .claude/settings.json > /dev/null
+      done
+      jq -e '.permissions.deny | index("Edit(./scripts/build.sh)") == null' .claude/settings.json > /dev/null
+      [ "$(jq '.permissions.deny | length' .claude/settings.json)" = 10 ]    # the hand-off's 7, less build.sh, plus 4
+      for r in 'Bash(make *)' 'Bash(bash scripts/*)' 'Bash(git tag *)' 'Bash(git push origin build/*)'; do
+        jq -e --arg r "$r" '.permissions.allow | index($r) != null' .claude/settings.json > /dev/null
+      done
+      [ "$(jq '.permissions.allow | length' .claude/settings.json)" = 11 ]   # the hand-off's 9 plus 2
+      grep -q '^TELLER_BUDGET_USD= *# hard stop for all paid experiments together' .env.example
+      [ "$(grep -cE '^TELLER_(RUN_BUDGET_USD|MODELS_COMPARE|MODEL_LABELERS)=' .env.example)" = 3 ]
+      [ "$(grep -c '^TELLER_BUDGET_USD=' .env.example)" = 1 ]
+      no grep -q 'hard stop per run' .env.example
+      for a in reviewer red-teamer examiner persona query-checker; do
+        [ "$(head -1 ".claude/agents/$a.md")" = '---' ]
+        grep -q "^name: $a$" ".claude/agents/$a.md"
+        grep -q '^tools: ' ".claude/agents/$a.md"
+      done
+      for p in '^\.env$' '^build/logs/' '^\.venv/' '^node_modules/' '^\.cache/'; do grep -q "$p" .gitignore; done
+      no grep -qE '^(build/exam|build/repairs|build/reviews|results)' .gitignore
+      crfree CLAUDE.md .claude .env.example .gitignore build/config.sh
+      ok K4b ;;
+  K5) . build/config.sh
+      [ -n "$BUILD_USD_PER_RUN" ]
+      [ -n "$SOLVER_MODEL" ]
+      no test -e scripts/build.sh
+      for f in lib accept heldout milestone; do
+        bash -n "scripts/$f.sh"
+        [ "$(tr -d '\000-\177' < "scripts/$f.sh" | wc -c)" = 0 ]          # ASCII only
+      done
+      crfree scripts
+      bash build/scripts_test.sh
+      ok K5 ;;
   *) echo "unknown step $1"; exit 2 ;;
 esac

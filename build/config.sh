@@ -1,0 +1,2 @@
+BUILD_USD_PER_RUN=100
+SOLVER_MODEL=claude-sonnet-5-5
