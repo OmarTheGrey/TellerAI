@@ -39,3 +39,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### M0 review fixes (build/reviews/M0.md)
 
 - C1, I1 to I12, M2 to M5, M9 (loopback ports), M15 and M16 fixed with tests; M1, M6 to M8 and M10 to M14 deferred.
+
+## M1 Tools and baselines (plans/02-m1-tools-baselines.md)
+
+### [x] Task 1: Catalogue, input models, result envelope, error mapping

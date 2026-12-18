@@ -44,6 +44,7 @@ tau2 = { path = "/opt/tau2-bench/d92229001ad574251e4696545abcae1e74c3edaf" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "--strict-markers"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
@@ -63,3 +64,8 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
+
+[[tool.mypy.overrides]]
+# tau2-bench ships no type information.
+module = ["tau2", "tau2.*"]
+ignore_missing_imports = true
