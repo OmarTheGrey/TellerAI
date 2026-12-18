@@ -128,3 +128,161 @@ def test_truncated_last_line_is_skipped_with_a_warning(run: Run, ledger: Path) -
 
 def test_probe_row_is_reserved_and_protected(rows: dict[str, Any]) -> None:
     assert rows["models_probe"]["conversations"] == 4 and rows["models_probe"]["protected"] is True
+
+
+# --- M0 review fixes: I1 (record discipline), I2 (append after a crash), I3 (ceiling and
+# overrides), M5 (recording the reserved amount).
+
+
+def events(ledger: Path) -> list[dict[str, Any]]:
+    return [json.loads(x) for x in ledger.read_text().splitlines() if x.strip()]
+
+
+def test_record_needs_an_open_reservation(run: Run, ledger: Path) -> None:
+    r = run("record", "--row", "pilot", "--usd", "3", "--conversations", "1", ceiling="100")
+    assert r.code == 2 and not ledger.exists()
+    run("reserve", "--row", "pilot", ceiling="100")
+    run("release", "--row", "pilot", ceiling="100")
+    before = ledger.read_text()
+    r = run("record", "--row", "pilot", "--usd", "3", "--conversations", "1", ceiling="100")
+    assert r.code == 2 and ledger.read_text() == before
+    assert (
+        run("record", "--row", "nope", "--usd", "1", "--conversations", "1", ceiling="100").code
+        == 2
+    )
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("record", "--row", "pilot", "--usd", "-15", "--conversations", "0"),
+        ("record", "--row", "pilot", "--usd", "1", "--conversations", "-1"),
+        ("record", "--row", "pilot", "--usd", "nan", "--conversations", "1"),
+        ("reserve", "--row", "pilot", "--conversations", "-500"),
+        ("reserve", "--row", "pilot", "--conversations", "0"),
+    ],
+)
+def test_negative_or_odd_amounts_are_refused(run: Run, ledger: Path, args: tuple[str, ...]) -> None:
+    run("reserve", "--row", "examiner", ceiling="100")
+    before = ledger.read_text()
+    assert run(*args, ceiling="100").code == 2
+    assert ledger.read_text() == before
+
+
+def test_record_past_the_reservation_warns_and_notes_it(run: Run, ledger: Path) -> None:
+    run("reserve", "--row", "pilot", ceiling="100")  # 10 conversations at $1
+    r = run("record", "--row", "pilot", "--usd", "12", "--conversations", "10", ceiling="100")
+    assert r.code == 0 and "warning" in r.stderr
+    assert events(ledger)[-1]["note"].startswith("over_reservation")
+
+
+def test_record_the_reserved_amount(run: Run) -> None:
+    run("reserve", "--row", "pilot", "--conversations", "4", ceiling="100")
+    r = run("record", "--row", "pilot", "--usd", "reserved", "--conversations", "4", ceiling="100")
+    assert r.code == 0
+    assert json.loads(run("status", "--json", ceiling="100").stdout)["spent_usd"] == 4.0
+
+
+def test_append_after_a_cut_off_line_keeps_the_new_event(run: Run, ledger: Path) -> None:
+    run("reserve", "--row", "pilot", ceiling="100")  # $10
+    ledger.write_text(ledger.read_text() + '{"ts": "2026', encoding="utf-8")
+    assert run("reserve", "--row", "examiner", "--conversations", "1", ceiling="100").code == 0
+    s = json.loads(run("status", "--json", ceiling="100").stdout)
+    assert s["reserved_usd"] == 11.0
+
+
+def test_reserve_refuses_a_ledger_broken_in_the_middle(run: Run, ledger: Path) -> None:
+    run("reserve", "--row", "pilot", "--conversations", "1", ceiling="100")
+    run("reserve", "--row", "examiner", "--conversations", "1", ceiling="100")
+    lines = ledger.read_text().splitlines()
+    ledger.write_text(lines[0][:20] + "\n" + lines[1] + "\n", encoding="utf-8")
+    before = ledger.read_text()
+    assert run("reserve", "--row", "examiner", "--conversations", "1", ceiling="100").code == 2
+    assert ledger.read_text() == before
+
+
+@pytest.mark.parametrize("bad", ["inf", "nan", "-5", "0", "lots"])
+def test_non_finite_or_non_positive_ceiling_is_refused(run: Run, bad: str) -> None:
+    assert run("reserve", "--row", "pilot", "--conversations", "1", ceiling=bad).code == 2
+
+
+@pytest.fixture
+def fake_repo(tmp_path: Path) -> Path:
+    """A copy of budget.py and its rows in a scratch repo whose .env holds a $50 ceiling."""
+    repo = tmp_path / "repo"
+    (repo / "scripts").mkdir(parents=True)
+    for f in ("budget.py", "budget_rows.yaml"):
+        (repo / "scripts" / f).write_bytes((ROOT / "scripts" / f).read_bytes())
+    (repo / ".env").write_text("TELLER_BUDGET_USD=50 # cap\r\n", encoding="utf-8")
+    (repo / "results" / "budget").mkdir(parents=True)
+    (repo / "results" / "budget" / "costs.json").write_text(
+        json.dumps({"workflow": 1.0, "single": 1.0, "multi": 1.0})
+    )
+    return repo
+
+
+def run_in(repo: Path, *args: str, **env: str) -> Result:
+    base = {k: v for k, v in os.environ.items() if k not in ("BUDGET_DIR", "ENV_FILE")}
+    base.pop("TELLER_BUDGET_USD", None)
+    p = subprocess.run(
+        [sys.executable, str(repo / "scripts" / "budget.py"), *args],
+        env={**base, **env},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    return Result(p.returncode, p.stdout, p.stderr)
+
+
+def test_environment_can_only_lower_the_ceiling(fake_repo: Path) -> None:
+    status = json.loads(run_in(fake_repo, "status", "--json", TELLER_BUDGET_USD="1000").stdout)
+    assert status["ceiling_usd"] == 50
+    status = json.loads(run_in(fake_repo, "status", "--json", TELLER_BUDGET_USD="10").stdout)
+    assert status["ceiling_usd"] == 10
+    # 45 conversations at $1 pass 85% of $50 even though the environment says $1000
+    r = run_in(
+        fake_repo, "reserve", "--row", "pilot", "--conversations", "45", TELLER_BUDGET_USD="1000"
+    )
+    assert r.code in (2, 3)
+
+
+def test_environment_alone_does_not_set_the_real_ceiling(fake_repo: Path) -> None:
+    (fake_repo / ".env").write_text("OTHER=1\n")
+    r = run_in(
+        fake_repo, "reserve", "--row", "pilot", "--conversations", "1", TELLER_BUDGET_USD="100"
+    )
+    assert r.code == 2
+
+
+def test_ledger_override_alone_is_refused_while_the_real_ceiling_is_set(
+    fake_repo: Path, tmp_path: Path
+) -> None:
+    r = run_in(
+        fake_repo,
+        "reserve",
+        "--row",
+        "pilot",
+        "--conversations",
+        "1",
+        BUDGET_DIR=str(tmp_path / "elsewhere"),
+    )
+    assert r.code == 2 and "BUDGET_DIR" in r.stderr
+
+
+def test_overrides_inside_the_repo_are_refused(fake_repo: Path, tmp_path: Path) -> None:
+    (tmp_path / "x.env").write_text("TELLER_BUDGET_USD=100\n")
+    inside = str(fake_repo / "results" / "other")
+    r = run_in(fake_repo, "status", BUDGET_DIR=inside, ENV_FILE=str(tmp_path / "x.env"))
+    assert r.code == 2
+    r = run_in(
+        fake_repo, "status", BUDGET_DIR=str(tmp_path / "l"), ENV_FILE=str(fake_repo / ".env")
+    )
+    assert r.code == 2
+
+
+def test_overrides_outside_the_repo_are_logged(fake_repo: Path, tmp_path: Path) -> None:
+    (tmp_path / "x.env").write_text("TELLER_BUDGET_USD=100\n")
+    r = run_in(
+        fake_repo, "status", BUDGET_DIR=str(tmp_path / "l"), ENV_FILE=str(tmp_path / "x.env")
+    )
+    assert r.code == 0 and "override" in r.stderr
