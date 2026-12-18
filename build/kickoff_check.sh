@@ -81,5 +81,12 @@ case "${1:?step}" in
       crfree scripts
       bash build/scripts_test.sh
       ok K5 ;;
+  K6) [ -f .env ]
+      git check-ignore -q .env
+      no git ls-files --error-unmatch .env
+      out=$(grep -oE '^[A-Z0-9_]+=[^ #]' .env | cut -d= -f1 | tr '\n' ' ')   # names of variables that have a value; never values
+      echo "set: $out"
+      grep -q 'Hand-overs' build/SUPERVISOR_LOG.md
+      ok K6 ;;
   *) echo "unknown step $1"; exit 2 ;;
 esac
