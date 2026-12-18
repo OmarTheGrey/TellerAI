@@ -40,7 +40,7 @@ Read from `tau2-bench` at `d92229001ad574251e4696545abcae1e74c3edaf` on Dec 18, 
 
 - **One settings module**, `src/teller/config.py`, reads `.env` and `src/teller/limits.yaml`. No model name, limit or threshold appears anywhere else in code. `limits.yaml` holds every number in "Orchestration limits", "Context budget" and the tool runtime table.
 - **One model client**, `src/teller/llm.py`. Signature in substance: `complete(role, messages, tools=None, schema=None) -> Reply` where `Reply` has text, tool calls, token usage, cost, model ID and latency. `role` is one of planner, reader, executor, verifier, single, user_sim, judge, labeler, reflection, and maps to a model through config.
-- All live model calls go through OpenRouter to DeepSeek V4.1 Flash snapshots (`SPEC.md` A22), with LiteLLM IDs `openrouter/deepseek/<id>` and the key `OPENROUTER_API_KEY`. When OpenRouter itself is unreachable, the error says so by name rather than blaming the model.
+- All live model calls go through OpenRouter to the three models in `SPEC.md` A22 (DeepSeek V4.1 Flash, GLM 5.3 Flash, Nemotron 3.5 Super VL), with LiteLLM IDs `openrouter/<vendor>/<model>` and the key `OPENROUTER_API_KEY`. When OpenRouter itself is unreachable, the error says so by name rather than blaming the model.
 - The client applies the 45-second limit, one retry, then the fallback model. It opens the model-call span and, in paid experiments, charges the budget ledger.
 - The client is passed into the graph, never imported by it, so tests run the graph with a scripted model.
 - `src/teller/core/` imports nothing from `tau2`, `mcp`, `fastapi` or `litellm`. A test walks its imports and fails otherwise.

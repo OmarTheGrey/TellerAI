@@ -131,11 +131,11 @@ Each checkpoint is decided by the state of the repo, not by what happened last, 
 | `TELLER_MODEL_STRONG` | `openrouter/deepseek/deepseek-v4.1-flash` |
 | `TELLER_MODEL_CHEAP` | `openrouter/deepseek/deepseek-v4.1-flash` |
 | `TELLER_MODEL_REFLECTION` | `openrouter/deepseek/deepseek-v4.1-flash` |
-| `TELLER_MODEL_FALLBACK` | `openrouter/deepseek/deepseek-v4.1-flash-1017` |
-| `TELLER_MODEL_USER_SIM` | `openrouter/deepseek/deepseek-v4.1-flash-1017`. Never changed afterwards |
-| `TELLER_MODEL_JUDGE` | `openrouter/deepseek/deepseek-v4.1-flash-1214` |
-| `TELLER_MODELS_COMPARE` | All three snapshots, in the order above |
-| `TELLER_MODEL_LABELERS` | `openrouter/deepseek/deepseek-v4.1-flash` and `openrouter/deepseek/deepseek-v4.1-flash-1017`: two, because the third snapshot is the judge |
+| `TELLER_MODEL_FALLBACK` | `openrouter/z-ai/glm-5.3-flash` |
+| `TELLER_MODEL_USER_SIM` | `openrouter/z-ai/glm-5.3-flash`. Never changed afterwards |
+| `TELLER_MODEL_JUDGE` | `openrouter/nvidia/nemotron-3.5-super-vl` |
+| `TELLER_MODELS_COMPARE` | `openrouter/deepseek/deepseek-v4.1-flash`, `openrouter/z-ai/glm-5.3-flash`, `openrouter/nvidia/nemotron-3.5-super-vl` |
+| `TELLER_MODEL_LABELERS` | `openrouter/deepseek/deepseek-v4.1-flash`, `openrouter/deepseek/deepseek-v4.1-flash-1214`, `openrouter/z-ai/glm-5.3-flash`: three, on two models, none of them the judge |
 
 The assignment, the catalogue entries it was checked against (ID, `canonical_slug`, prices) and the date go in `docs/decisions/101-model-ids.md`; decision record 004 later cites it.
 

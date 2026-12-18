@@ -467,7 +467,7 @@ Standard library plus PyYAML. Appends are single `write` calls of one line.
   - `make ready`: host tools only. Exit 0 when `.env` has a value for `TELLER_BUDGET_USD` and for at least one of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `XAI_API_KEY`. Prints names only.
   - `scripts/supervisor/env_set.sh KEY VALUE`: sets or adds one line in `.env`; prints nothing.
   - `scripts/supervisor/models.yaml`: the fixed assignment in `spec/04-runbook.md` section 4, variable to OpenRouter ID.
-  - `assign(catalogue: list[dict], wanted: dict[str, str]) -> dict[str, str]` in `models_pick.py`: checks every wanted ID is in OpenRouter's catalogue and lists `tools` in `supported_parameters`; returns the variables with LiteLLM IDs (`openrouter/<id>`, comma-joined for the two list variables). Raises `MissingModel(model_id, reason)` otherwise. Never substitutes another model.
+  - `assign(catalogue: list[dict], wanted: dict[str, str]) -> dict[str, str]` in `models_pick.py`: checks every wanted ID is in OpenRouter's catalogue and lists `tools` in `supported_parameters`; returns the variables with LiteLLM IDs (`openrouter/<id>`, comma-joined for the two list variables). Raises `MissingModel(model_id, reason)` otherwise, and for any `:free` variant. Never substitutes another model.
   - `make models-pick`: fetches the catalogue (`GET https://openrouter.ai/api/v1/models`), calls `assign`, probes each distinct model with one tiny request, then writes with `env_set.sh` and writes `docs/decisions/101-model-ids.md` (IDs, `canonical_slug`, prices, date). Writes nothing if any step fails.
   - `make allow-rule RULE=…`, `make repair-review M=… PATCH=…`, `make repair-accept M=… PATCH=…`, `make ci-push`, `make publish`, `make agent-guard DIR=…`, `make ci-secrets`, `make checkpoint-m0`, `make ci-ledger`.
   - Overrides for tests: `ENV_FILE`, `SETTINGS_FILE`, `ACCEPT_DIR`, `VAULT`, `DRY_RUN=1` (print the outward command instead of running it).
@@ -477,28 +477,37 @@ Standard library plus PyYAML. Appends are single `write` calls of one line.
 `tests/supervisor/test_models_pick.py`:
 
 ```python
-CAT = [{"id": i, "canonical_slug": i + "-2026", "supported_parameters": ["tools", "temperature"]}
-       for i in ("deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash-1017", "deepseek/deepseek-v4.1-flash-1214")]
+IDS = ("deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash-1214", "z-ai/glm-5.3-flash", "nvidia/nemotron-3.5-super-vl")
+CAT = [{"id": i, "canonical_slug": i + "-2026", "supported_parameters": ["tools", "temperature"]} for i in IDS]
 WANTED = yaml.safe_load(open("scripts/supervisor/models.yaml"))
+family = lambda lid: lid.split("/")[1]
 
 def test_assignment_matches_runbook():
     p = assign(CAT, WANTED)
     assert p["TELLER_MODEL_STRONG"] == p["TELLER_MODEL_CHEAP"] == p["TELLER_MODEL_REFLECTION"] == "openrouter/deepseek/deepseek-v4.1-flash"
-    assert p["TELLER_MODEL_USER_SIM"] == p["TELLER_MODEL_FALLBACK"] == "openrouter/deepseek/deepseek-v4.1-flash-1017"
-    assert p["TELLER_MODEL_JUDGE"] == "openrouter/deepseek/deepseek-v4.1-flash-1214"
-    assert len(set(p["TELLER_MODELS_COMPARE"].split(","))) == 3
+    assert p["TELLER_MODEL_USER_SIM"] == p["TELLER_MODEL_FALLBACK"] == "openrouter/z-ai/glm-5.3-flash"
+    assert p["TELLER_MODEL_JUDGE"] == "openrouter/nvidia/nemotron-3.5-super-vl"
 
-def test_judge_is_never_a_labeller_nor_the_agent():
+def test_judge_family_differs_from_agent_and_customer():
     p = assign(CAT, WANTED)
-    assert p["TELLER_MODEL_JUDGE"] not in p["TELLER_MODEL_LABELERS"].split(",")
-    assert p["TELLER_MODEL_JUDGE"] != p["TELLER_MODEL_STRONG"] and p["TELLER_MODEL_USER_SIM"] != p["TELLER_MODEL_STRONG"]
+    assert len({family(p["TELLER_MODEL_STRONG"]), family(p["TELLER_MODEL_USER_SIM"]), family(p["TELLER_MODEL_JUDGE"])}) == 3
+
+def test_compare_is_three_families():
+    assert len({family(m) for m in assign(CAT, WANTED)["TELLER_MODELS_COMPARE"].split(",")}) == 3
+
+def test_labellers_three_on_two_models_none_the_judge():
+    p = assign(CAT, WANTED); labs = p["TELLER_MODEL_LABELERS"].split(",")
+    assert len(set(labs)) == 3 and len({family(m) for m in labs}) >= 2 and p["TELLER_MODEL_JUDGE"] not in labs
 
 def test_missing_model_is_an_error_not_a_substitute():
-    with pytest.raises(MissingModel): assign(CAT[:2], WANTED)
+    with pytest.raises(MissingModel): assign(CAT[:3], WANTED)
 
 def test_model_without_tool_support_refused():
-    no_tools = [dict(c, supported_parameters=["temperature"]) if c["id"].endswith("1214") else c for c in CAT]
+    no_tools = [dict(c, supported_parameters=["temperature"]) if c["id"].startswith("nvidia") else c for c in CAT]
     with pytest.raises(MissingModel): assign(no_tools, WANTED)
+
+def test_free_variant_refused():
+    with pytest.raises(MissingModel): assign(CAT, {**WANTED, "TELLER_MODEL_JUDGE": "nvidia/nemotron-3.5-super-vl:free"})
 ```
 
 `tests/compose/supervisor.sh`, in a scratch copy:
