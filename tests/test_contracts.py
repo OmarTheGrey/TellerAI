@@ -368,3 +368,24 @@ def test_interrupt_and_command() -> None:
     from langgraph.types import Command, interrupt
 
     assert callable(interrupt) and inspect.isclass(Command)
+
+
+def test_nl_assertion_judge_model_is_fixed() -> None:
+    """SPEC A22: task_102's language judge is pointed at the judge model only if tau-bench allows
+    setting its model. It doesn't: the model is a module constant with no argument, config field or
+    environment variable, so task_102 is left out of both tau-bench splits and the report says 96
+    (docs/decisions/106-task-102.md). Pointing it elsewhere would mean patching the grader."""
+    import tau2.config as cfg
+    from tau2.evaluator import evaluator_nl_assertions as nl
+    from tau2.evaluator.evaluator_nl_assertions import NLAssertionsEvaluator
+
+    assert cfg.DEFAULT_LLM_NL_ASSERTIONS == "gpt-5.4-mini-2026-03-17", "an OpenAI model"
+    assert 'DEFAULT_LLM_NL_ASSERTIONS = "' in inspect.getsource(cfg), "a literal, not from the env"
+    assert "model=DEFAULT_LLM_NL_ASSERTIONS" in inspect.getsource(nl)
+    for fn in (
+        NLAssertionsEvaluator.calculate_reward,
+        NLAssertionsEvaluator.evaluate_nl_assertions,
+    ):
+        params = set(inspect.signature(fn).parameters)
+        assert not {p for p in params if "model" in p or "llm" in p}, fn.__name__
+    assert (Path(__file__).resolve().parent.parent / "docs/decisions/106-task-102.md").is_file()
