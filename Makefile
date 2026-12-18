@@ -3,13 +3,14 @@ SHELL := bash
 export MSYS_NO_PATHCONV := 1
 DEV := docker compose run --rm -T dev
 
-.PHONY: setup check test accept check-compose dev-image
+.PHONY: setup check test accept lock check-compose dev-image
 
-# uv.lock arrives with the pinned dependencies (M0 Task 2); until then uv sync writes it.
+# Installs exactly what uv.lock pins (--frozen); without a lock file, uv sync writes one.
 setup:  ; docker compose build dev && $(DEV) uv sync $(if $(wildcard uv.lock),--frozen) && { [ ! -f scripts/install_hooks.sh ] || bash scripts/install_hooks.sh; }
 check: dev-image ; $(DEV) bash scripts/check.sh
 test: dev-image ; $(DEV) uv run pytest $(T) -q
 accept: ; bash build/accept/$(M).sh
+lock: dev-image ; $(DEV) uv lock
 check-compose: ; for t in tests/compose/*.sh; do bash $$t; done
 
 # Targets that run in the dev image build it first if it is missing, instead of failing

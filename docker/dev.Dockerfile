@@ -43,4 +43,18 @@ ENV UV_PYTHON=/usr/local/bin/python3.12 \
     UV_LINK_MODE=copy \
     PYTHONDONTWRITEBYTECODE=1
 
+# tau2-bench at its pinned commit, as a shallow, blobless, sparse checkout: the package source and
+# the data banking_knowledge needs, not the repo's ~1 GB of other domains and results
+# (docs/decisions/102-tau2-source.md). The commit is checked before anything is kept.
+ARG TAU2_COMMIT=d92229001ad574251e4696545abcae1e74c3edaf
+ARG TAU2_REPO=https://github.com/sierra-research/tau2-bench
+RUN set -eu; d="/opt/tau2-bench/${TAU2_COMMIT}"; mkdir -p "$d"; cd "$d"; \
+    git init -q; git remote add origin "$TAU2_REPO"; \
+    git sparse-checkout set --cone src data/tau2/domains/banking_knowledge data/tau2/domains/mock \
+      data/tau2/benchmarks data/tau2/judge_catalog data/tau2/task_subsets data/tau2/multilingual/en; \
+    git fetch -q --depth 1 --filter=blob:none origin "$TAU2_COMMIT"; \
+    git -c advice.detachedHead=false checkout -q FETCH_HEAD; \
+    test "$(git rev-parse HEAD)" = "$TAU2_COMMIT"
+ENV TAU2_DATA_DIR=/opt/tau2-bench/d92229001ad574251e4696545abcae1e74c3edaf/data
+
 WORKDIR /work

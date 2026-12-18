@@ -6,7 +6,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 
 ### [x] Task 1: The `dev` image and the Makefile
 
-### [ ] Task 2: Pinned dependencies
+### [x] Task 2: Pinned dependencies
 
 ### [ ] Task 3: Contract tests
 
