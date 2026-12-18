@@ -16,6 +16,15 @@ KEY_FIELDS = (
     "top_p",
     "max_tokens",
     "seed",
+    # Also change the reply (contracts section 3; M0 review M6, decision 110).
+    "stop",
+    "max_completion_tokens",
+    "parallel_tool_calls",
+    "reasoning_effort",
+    "n",
+    "presence_penalty",
+    "frequency_penalty",
+    "logit_bias",
 )
 
 

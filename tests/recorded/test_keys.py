@@ -1,5 +1,7 @@
 from typing import Any
 
+import pytest
+
 from teller.recorded.keys import request_key
 
 
@@ -35,3 +37,21 @@ def test_same_requests_twice_give_same_keys() -> None:
     assert [request_key(r) for r in reqs] == [
         request_key(scripted_request(i, seed=42)) for i in range(3)
     ]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("stop", ["\n"]),
+        ("max_completion_tokens", 50),
+        ("parallel_tool_calls", False),
+        ("reasoning_effort", "low"),
+        ("n", 2),
+        ("presence_penalty", 0.5),
+        ("frequency_penalty", 0.5),
+        ("logit_bias", {"1": -100}),
+    ],
+)
+def test_options_that_change_the_reply_change_the_key(field: str, value: object) -> None:
+    base = {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
+    assert request_key(base) != request_key({**base, field: value}), field
