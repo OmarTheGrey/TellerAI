@@ -8,7 +8,7 @@ DEV_ENV := docker compose run --rm -T dev-env
 .PHONY: setup check test accept lock check-compose dev-image secrets-staged secrets-history ci-lint
 .PHONY: budget budget-check ready env-check models-pick ci-secrets checkpoint-m0 ci-ledger allow-rule
 .PHONY: repair-review repair-accept ci-push publish agent-guard
-.PHONY: break-probe tau-split fmt catalogue bank-up bank-world bank-hash bank-faults break unbreak bank-probe
+.PHONY: pilot budget-project break-probe tau-split fmt catalogue bank-up bank-world bank-hash bank-faults break unbreak bank-probe
 
 # Installs exactly what uv.lock pins (--frozen); without a lock file, uv sync writes one.
 setup:  ; docker compose build dev && $(DEV) uv sync $(if $(wildcard uv.lock),--frozen) && { [ ! -f scripts/install_hooks.sh ] || bash scripts/install_hooks.sh; }
@@ -73,3 +73,8 @@ fmt: dev-image ; $(DEV) sh -c 'uv run ruff format && uv run ruff check --fix'
 tau-split: dev-image ; $(DEV) uv run python scripts/tau_split.py
 # One scripted conversation turn through the real runtime against the bank (tests/compose/break.sh).
 break-probe: dev-image ; $(DEV_BANK) uv run python scripts/break_probe.py "$(WORLD)" "$(SCENARIO)"
+# The M1 cost pilot: 5 dev tasks with each baseline, live. Paid: reserves the pilot row first.
+PILOT_COMMIT = $(shell git rev-parse HEAD)
+pilot: dev-image ; docker compose run --rm -T -e PILOT_COMMIT=$(PILOT_COMMIT) dev-env uv run python scripts/pilot.py
+# Write docs/cost-projection.md from the measured costs and every budget row.
+budget-project: dev-image ; $(DEV_ENV) uv run python scripts/budget.py project

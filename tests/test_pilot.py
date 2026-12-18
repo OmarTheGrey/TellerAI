@@ -1,0 +1,161 @@
+"""The cost pilot (WP 1.11), without a paid call: it holds a reservation or doesn't run, stops when
+spend passes the reservation, and writes live run records with measured cost."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+from scripts import pilot
+
+PRICES = {"agent-m": (0.00000005, 0.00000048), "user-m": (0.000000042, 0.000000184)}
+
+
+def msg(
+    role: str, cost: float | None = None, p: int = 1000, c: int = 100, tool: str | None = None
+) -> Any:
+    calls = [SimpleNamespace(name=tool, arguments={})] if tool else None
+    return SimpleNamespace(
+        role=role,
+        cost=cost,
+        usage={"prompt_tokens": p, "completion_tokens": c},
+        tool_calls=calls,
+        model_dump=lambda **k: {"role": role},
+    )
+
+
+def sim(task: str, agent_costs: list[float], reward: float = 1.0) -> Any:
+    messages = [msg("assistant", 0.0)]
+    for a in agent_costs:
+        messages += [msg("user"), msg("assistant", a, tool="get_current_time")]
+    return SimpleNamespace(
+        id=f"sim-{task}",
+        task_id=task,
+        trial=0,
+        seed=300,
+        start_time="2026-12-19T00:00:00",
+        duration=12.5,
+        termination_reason="user_stop",
+        reward_info=SimpleNamespace(reward=reward),
+        agent_cost=sum(agent_costs),
+        user_cost=0.0,
+        messages=messages,
+    )
+
+
+class FakeBudget:
+    def __init__(self, ok: bool = True, reserved: float = 0.5) -> None:
+        self.ok, self.reserved_usd = ok, reserved
+        self.events: list[tuple[str, Any]] = []
+
+    def reserve(self) -> bool:
+        self.events.append(("reserve", None))
+        return self.ok
+
+    def record(self, usd: float, conversations: int) -> None:
+        self.events.append(("record", (round(usd, 6), conversations)))
+
+    def release(self) -> None:
+        self.events.append(("release", None))
+
+
+def test_cost_from_messages_and_prices() -> None:
+    s = sim("task_001", [0.001, 0.002])
+    cost = pilot.conversation_cost(s, "agent-m", "user-m", PRICES)
+    assert cost["agent_usd"] == 0.003
+    assert abs(cost["user_usd"] - 2 * (1000 * 0.000000042 + 100 * 0.000000184)) < 1e-12
+    assert cost["total_usd"] == cost["agent_usd"] + cost["user_usd"]
+    assert cost["tokens"]["user"]["prompt_tokens"] == 2000
+
+
+def test_run_record_is_live_with_the_result_fields() -> None:
+    s = sim("task_009", [0.001], reward=1.0)
+    cost = pilot.conversation_cost(s, "agent-m", "user-m", PRICES)
+    rec = pilot.run_record(s, "single", "abc123", {"agent": "agent-m", "user_sim": "user-m"}, cost)
+    assert rec["model_mode"] == "live" and rec["case_id"] == "task_009" and rec["run"] == 1
+    assert rec["pass"] is True and rec["tau_reward"] == 1.0 and rec["cost_usd"] > 0
+    assert rec["commit"] == "abc123" and rec["calls"] == ["get_current_time"]
+    for k in (
+        "experiment",
+        "arm",
+        "seed",
+        "prompt_version",
+        "models",
+        "defenses",
+        "approvals",
+        "started_at",
+        "duration_s",
+        "tokens",
+        "fail_reasons",
+        "trace_id",
+        "termination",
+    ):
+        assert k in rec, k
+
+
+def test_pilot_refuses_without_a_reservation(tmp_path: Path) -> None:
+    ran: list[str] = []
+    code = pilot.run_pilot(
+        ["task_001"],
+        budget=FakeBudget(ok=False),
+        run_arm=lambda arm, ids: ran.append(arm) or [],
+        out=tmp_path,
+        commit="c",
+        models={"agent": "agent-m", "user_sim": "user-m"},
+        prices=PRICES,
+    )
+    assert code != 0 and ran == []
+
+
+def test_pilot_stops_when_spend_passes_the_reservation(tmp_path: Path) -> None:
+    budget = FakeBudget(reserved=0.01)
+    ran: list[str] = []
+
+    def run_arm(arm: str, ids: list[str]) -> list[Any]:
+        ran.append(arm)
+        return [sim(t, [0.02]) for t in ids]
+
+    code = pilot.run_pilot(
+        ["task_001"],
+        budget=budget,
+        run_arm=run_arm,
+        out=tmp_path,
+        commit="c",
+        models={"agent": "agent-m", "user_sim": "user-m"},
+        prices=PRICES,
+    )
+    assert code != 0 and ran == ["workflow"], "the second arm never started"
+    kinds = [e[0] for e in budget.events]
+    assert kinds == ["reserve", "record", "release"]
+    assert budget.events[1][1][1] == 1
+
+
+def test_pilot_writes_results_and_costs(tmp_path: Path) -> None:
+    budget = FakeBudget(reserved=0.5)
+    code = pilot.run_pilot(
+        ["task_001", "task_009"],
+        budget=budget,
+        run_arm=lambda arm, ids: [sim(t, [0.001]) for t in ids],
+        out=tmp_path,
+        commit="c",
+        models={"agent": "agent-m", "user_sim": "user-m"},
+        prices=PRICES,
+    )
+    assert code == 0
+    for arm in ("workflow", "single"):
+        lines = (tmp_path / "pilot" / arm / "runs.jsonl").read_text().splitlines()
+        assert len(lines) == 2 and all(json.loads(x)["model_mode"] == "live" for x in lines)
+        assert (tmp_path / "pilot" / arm / "transcripts" / "task_001-1.json").is_file()
+        assert json.loads((tmp_path / "pilot" / arm / "meta.json").read_text())["arm"] == arm
+    costs = json.loads((tmp_path / "budget" / "costs.json").read_text())
+    assert set(costs) == {"workflow", "single"} and all(v > 0 for v in costs.values())
+    assert budget.events[1][0] == "record" and budget.events[1][1][1] == 4
+
+
+def test_tasks_are_a_seeded_sample_of_the_dev_split() -> None:
+    dev = [f"task_{i:03d}" for i in range(1, 32)]
+    picked = pilot.pick_tasks(dev, 5)
+    assert picked == pilot.pick_tasks(list(reversed(dev)), 5) and len(set(picked)) == 5
+    assert set(picked) <= set(dev)

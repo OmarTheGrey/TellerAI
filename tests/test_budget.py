@@ -286,3 +286,52 @@ def test_overrides_outside_the_repo_are_logged(fake_repo: Path, tmp_path: Path) 
         fake_repo, "status", BUDGET_DIR=str(tmp_path / "l"), ENV_FILE=str(tmp_path / "x.env")
     )
     assert r.code == 0 and "override" in r.stderr
+
+
+# --- M1: measured costs, estimated rows, per-unit rows (M0 review M1, deferred to M1).
+
+
+def test_rows_for_non_conversation_model_calls(rows: dict[str, Any]) -> None:
+    for name in ("judge", "labelling", "reranker", "deepteam"):
+        assert name in rows, name
+        assert rows[name]["usd_per_unit"] > 0 and rows[name]["unit"]
+
+
+def test_unreserved_fraction_comes_from_the_rows_file() -> None:
+    data = yaml.safe_load((ROOT / "scripts" / "budget_rows.yaml").read_text(encoding="utf-8"))
+    assert data["unreserved_fraction"] == 0.15
+    assert "UNRESERVED = 0.15" not in (ROOT / "scripts" / "budget.py").read_text(encoding="utf-8")
+
+
+def test_projection_lists_every_row_with_a_cost(
+    run: Run, budget_dir: Path, rows: dict[str, Any], tmp_path: Path
+) -> None:
+    (budget_dir / "costs.json").write_text(json.dumps({"workflow": 0.01, "single": 0.02}))
+    out = tmp_path / "projection.md"
+    r = run("project", "--out", str(out), ceiling="20")
+    assert r.code == 0, r.stderr
+    text = out.read_text(encoding="utf-8")
+    for name in rows:
+        line = next((x for x in text.splitlines() if x.startswith(f"| {name} |")), None)
+        assert line is not None, name
+        assert any(ch.isdigit() for ch in line)
+    multi = next(x for x in text.splitlines() if x.startswith("| ablation |"))
+    assert "0.0600" in multi and "estimated" in multi, "multi = single x 3, marked estimated"
+    single = next(x for x in text.splitlines() if x.startswith("| baseline_single |"))
+    assert "0.0200" in single and "measured" in single
+    assert "Total" in text
+
+
+def test_dropped_row_cannot_be_reserved(run: Run) -> None:
+    assert run("drop-plan", "--apply", ceiling="3000").code in (0, 3)
+    assert run("reserve", "--row", "nightly_demo", ceiling="3000").code == 2
+
+
+def test_partial_drop_keeps_the_rest_of_the_row(run: Run, ledger: Path) -> None:
+    run("drop-plan", "--apply", ceiling="3000")
+    drops = [e for e in events(ledger) if e["event"] == "drop"]
+    models = [e for e in drops if e["row"] == "models"]
+    if models:
+        assert models[0]["conversations"] == 120, "only the third model is dropped"
+        r = run("reserve", "--row", "models", ceiling="1000000")
+        assert r.code == 0 and "240 conversations" in r.stdout

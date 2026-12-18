@@ -26,8 +26,19 @@ import yaml
 from teller.envfile import read as read_env
 
 ROOT = Path(__file__).resolve().parent.parent
-UNRESERVED = 0.15
 DONE, REFUSED, PROTECTED_CANT_RUN = 0, 2, 3
+
+
+def rows_file() -> dict[str, Any]:
+    data: dict[str, Any] = yaml.safe_load(
+        (ROOT / "scripts" / "budget_rows.yaml").read_text(encoding="utf-8")
+    )
+    return data
+
+
+def unreserved() -> float:
+    """The share of the ceiling that stays unreserved, for reruns after a crash."""
+    return float(rows_file()["unreserved_fraction"])
 
 
 def refuse(message: str, code: int = REFUSED) -> SystemExit:
@@ -80,8 +91,23 @@ def budget_dir() -> Path:
 
 
 def load_rows() -> tuple[dict[str, dict[str, Any]], float]:
-    data = yaml.safe_load((ROOT / "scripts" / "budget_rows.yaml").read_text(encoding="utf-8"))
+    data = rows_file()
     return data["rows"], float(data["unmeasured_usd_per_conversation"])
+
+
+def unit_cost(spec: dict[str, Any], measured: dict[str, float] | None) -> tuple[float, str]:
+    """Dollars per conversation (or per unit) for a row, and how that figure was obtained:
+    measured (costs.json), estimated (a stated estimate) or unmeasured (the high fallback)."""
+    data = rows_file()
+    if spec.get("usd_per_unit") is not None:
+        return float(spec["usd_per_unit"]), "estimated"
+    system = spec["system"]
+    if measured and system in measured:
+        return measured[system], "measured"
+    est = (data.get("estimates") or {}).get(system)
+    if est and measured and est.get("from") in measured:
+        return measured[est["from"]] * float(est["factor"]), "estimated"
+    return float(data["unmeasured_usd_per_conversation"]), "unmeasured"
 
 
 def ceiling() -> float | None:
@@ -107,12 +133,6 @@ def costs() -> dict[str, float] | None:
     if not path.is_file():
         return None
     return {k: float(v) for k, v in json.loads(path.read_text(encoding="utf-8")).items()}
-
-
-def per_conversation(system: str, measured: dict[str, float] | None, fallback: float) -> float:
-    if measured and system in measured:
-        return measured[system]
-    return fallback
 
 
 def read_ledger(strict: bool = False) -> list[dict[str, Any]]:
@@ -172,11 +192,13 @@ def event(kind: str, row: str, system: str, conversations: int, usd: float, note
 
 
 def totals(events: list[dict[str, Any]]) -> dict[str, Any]:
-    """Spent, outstanding reservations, open rows and dropped rows, from the ledger."""
+    """Spent, outstanding reservations, open rows and dropped rows, from the ledger. `dropped_n`
+    maps a dropped row to the conversations dropped (None: the whole row)."""
     reserved: dict[str, float] = {}
     spent_by: dict[str, float] = {}
     open_rows: set[str] = set()
     dropped: list[str] = []
+    dropped_n: dict[str, int | None] = {}
     for e in events:
         row, usd = str(e.get("row", "")), float(e.get("usd") or 0)
         kind = e.get("event")
@@ -190,6 +212,8 @@ def totals(events: list[dict[str, Any]]) -> dict[str, Any]:
             open_rows.discard(row)
         elif kind == "drop" and row not in dropped:
             dropped.append(row)
+            n = int(e.get("conversations") or 0)
+            dropped_n[row] = n or None
     outstanding = {row: max(0.0, r - spent_by.get(row, 0.0)) for row, r in reserved.items()}
     return {
         "spent": sum(spent_by.values()),
@@ -197,7 +221,17 @@ def totals(events: list[dict[str, Any]]) -> dict[str, Any]:
         "outstanding": outstanding,
         "open": open_rows,
         "dropped": dropped,
+        "dropped_n": dropped_n,
     }
+
+
+def remaining(spec: dict[str, Any], dropped_n: dict[str, int | None], name: str) -> int:
+    """The conversations a row still plans after any drop."""
+    full = int(spec["conversations"])
+    if name not in dropped_n:
+        return full
+    n = dropped_n[name]
+    return 0 if n is None or n >= full else full - n
 
 
 def need_ceiling() -> float:
@@ -207,18 +241,47 @@ def need_ceiling() -> float:
     return c
 
 
+class _Lock:
+    """An exclusive lock on the ledger folder, so two reservations can't both pass."""
+
+    def __enter__(self) -> _Lock:
+        path = budget_dir() / ".lock"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.fh = open(path, "a+")
+        try:
+            import fcntl
+
+            fcntl.flock(self.fh, fcntl.LOCK_EX)
+        except ImportError:  # pragma: no cover - the dev image is Linux
+            pass
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.fh.close()
+
+
 def cmd_reserve(args: argparse.Namespace) -> int:
+    with _Lock():
+        return _reserve(args)
+
+
+def _reserve(args: argparse.Namespace) -> int:
     c = need_ceiling()
-    rows, fallback = load_rows()
+    rows, _ = load_rows()
     if args.row not in rows:
         raise refuse(f"unknown row {args.row}")
     spec = rows[args.row]
-    n = args.conversations if args.conversations is not None else int(spec["conversations"])
+    t = totals(read_ledger(strict=True))
+    left = remaining(spec, t["dropped_n"], args.row)
+    if left == 0:
+        raise refuse(f"{args.row} was dropped (budget.py drop-plan --apply); it can't be reserved")
+    n = args.conversations if args.conversations is not None else left
     if n <= 0:
         raise refuse("--conversations must be a positive whole number")
-    cost = n * per_conversation(spec["system"], costs(), fallback)
-    t = totals(read_ledger(strict=True))
-    usable = c * (1 - UNRESERVED)
+    per, basis = unit_cost(spec, costs())
+    cost = n * per
+    share = unreserved()
+    usable = c * (1 - share)
     if t["spent"] + t["reserved"] + cost > usable + 1e-9:
         if spec.get("protected") and cost > usable - t["spent"] + 1e-9:
             print(
@@ -229,11 +292,12 @@ def cmd_reserve(args: argparse.Namespace) -> int:
             return PROTECTED_CANT_RUN
         print(
             f"budget: refused: {args.row} needs ${cost:.2f}; spent ${t['spent']:.2f} and "
-            f"reserved ${t['reserved']:.2f} of ${usable:.2f} usable (15% stays unreserved)",
+            f"reserved ${t['reserved']:.2f} of ${usable:.2f} usable "
+            f"({share:.0%} stays unreserved)",
             file=sys.stderr,
         )
         return REFUSED
-    event("reserve", args.row, spec["system"], n, cost, "estimated" if costs() is None else "")
+    event("reserve", args.row, spec["system"], n, cost, "" if basis == "measured" else basis)
     print(f"reserved {args.row}: {n} conversations, ${cost:.2f}")
     return DONE
 
@@ -309,17 +373,15 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def plan_drops(c: float) -> tuple[list[str], float, float]:
     """Rows to drop, in order, until the projection fits; also the projection and usable."""
-    rows, fallback = load_rows()
+    rows, _ = load_rows()
     measured = costs()
-    already = set(totals(read_ledger())["dropped"])
+    dropped_n = totals(read_ledger())["dropped_n"]
 
-    def row_cost(name: str, n: int | None = None) -> float:
-        spec = rows[name]
-        count = int(spec["conversations"]) if n is None else n
-        return count * per_conversation(spec["system"], measured, fallback)
+    def row_cost(name: str, n: int) -> float:
+        return n * unit_cost(rows[name], measured)[0]
 
-    projected = sum(row_cost(r) for r in rows if r not in already)
-    usable = c * (1 - UNRESERVED)
+    projected = sum(row_cost(r, remaining(rows[r], dropped_n, r)) for r in rows)
+    usable = c * (1 - unreserved())
     drops: list[str] = []
     ranked = sorted(
         (r for r in rows if rows[r].get("drop_rank") and not rows[r].get("protected")),
@@ -328,10 +390,11 @@ def plan_drops(c: float) -> tuple[list[str], float, float]:
     for name in ranked:
         if projected <= usable + 1e-9:
             break
-        if name in already:
+        if name in dropped_n:
             continue
         part = rows[name].get("partial")
-        projected -= row_cost(name, int(part)) if part else row_cost(name)
+        n = int(part) if part else int(rows[name]["conversations"])
+        projected -= row_cost(name, n)
         drops.append(name)
     return drops, projected, usable
 
@@ -344,7 +407,9 @@ def cmd_drop_plan(args: argparse.Namespace) -> int:
     if args.apply:
         rows, _ = load_rows()
         for name in drops:
-            event("drop", name, rows[name]["system"], 0, 0.0, rows[name].get("note", ""))
+            spec = rows[name]
+            n = int(spec.get("partial") or spec["conversations"])
+            event("drop", name, spec["system"], n, 0.0, spec.get("note", ""))
     if projected > usable + 1e-9:
         print(
             f"budget: after every droppable row the projection is ${projected:.2f}, over the "
@@ -360,36 +425,70 @@ def cmd_project(args: argparse.Namespace) -> int:
     if measured is None:
         print("cost per conversation: not measured (results/budget/costs.json is written in M1)")
         return DONE
-    rows, fallback = load_rows()
+    rows, _ = load_rows()
+    data = rows_file()
+    c = ceiling()
+    dropped_n = totals(read_ledger())["dropped_n"]
     lines = [
         "# Cost projection",
         "",
         "Generated by `scripts/budget.py project` from `scripts/budget_rows.yaml` and "
-        "`results/budget/costs.json`.",
+        "`results/budget/costs.json`. Do not edit by hand.",
         "",
-        "| Row | System | Conversations | USD per conversation | USD |",
-        "| --- | --- | --- | --- | --- |",
+        "Basis: *measured* is the cost per conversation the M1 pilot measured for that system "
+        "(`results/pilot/`); *estimated* is a stated estimate (multi-agent rows: the single "
+        "agent's "
+        "measured cost times the factor in `budget_rows.yaml`; per-unit rows: token counts times "
+        "the prices in decision 101).",
+        "",
+        "| Row | System | Count | USD each | USD | Basis | Protected | Drop rank |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     total = 0.0
     for name, spec in rows.items():
-        per = per_conversation(spec["system"], measured, fallback)
-        usd = int(spec["conversations"]) * per
+        per, basis = unit_cost(spec, measured)
+        n = remaining(spec, dropped_n, name)
+        usd = n * per
         total += usd
+        unit = f" {spec['unit']}s" if spec.get("unit") else ""
         lines.append(
-            f"| {name} | {spec['system']} | {spec['conversations']} | {per:.4f} | {usd:.2f} |"
+            f"| {name} | {spec['system']} | {n}{unit} | {per:.4f} | {usd:.2f} | {basis} | "
+            f"{'yes' if spec.get('protected') else 'no'} | {spec.get('drop_rank') or '-'} |"
         )
-    lines += ["", f"Total: ${total:.2f}", ""]
-    out = ROOT / "docs" / "cost-projection.md"
+    measured_line = ", ".join(f"{k} ${v:.4f}" for k, v in sorted(measured.items()))
+    lines += [
+        "",
+        f"Measured cost per conversation: {measured_line}.",
+        "",
+        f"Total: ${total:.2f}",
+    ]
+    if c is not None:
+        usable = c * (1 - float(data["unreserved_fraction"]))
+        drops, after, _ = plan_drops(c)
+        verdict = "fits" if total <= usable + 1e-9 else "does not fit"
+        lines += [
+            "",
+            f"Ceiling ${c:.2f}, of which ${usable:.2f} can be reserved; the projection {verdict}.",
+        ]
+        if drops:
+            lines.append(
+                f"Rows `budget.py drop-plan` would drop, in order: {', '.join(drops)} "
+                f"(projection after drops: ${after:.2f})."
+            )
+    lines.append("")
+    out = Path(args.out) if args.out else ROOT / "docs" / "cost-projection.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines), encoding="utf-8", newline="\n")
-    print(f"projected total ${total:.2f}; wrote {out.relative_to(ROOT)}")
+    print(f"projected total ${total:.2f}; wrote {out}")
     return DONE
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="budget.py", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("project").set_defaults(fn=cmd_project)
+    pr = sub.add_parser("project")
+    pr.add_argument("--out", help="write the projection here instead of docs/cost-projection.md")
+    pr.set_defaults(fn=cmd_project)
     r = sub.add_parser("reserve")
     r.add_argument("--row", required=True)
     r.add_argument("--conversations", type=int)
