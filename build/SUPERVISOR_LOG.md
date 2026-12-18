@@ -7,3 +7,4 @@ Kept by the session that builds Teller (`SPEC.md` A21). Every checkpoint, pick, 
 - Omar approved the spec and plans, then asked for one session with no build script (A21). The spec, runbook and plans were updated before this entry.
 - Machine findings (`SPEC.md` section 7): Claude Code 2.1.329; GitHub CLI logged in with `repo` and `workflow` scopes; Docker 29.2.1 installed, daemon not running; bash, make 4.4.1, jq, sha256sum and git on the host; no model API keys; the GitHub repo is public and empty; `~/.teller` doesn't exist yet.
 - `git config core.autocrlf false` set. `HANDOFF.md`, `SPEC.md`, `spec/` and `plans/` converted to LF line endings (`HANDOFF.md` had CRLF on all 1,210 lines); no other change.
+- 18:54: Started Docker Desktop (authorized, SPEC section 5); daemon up after about 20 s; `hello-world` ran.
