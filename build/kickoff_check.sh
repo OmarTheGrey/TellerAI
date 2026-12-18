@@ -12,5 +12,7 @@ case "${1:?step}" in
   K2) docker info > /dev/null 2>&1
       docker run --rm hello-world > /dev/null
       ok K2 ;;
+  K3) [ "$(gh repo view OmarTheGrey/TellerAI --json visibility --jq .visibility)" = PRIVATE ]
+      ok K3 ;;
   *) echo "unknown step $1"; exit 2 ;;
 esac
