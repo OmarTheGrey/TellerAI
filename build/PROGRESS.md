@@ -65,3 +65,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [x] Task 9: Baselines
 
 - Workflow intents counted on the dev split only: credit card dispute, open account, debit card dispute, checking fee credit, savings interest; everything else is handed off.
+
+### [x] Task 10: `make break`
+
+- `tests/compose/break.sh`: timeout fault gives 3 tries, the honest notice and an unchanged hash; a slow credit retried with its key matches a twin world credited once; `make unbreak` restores.
