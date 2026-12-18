@@ -18,7 +18,7 @@ Expand each task into steps in this file first, commit the expanded plan, then e
 
 Those in `plans/README.md`, plus:
 
-- `make unseal` must be safe to run twice with the same result: `scripts/heldout.sh final` reruns it when it resumes an interrupted held-out run. `make heldout` must resume by case, run and arm.
+- `make unseal` must be safe to run twice with the same result: `scripts/heldout.sh final` reruns it when it resumes an interrupted held-out run. `make heldout` must resume by case, run and arm, skip what is finished, never delete partial results, and write `evals/HELDOUT_LOG.md` only on completion.
 - The validator modules (`evals/schema.py`, `compile.py`, `validate.py`) import nothing from `teller.core`, so they can run in the vault's image without agent code.
 - Tests use a scratch vault. Nothing in this plan reads or writes `~/.teller`.
 - No vault target prints case content.

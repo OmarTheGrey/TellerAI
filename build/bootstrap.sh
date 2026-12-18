@@ -53,7 +53,8 @@ block HANDOFF.md "### .claude/settings.json" json |
     | .permissions.deny |= [ .[] | if . == "Edit(./scripts/build.sh)"
         then "Edit(./scripts/lib.sh)", "Edit(./scripts/accept.sh)", "Edit(./scripts/heldout.sh)", "Edit(./scripts/milestone.sh)"
         else . end ]
-    | .permissions.allow += ["Bash(bash scripts/*)", "Bash(git tag *)"]' | tr -d '\r' > .claude/settings.json
+    | .permissions.deny += ["Bash(git tag *)", "Edit(./build/config.sh)", "Edit(./.claude/settings.json)", "Edit(./evals/HELDOUT_LOG.md)", "Read(./evals/cases/heldout/**)"]
+    | .permissions.allow += ["Bash(bash scripts/*)"]' | tr -d '\r' > .claude/settings.json
 nonempty .claude/settings.json
 
 # .env.example: the hand-off's block with the TELLER_BUDGET_USD line replaced by A4's four lines.

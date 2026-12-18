@@ -17,7 +17,7 @@ close_milestone() {
   [ "$m" = "$open" ] || die "milestone.sh: $m is not the open milestone (open: $open)"
   [ -s "build/reviews/$m.md" ] || die "milestone.sh: build/reviews/$m.md is missing; a fresh reviewer agent must review $m first"
   if [ "$m" = M2 ] && [ ! -f "$VAULT/heldout.sha256" ]; then die "milestone.sh: run bash scripts/heldout.sh write first"; fi
-  if [ "$m" = M10 ] && [ ! -f evals/HELDOUT_LOG.md ]; then die "milestone.sh: run bash scripts/heldout.sh final first"; fi
+  if [ "$m" = M10 ] && { [ ! -f "$VAULT/heldout.done" ] || [ ! -f evals/HELDOUT_LOG.md ]; }; then die "milestone.sh: run bash scripts/heldout.sh final first"; fi
   bash scripts/accept.sh check "$m" || die "milestone.sh: acceptance failed for $m; nothing was tagged"
   git add -A
   git commit -q --allow-empty -m "$m complete"

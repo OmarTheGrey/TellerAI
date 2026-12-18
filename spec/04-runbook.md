@@ -61,7 +61,8 @@ The hand-off's block, with three changes:
 
 - The Stop hook is removed. It kept an unattended session working while `make check` failed; here `milestone.sh close` is the gate, and a hook that fires on every turn of a long interactive session would only get in the way.
 - In the deny list, `Edit(./scripts/build.sh)` is replaced by `Edit(./scripts/lib.sh)`, `Edit(./scripts/accept.sh)`, `Edit(./scripts/heldout.sh)` and `Edit(./scripts/milestone.sh)`.
-- `Bash(bash scripts/*)` and `Bash(git tag *)` join the allow list.
+- `Bash(git tag *)`, `Edit(./build/config.sh)`, `Edit(./.claude/settings.json)`, `Edit(./evals/HELDOUT_LOG.md)` and `Read(./evals/cases/heldout/**)` join the deny list. Tags are made only inside `milestone.sh` and `heldout.sh`, which permission rules don't reach; the unsealed held-out cases are read only by scripts.
+- `Bash(bash scripts/*)` joins the allow list.
 
 ### A3 and A16: `CLAUDE.md`
 
@@ -221,13 +222,13 @@ They are written once at kickoff and are on the deny list afterwards.
 
 | Script | Replaces in the hand-off's build script | Does |
 | --- | --- | --- |
-| `scripts/lib.sh` | The header and `run()` | Sourced by the others. Loads `build/config.sh`, sets the vault path (`~/.teller`), and defines `run <name> <prompt file> [extra] [model]`: one separate Claude Code session in auto mode with a spending cap, its JSON log in `build/logs/` |
+| `scripts/lib.sh` | The header and `run()` | Sourced by the others. Reads the two values in `build/config.sh` without running the file, sets the vault path (`~/.teller`; `TELLER_VAULT` only in a repo with no remote, for tests), and defines `run <name> <prompt file> [extra] [model]`: one separate Claude Code session in auto mode with a spending cap, its JSON log in `build/logs/` |
 | `scripts/accept.sh lock` | The `if [ ! -f "$VAULT/accept.sha256" ]` block | Once only: moves `build/accept-draft/` to `build/accept/` and writes the checksums to the vault. Refuses if a lock exists or a milestone's script is missing |
-| `scripts/accept.sh check M` | `accept()` | Verifies the checksums, then `make accept M=M` |
+| `scripts/accept.sh check M` | `accept()` | Verifies the checksums and that no file or folder was added, removed or renamed, then runs `bash build/accept/M.sh` itself, not through the Makefile the session edits |
 | `scripts/heldout.sh write` | `write_heldout()` | Unchanged: author kit, a case-author session in the vault, solver kit, a case-solver session on `SOLVER_MODEL`, `make seal`. Does nothing if the set is already sealed |
-| `scripts/heldout.sh final` | `final_run()` | Does nothing if `evals/HELDOUT_LOG.md` exists. Otherwise needs tag `M9` and a clean tree, tags `frozen`, unseals, and runs `TELLER_ALLOW_HELDOUT=1 make heldout` |
+| `scripts/heldout.sh final` | `final_run()` | Needs tag `M9`. The proof of the run lives in the vault: at the freeze it writes the commit and a hash of the model settings to `heldout.frozen` (and tags `frozen` as a label), unseals, runs `TELLER_ALLOW_HELDOUT=1 make heldout`, and writes `heldout.done` only when that succeeds. Once `heldout.done` exists it never runs again. An interrupted run resumes only while the code (everything outside `results/`, the unsealed cases and the log) and the model settings match the freeze; new commits that only add results are fine |
 | `scripts/milestone.sh next` | The loop's skip of tagged milestones | Prints the first untagged milestone, or `done` |
-| `scripts/milestone.sh close M` | The end of `milestone()` and the tagging lines | Refuses unless `M` is the next milestone, `build/reviews/M.md` exists, the held-out set is sealed (M2) or run (M10), and acceptance passes. Then `git add -A`, commit "`M` complete", tag `M` |
+| `scripts/milestone.sh close M` | The end of `milestone()` and the tagging lines | Refuses unless `M` is the next milestone, `build/reviews/M.md` exists, the held-out set is sealed (M2) or the vault records the run as done (M10), and acceptance passes. Then `git add -A`, commit "`M` complete", tag `M` |
 
 ### Sessions that stay separate
 

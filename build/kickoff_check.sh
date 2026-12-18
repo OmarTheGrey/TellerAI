@@ -48,15 +48,17 @@ case "${1:?step}" in
       grep -qx '# Execution spec' CLAUDE.md
       jq -e 'has("hooks") | not' .claude/settings.json > /dev/null
       for r in 'Edit(./scripts/lib.sh)' 'Edit(./scripts/accept.sh)' 'Edit(./scripts/heldout.sh)' 'Edit(./scripts/milestone.sh)' \
-               'Read(./.env)' 'Read(~/.teller/**)' 'Edit(~/.teller/**)' 'Edit(./build/accept/**)' 'Edit(./evals/splits/**)' 'Bash(git push --force *)'; do
+               'Read(./.env)' 'Read(~/.teller/**)' 'Edit(~/.teller/**)' 'Edit(./build/accept/**)' 'Edit(./evals/splits/**)' 'Bash(git push --force *)' \
+               'Bash(git tag *)' 'Edit(./build/config.sh)' 'Edit(./.claude/settings.json)' 'Edit(./evals/HELDOUT_LOG.md)' 'Read(./evals/cases/heldout/**)'; do
         jq -e --arg r "$r" '.permissions.deny | index($r) != null' .claude/settings.json > /dev/null
       done
       jq -e '.permissions.deny | index("Edit(./scripts/build.sh)") == null' .claude/settings.json > /dev/null
-      [ "$(jq '.permissions.deny | length' .claude/settings.json)" = 10 ]    # the hand-off's 7, less build.sh, plus 4
-      for r in 'Bash(make *)' 'Bash(bash scripts/*)' 'Bash(git tag *)' 'Bash(git push origin build/*)'; do
+      [ "$(jq '.permissions.deny | length' .claude/settings.json | tr -d '\r')" = 15 ]    # the hand-off's 7, less build.sh, plus 4 scripts, plus 5 (A21)
+      jq -e '.permissions.allow | index("Bash(git tag *)") == null' .claude/settings.json > /dev/null
+      for r in 'Bash(make *)' 'Bash(bash scripts/*)' 'Bash(git push origin build/*)'; do
         jq -e --arg r "$r" '.permissions.allow | index($r) != null' .claude/settings.json > /dev/null
       done
-      [ "$(jq '.permissions.allow | length' .claude/settings.json)" = 11 ]   # the hand-off's 9 plus 2
+      [ "$(jq '.permissions.allow | length' .claude/settings.json | tr -d '\r')" = 10 ]   # the hand-off's 9 plus 1
       grep -q '^TELLER_BUDGET_USD= *# hard stop for all paid experiments together' .env.example
       [ "$(grep -cE '^TELLER_(RUN_BUDGET_USD|MODELS_COMPARE|MODEL_LABELERS)=' .env.example)" = 3 ]
       [ "$(grep -c '^TELLER_BUDGET_USD=' .env.example)" = 1 ]
@@ -99,8 +101,10 @@ case "${1:?step}" in
       no test -e build/accept-draft
       [ -s "$HOME/.teller/accept.sha256" ]
       [ "$(bash scripts/milestone.sh next)" = M0 ]
-      for n in 0 1 2 3 4 5 6 7 8 9 10; do                               # each fails on a repo with no code
-        no timeout 300 bash "build/accept/M$n.sh"
+      for n in 0 1 2 3 4 5 6 7 8 9 10; do                               # each fails, promptly, on a repo with no code
+        rc=0; timeout 300 bash "build/accept/M$n.sh" > /dev/null 2>&1 || rc=$?
+        [ "$rc" != 0 ] || { echo "fail: M$n.sh passes on a repo with no code" >&2; exit 1; }
+        [ "$rc" != 124 ] || { echo "fail: M$n.sh hung for 300 s" >&2; exit 1; }
       done
       ok K8 ;;
   *) echo "unknown step $1"; exit 2 ;;
