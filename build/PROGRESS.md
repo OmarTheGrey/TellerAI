@@ -10,7 +10,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 
 ### [x] Task 3: Contract tests
 
-### [ ] Task 4: The stack skeleton
+### [x] Task 4: The stack skeleton
 
 ### [ ] Task 5: Recorded mode
 
