@@ -92,5 +92,16 @@ case "${1:?step}" in
       grep -q 'separate session: passed' build/SUPERVISOR_LOG.md
       grep -q 'container mount: passed' build/SUPERVISOR_LOG.md
       ok K7 ;;
+  K8) for n in 0 1 2 3 4 5 6 7 8 9 10; do
+        [ -s "build/accept/M$n.sh" ]
+        bash -n "build/accept/M$n.sh"
+      done
+      no test -e build/accept-draft
+      [ -s "$HOME/.teller/accept.sha256" ]
+      [ "$(bash scripts/milestone.sh next)" = M0 ]
+      for n in 0 1 2 3 4 5 6 7 8 9 10; do                               # each fails on a repo with no code
+        no timeout 300 bash "build/accept/M$n.sh"
+      done
+      ok K8 ;;
   *) echo "unknown step $1"; exit 2 ;;
 esac
