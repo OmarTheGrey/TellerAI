@@ -20,6 +20,6 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 
 ### [x] Task 8: Supervisor targets
 
-### [ ] Task 9: CI
+### [x] Task 9: CI
 
 ### [ ] Task 10: Close the milestone

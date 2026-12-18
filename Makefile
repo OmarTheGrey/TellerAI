@@ -3,7 +3,9 @@ SHELL := bash
 export MSYS_NO_PATHCONV := 1
 DEV := docker compose run --rm -T dev
 
-.PHONY: setup check test accept lock check-compose dev-image
+.PHONY: setup check test accept lock check-compose dev-image secrets-staged secrets-history ci-lint
+.PHONY: budget budget-check ready env-check models-pick ci-secrets checkpoint-m0 ci-ledger allow-rule
+.PHONY: repair-review repair-accept ci-push publish agent-guard
 
 # Installs exactly what uv.lock pins (--frozen); without a lock file, uv sync writes one.
 setup:  ; docker compose build dev && $(DEV) uv sync $(if $(wildcard uv.lock),--frozen) && { [ ! -f scripts/install_hooks.sh ] || bash scripts/install_hooks.sh; }
@@ -24,6 +26,9 @@ dev-image:
 # Secret scans (gitleaks from a pinned image; the repo path lives in docker-compose.yml).
 secrets-staged: ; docker compose run --rm -T gitleaks git --pre-commit --staged --redact --no-banner
 secrets-history: ; docker compose run --rm -T gitleaks git --redact --no-banner
+
+# Lint .github/workflows/pr.yml with a pinned actionlint image.
+ci-lint: ; docker compose run --rm -T actionlint
 
 # The budget ledger (scripts/budget.py).
 budget: dev-image ; $(DEV) uv run python scripts/budget.py status

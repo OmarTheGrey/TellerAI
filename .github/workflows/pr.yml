@@ -1,0 +1,55 @@
+# CI for every pull request to main or build/**, and every push to main or build/ci-**.
+# No job has access to secrets, and nothing here calls a paid model.
+name: pr
+
+on:
+  pull_request:
+    branches: [main, "build/**"]
+  push:
+    branches: [main, "build/ci-**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the dev image with layer caching
+        uses: docker/build-push-action@v6
+        with:
+          context: docker
+          file: docker/dev.Dockerfile
+          tags: teller-dev
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Install dependencies
+        run: docker compose run --rm -T dev uv sync --frozen
+      - name: make check
+        run: make check
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scan of the full history
+        run: make secrets-history
+
+  stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose up on a clean runner with no key, waiting for health
+        run: bash tests/compose/up.sh
