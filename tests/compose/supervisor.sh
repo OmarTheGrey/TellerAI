@@ -15,6 +15,24 @@ grep -q 'OPENROUTER_API_KEY' <<< "$out"                                # quotes,
 out="$(make -s env-check || true)"
 if grep -q 'NOTREAL' <<< "$out"; then fail "make env-check printed key material"; fi
 printf 'TELLER_BUDGET_USD=\n' > .env
+printf 'OPENROUTER_API_KEY=sk-or-test-NOTREAL\n' > .env
+if make -s ready > /dev/null; then fail "make ready passed with a key and no ceiling"; fi
+printf 'OPENROUTER_API_KEY=sk-or-test-NOTREAL\nTELLER_BUDGET_USD=lots\n' > .env
+if make -s ready > /dev/null; then fail "make ready passed with a non-numeric ceiling"; fi
+printf 'ANTHROPIC_API_KEY=sk-test-NOTREAL\nTELLER_BUDGET_USD=50\n' > .env
+out="$(make -s ready)"                                                # any provider key passes (plan, M0.sh)
+grep -q 'warning: OPENROUTER_API_KEY' <<< "$out"                      # but models-pick needs OpenRouter's
+for bad in 'export TELLER_MODEL_JUDGE=other' ' TELLER_MODEL_STRONG=other' 'TELLER_MODEL_STRONG = other' 'TELLER_BUDGET_USD=1000'; do
+  printf 'OPENROUTER_API_KEY=sk-or-test-NOTREAL\nTELLER_BUDGET_USD=50\nTELLER_MODEL_STRONG=a\n%s\n' "$bad" > .env
+  if make -s ready > /dev/null; then fail "make ready passed with: $bad"; fi
+  if make -s env-check > /dev/null; then fail "make env-check passed with: $bad"; fi
+done
+printf 'export TELLER_MODEL_CHEAP="old"\r\nOPENROUTER_API_KEY = "sk-or-test-NOTREAL" # key\r\nTELLER_MODEL_CHEAP=dup\r\n' > .env
+bash scripts/supervisor/env_set.sh TELLER_MODEL_CHEAP 'a\nb'          # CRLF, quotes, export; a backslash
+[ "$(grep -c 'TELLER_MODEL_CHEAP' .env)" = 1 ]
+grep -qxF 'TELLER_MODEL_CHEAP=a\nb' .env
+grep -qxF 'OPENROUTER_API_KEY = "sk-or-test-NOTREAL" # key' .env      # other lines untouched
+if ls -a | grep -q '^\.env\..*tmp'; then fail "env_set.sh left a temp file"; fi
 if make -s ready > /dev/null; then fail "make ready passed with no key and no ceiling"; fi
 
 bash scripts/supervisor/env_set.sh TELLER_MODEL_STRONG some-id; grep -qx 'TELLER_MODEL_STRONG=some-id' .env
