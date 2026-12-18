@@ -33,3 +33,9 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 - `docs/decisions/102-tau2-source.md`: tau2-bench installed from a verified sparse checkout at d92229001 in the dev image, not a git URL.
 - `docs/decisions/103-hidden-tool-count.md`: 44 hidden agent tools, not 45 (contracts section 1 corrected).
 - `docs/decisions/104-budget-before-costs.md`: reservations before `costs.json` exists use a high per-conversation estimate.
+- `docs/decisions/105-env-file-rules.md`: one `.env` rule for every reader; `ready` and `env-check` refuse hidden model lines and duplicates; M1's `config.py` must refuse them too.
+- `docs/decisions/106-task-102.md`: task_102's judge model can't be set, so it is excluded (96 τ-bench tasks).
+
+### M0 review fixes (build/reviews/M0.md)
+
+- C1, I1 to I12, M2 to M5, M9 (loopback ports), M15 and M16 fixed with tests; M1, M6 to M8 and M10 to M14 deferred.
