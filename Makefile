@@ -2,6 +2,8 @@ SHELL := bash
 .SHELLFLAGS := -eu -o pipefail -c
 export MSYS_NO_PATHCONV := 1
 DEV := docker compose run --rm -T dev
+# DEV masks .env (tests, check, tools). DEV_ENV sees it: only budget, budget-check, models-pick.
+DEV_ENV := docker compose run --rm -T dev-env
 
 .PHONY: setup check test accept lock check-compose dev-image secrets-staged secrets-history ci-lint
 .PHONY: budget budget-check ready env-check models-pick ci-secrets checkpoint-m0 ci-ledger allow-rule
@@ -31,13 +33,13 @@ secrets-history: ; docker compose run --rm -T gitleaks git --redact --no-banner 
 ci-lint: ; docker compose run --rm -T actionlint
 
 # The budget ledger (scripts/budget.py).
-budget: dev-image ; $(DEV) uv run python scripts/budget.py status
-budget-check: dev-image ; $(DEV) uv run python scripts/budget.py project && $(DEV) uv run python scripts/budget.py drop-plan
+budget: dev-image ; $(DEV_ENV) uv run python scripts/budget.py status
+budget-check: dev-image ; $(DEV_ENV) uv run python scripts/budget.py project && $(DEV_ENV) uv run python scripts/budget.py drop-plan
 
 # Supervisor checkpoints (spec/04-runbook.md section 4). None prints a secret.
 ready: ; bash scripts/supervisor/ready.sh
 env-check: ; bash scripts/supervisor/env_check.sh
-models-pick: dev-image ; $(DEV) uv run python scripts/supervisor/models_pick.py
+models-pick: dev-image ; $(DEV_ENV) uv run python scripts/supervisor/models_pick.py
 ci-secrets: ; bash scripts/supervisor/ci_secrets.sh
 checkpoint-m0: ; bash scripts/supervisor/checkpoint_m0.sh
 ci-ledger: ; bash scripts/supervisor/ci_ledger.sh

@@ -139,9 +139,24 @@ services:
     working_dir: /work
     volumes:
       - .:/work
+      # .env masked: no test, check or tool in this service can read the real key (M0 review I10).
+      # Targets that need .env (budget, models-pick) use dev-env below.
+      - /dev/null:/work/.env:ro
       - dev-venv:/work/.venv
       - dev-uv-cache:/root/.cache/uv
       - dev-node-modules:/work/web/node_modules
+    networks: [front, back]
+
+  # The same toolbox with the real .env visible, only for targets that need it: budget,
+  # budget-check, models-pick and ci-ledger. Never used for tests.
+  dev-env:
+    image: teller-dev
+    profiles: [tools]
+    working_dir: /work
+    volumes:
+      - .:/work
+      - dev-venv:/work/.venv
+      - dev-uv-cache:/root/.cache/uv
     networks: [front, back]
 
 networks:
