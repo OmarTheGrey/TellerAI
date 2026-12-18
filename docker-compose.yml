@@ -150,6 +150,9 @@ services:
   # The same toolbox with the real .env visible, only for targets that need it: budget,
   # budget-check, models-pick and ci-ledger. Never used for tests.
   dev-env:
+    build:
+      context: docker
+      dockerfile: dev.Dockerfile
     image: teller-dev
     profiles: [tools]
     working_dir: /work
