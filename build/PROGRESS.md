@@ -8,7 +8,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 
 ### [x] Task 2: Pinned dependencies
 
-### [ ] Task 3: Contract tests
+### [x] Task 3: Contract tests
 
 ### [ ] Task 4: The stack skeleton
 
