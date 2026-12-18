@@ -78,7 +78,7 @@ The milestone prompts are copied word for word and name only `HANDOFF.md` and `C
 
 | Item | Why not | What happens |
 | --- | --- | --- |
-| Model API keys | Only the account holder can create and pay for them. None exist on this machine today | **Hand-over 1.** Keys go in `.env`, ideally from two providers. Without them the session completes M0, then stops and says what is missing. It continues when Omar says the keys are there. No experiment can run without a key |
+| Model API keys | Only the account holder can create and pay for them. None exist on this machine today | **Hand-over 1.** One OpenRouter key, `OPENROUTER_API_KEY` in `.env` (A22). Omar will supply it when the build needs it. Without it the session completes M0, then stops and says what is missing. It continues when Omar says the keys are there. No experiment can run without a key |
 | A spending ceiling | It is Omar's money | **Hand-over 2.** One number for all paid experiments, CI included. The session writes it to `TELLER_BUDGET_USD`. Without it the build stops after M0 with the keys case. A second number matters only if Claude Code on this machine is billed per token: the cap on each of the few separate sessions (`BUILD_USD_PER_RUN`, default 100) |
 | Human review of the judge's labels | The rubric asks whether the judge was checked against human labels. A model can't be that human | The report says "draft labels, awaiting review", the hand-off's own wording. Part of C9 stays unearned. `make review-labels` stays available; if Omar ever spends the 30 minutes, the report updates itself |
 | Tests with five real users | Same reason | The report says "six simulated walkthroughs". C3 stays short of full marks, as the hand-off already states |
@@ -98,7 +98,7 @@ The hand-off asked Omar to read `.claude/settings.json` and `scripts/build.sh` b
 | Set the GitHub repo to private | GitHub |
 | Upload the model keys from `.env` to the repo's GitHub Actions secrets | GitHub |
 | Push branches under `build/`, open one pull request, and at the end push `main` and tags | GitHub |
-| Spend up to the ceiling on model calls | The providers' accounts |
+| Spend up to the ceiling on model calls | The OpenRouter account |
 
 Nothing outside this list is done without asking.
 
@@ -115,7 +115,8 @@ Each row changes or adds to text in `HANDOFF.md`. The session applies A3 to A5, 
 | A16 | Install Node 22, uv and the rest; "run it on a machine you don't mind Claude Code working on alone, ideally a virtual machine" | Host is this machine in Git Bash. All Python and Node work runs through `make` in the pinned `dev` image. `CLAUDE.md`'s "one test file" command becomes `make test T=tests/path/test_x.py`. The Makefile sets `SHELL := bash` and exports `MSYS_NO_PATHCONV=1` so Git Bash doesn't rewrite container paths |
 | A17 | When an acceptance check stops the build, Omar reads the log and decides | A check that is itself wrong may be repaired by the supervisor only through the procedure in the runbook: an independent reviewer agent must agree the repair tests the same requirement, and every repair is listed in the report's Methods section |
 | A18 | "Create a private GitHub repo" | The repo exists but is public and empty. The supervisor sets it to private before the first push |
-| A19 | "Use exact, dated model IDs" in `.env`, chosen by Omar | The supervisor lists the models each key can reach and picks by the rule in the runbook. The picks and the reason go in decision record 004 |
+| A19 | "Use exact, dated model IDs" in `.env`, chosen by Omar | The session lists the models the key can reach and picks by the rule in the runbook. The picks and the reason go in decision record 004 |
+| A22 | Model keys per provider; "different family from the agent" for the judge; a second provider's key as fallback | Omar chose OpenRouter (Dec 18): one key, `OPENROUTER_API_KEY`, reaches several model families. "Provider" in the spec and plans means a model family on OpenRouter, named by the vendor part of its ID (`anthropic/…`, `openai/…`). The agent family is Anthropic; the second family is OpenAI, so the judge, the simulated customer and the fallback still differ in family from the agent. Model IDs are written as LiteLLM strings, `openrouter/<vendor>/<model>`. OpenRouter IDs are not always dated, so decision record 101 also records each model's `canonical_slug` and the date it was picked. Cost: OpenRouter is a single point of failure. If it is down, every live call fails, fallback included; the client says so plainly, and the report states it. `task_102`'s judge is pointed at an OpenAI model through OpenRouter if τ-bench allows it (M0 contract test); otherwise it is left out as section 1 of the contracts says |
 
 ### Fixes and gaps
 

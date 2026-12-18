@@ -466,8 +466,9 @@ Standard library plus PyYAML. Appends are single `write` calls of one line.
 - Produces:
   - `make ready`: host tools only. Exit 0 when `.env` has a value for `TELLER_BUDGET_USD` and for at least one of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `XAI_API_KEY`. Prints names only.
   - `scripts/supervisor/env_set.sh KEY VALUE`: sets or adds one line in `.env`; prints nothing.
+  - `group_by_vendor(models: list[dict]) -> dict[str, list[ModelInfo]]` in `models_pick.py`: OpenRouter's model list to providers, IDs prefixed `openrouter/`.
   - `pick(available: dict[str, list[ModelInfo]], tiers: dict) -> dict[str, str]` in `models_pick.py`, where `ModelInfo` has `id`, `created`. Returns the eight variables of `spec/04-runbook.md` section 4. Raises `CannotClassify(model_id)` when no tier pattern fits.
-  - `make models-pick`: lists models per provider, calls `pick`, writes with `env_set.sh`, writes `docs/decisions/101-model-ids.md`.
+  - `make models-pick`: lists OpenRouter's models (`GET https://openrouter.ai/api/v1/models`), groups them into providers by the vendor part of each ID (`anthropic/claude-…` → `anthropic`), calls `pick`, probes each picked model with one tiny request, writes LiteLLM IDs `openrouter/<id>` with `env_set.sh`, and writes `docs/decisions/101-model-ids.md` with each model's `canonical_slug` and the date (`SPEC.md` A22).
   - `make allow-rule RULE=…`, `make repair-review M=… PATCH=…`, `make repair-accept M=… PATCH=…`, `make ci-push`, `make publish`, `make agent-guard DIR=…`, `make ci-secrets`, `make checkpoint-m0`, `make ci-ledger`.
   - Overrides for tests: `ENV_FILE`, `SETTINGS_FILE`, `ACCEPT_DIR`, `VAULT`, `DRY_RUN=1` (print the outward command instead of running it).
 
@@ -476,15 +477,18 @@ Standard library plus PyYAML. Appends are single `write` calls of one line.
 `tests/supervisor/test_models_pick.py`:
 
 ```python
-TWO = {"anthropic": [M("claude-haiku-5-5-20260901"), M("claude-sonnet-5-5-20260901"), M("claude-opus-5-5-20260901")],
-       "openai":    [M("gpt-x-mini-2026-08-01"), M("gpt-x-2026-08-01"), M("gpt-x-pro-2026-08-01")]}   # made-up IDs for the test
+TWO = {"anthropic": [M("openrouter/anthropic/claude-haiku-5.5"), M("openrouter/anthropic/claude-sonnet-5.5"), M("openrouter/anthropic/claude-opus-5.5")],
+       "openai":    [M("openrouter/openai/gpt-x-mini"), M("openrouter/openai/gpt-x"), M("openrouter/openai/gpt-x-pro")]}   # made-up IDs for the test
+
+def test_group_openrouter_ids_by_vendor():
+    assert group_by_vendor([{"id": "anthropic/claude-sonnet-5.5", "created": 1}, {"id": "openai/gpt-x", "created": 1}]).keys() == {"anthropic", "openai"}
 
 def test_two_providers():
     p = pick(TWO, TIERS)
-    assert p["TELLER_MODEL_STRONG"] == "claude-sonnet-5-5-20260901" and p["TELLER_MODEL_CHEAP"] == "claude-haiku-5-5-20260901"
-    assert p["TELLER_MODEL_USER_SIM"] == "gpt-x-mini-2026-08-01" and p["TELLER_MODEL_JUDGE"] == "gpt-x-pro-2026-08-01"
-    assert p["TELLER_MODEL_FALLBACK"] == "gpt-x-2026-08-01" and p["TELLER_MODEL_REFLECTION"] == p["TELLER_MODEL_STRONG"]
-    assert p["TELLER_MODELS_COMPARE"].split(",") == ["claude-sonnet-5-5-20260901", "claude-haiku-5-5-20260901", "gpt-x-2026-08-01"]
+    assert p["TELLER_MODEL_STRONG"] == "openrouter/anthropic/claude-sonnet-5.5" and p["TELLER_MODEL_CHEAP"] == "openrouter/anthropic/claude-haiku-5.5"
+    assert p["TELLER_MODEL_USER_SIM"] == "openrouter/openai/gpt-x-mini" and p["TELLER_MODEL_JUDGE"] == "openrouter/openai/gpt-x-pro"
+    assert p["TELLER_MODEL_FALLBACK"] == "openrouter/openai/gpt-x" and p["TELLER_MODEL_REFLECTION"] == p["TELLER_MODEL_STRONG"]
+    assert p["TELLER_MODELS_COMPARE"].split(",") == ["openrouter/anthropic/claude-sonnet-5.5", "openrouter/anthropic/claude-haiku-5.5", "openrouter/openai/gpt-x"]
 
 def test_judge_is_never_a_labeller():
     p = pick(TWO, TIERS); assert p["TELLER_MODEL_JUDGE"] not in p["TELLER_MODEL_LABELERS"].split(",")
@@ -493,21 +497,21 @@ def test_judge_is_never_a_labeller():
 def test_one_provider():
     p = pick({"anthropic": TWO["anthropic"]}, TIERS)
     assert p["TELLER_MODEL_JUDGE"] != p["TELLER_MODEL_STRONG"] and p["TELLER_MODEL_USER_SIM"] != p["TELLER_MODEL_STRONG"]
-    assert p["TELLER_MODELS_COMPARE"].split(",")[2] == "claude-opus-5-5-20260901"
+    assert p["TELLER_MODELS_COMPARE"].split(",")[2] == "openrouter/anthropic/claude-opus-5.5"
 
 def test_newest_in_tier_wins():
-    more = {**TWO, "anthropic": TWO["anthropic"] + [M("claude-sonnet-5-5-20261101", created=2)]}
-    assert pick(more, TIERS)["TELLER_MODEL_STRONG"] == "claude-sonnet-5-5-20261101"
+    more = {**TWO, "anthropic": TWO["anthropic"] + [M("openrouter/anthropic/claude-sonnet-5.6", created=2)]}
+    assert pick(more, TIERS)["TELLER_MODEL_STRONG"] == "openrouter/anthropic/claude-sonnet-5.6"
 
 def test_unknown_family_is_an_error_not_a_guess():
-    with pytest.raises(CannotClassify): pick({"anthropic": [M("claude-mystery-9")]}, TIERS)
+    with pytest.raises(CannotClassify): pick({"anthropic": [M("openrouter/anthropic/claude-mystery-9")]}, TIERS)
 ```
 
 `tests/compose/supervisor.sh`, in a scratch copy:
 
 ```bash
-printf 'ANTHROPIC_API_KEY = "sk-test-NOTREAL"\r\nTELLER_BUDGET_USD=50\r\n' > .env
-out=$(make -s ready); ! grep -q 'NOTREAL' <<< "$out"; grep -q 'ANTHROPIC_API_KEY' <<< "$out"   # quotes, spaces, CRLF; names only
+printf 'OPENROUTER_API_KEY = "sk-or-test-NOTREAL"\r\nTELLER_BUDGET_USD=50\r\n' > .env
+out=$(make -s ready); ! grep -q 'NOTREAL' <<< "$out"; grep -q 'OPENROUTER_API_KEY' <<< "$out"   # quotes, spaces, CRLF; names only
 printf 'TELLER_BUDGET_USD=\n' > .env; ! make -s ready
 bash scripts/supervisor/env_set.sh TELLER_MODEL_STRONG some-id; grep -qx 'TELLER_MODEL_STRONG=some-id' .env
 bash scripts/supervisor/env_set.sh TELLER_MODEL_STRONG other-id; [ "$(grep -c '^TELLER_MODEL_STRONG=' .env)" = 1 ]
@@ -528,7 +532,7 @@ echo "ok: supervisor targets"
 
 - [ ] **Step 3: Implement**
 
-- `model_tiers.yaml` maps name patterns to small, mid and top for each provider. Anthropic: `haiku` small, `sonnet` mid, `opus` and `fable` top. For other providers, write the patterns from each provider's own model list at the time, and note them in the decision record.
+- `model_tiers.yaml` maps name patterns to small, mid and top for each vendor on OpenRouter. Anthropic: `haiku` small, `sonnet` mid, `opus` and `fable` top. For OpenAI, write the patterns from OpenRouter's model list at the time, and note them in the decision record. Models whose ID marks them as not general chat models (embedding, image, audio, `:free` variants) are skipped before classifying.
 - `allow_rule.sh` refuses a rule whose argument is only `*`, and any rule naming `.env`, `.teller`, `build/accept` or `evals/splits`. It appends a line to `build/SUPERVISOR_LOG.md`.
 - `repair_review.sh` starts `claude -p` with `build/prompts/repair-review.md` and the three texts, allowing only the Read tool, and writes the first word of the reply to `build/repairs/<M>.verdict`.
 - `ci_push.sh` pushes to `build/ci-<milestone>-<short commit>`, waits for the run, writes `docs/evidence/ci/<milestone>.json` in the shape in `spec/01-contracts.md` section 10.
