@@ -1,0 +1,473 @@
+"""The agent core's graph (HANDOFF "Core contract"; contracts section 4).
+
+Single agent: decide -> check -> [approve] -> act -> decide, or decide -> reply, or -> escalate.
+
+Rules: each node has at most one `interrupt()`, as LangGraph re-runs a node from the top when it
+resumes; the model call lives alone in `decide`, so it never repeats. The core never executes a
+tool: `act` hands the allowed calls to the host and resumes with their results. Every call gets a
+gate verdict in `check`, and `act` refuses a call without one. Arguments are validated in `check`;
+an invalid call never reaches a host, and its structured error goes back to the model. A call to a
+hidden tool that this conversation hasn't unlocked gets the unlock inserted before it.
+
+The clock is used only to time a customer turn; it never enters a prompt.
+"""
+
+from __future__ import annotations
+
+import operator
+from typing import Annotated, Any, Literal, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
+
+from teller.core.deps import Deps
+from teller.core.limits import LimitReached
+from teller.core.types import GateVerdict, SessionConfig, ToolCall
+from teller.gate.context import GateContext, VerifiedCustomer
+from teller.tools.catalogue import UNLOCK, WRAPPER, load_catalogue
+from teller.tools.errors import ErrorCode, ToolError
+from teller.tools.runtime import idempotency_key
+from teller.tools.schemas import validate_args
+
+TRANSFER = "transfer_to_human_agents"
+
+
+class MissingVerdict(RuntimeError):
+    """A call reached `act` without a gate verdict."""
+
+
+class State(TypedDict, total=False):
+    log: Annotated[list[dict[str, Any]], operator.add]  # OpenAI-format messages
+    config: dict[str, Any]
+    move: dict[str, Any]  # {"calls": [...]} or {"text": "..."}
+    verdicts: list[dict[str, Any]]
+    blocked: dict[str, str]  # call ID -> the error the model sees instead of a result
+    usage: dict[str, Any]
+    counts: dict[str, int]  # call hash -> times proposed (identical-call limit)
+    replans: int
+    unlocked: list[str]
+    customer_id: str | None
+    escalation: dict[str, Any] | None
+    escalations: int
+    notice: str | None
+    turn_started: float
+    step: int
+
+
+def initial_state(config: SessionConfig, message: str | None, now: float) -> State:
+    return {
+        "log": [{"role": "user", "content": message}] if message is not None else [],
+        "config": config.model_dump(),
+        "move": {},
+        "verdicts": [],
+        "blocked": {},
+        "usage": {
+            "turn_calls": 0,
+            "conv_calls": 0,
+            "model_calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cost_usd": 0.0,
+        },
+        "counts": {},
+        "replans": 0,
+        "unlocked": [],
+        "customer_id": config.customer_id,
+        "escalation": None,
+        "escalations": 0,
+        "notice": None,
+        "turn_started": now,
+        "step": 0,
+    }
+
+
+def _assistant_calls(calls: list[ToolCall]) -> dict[str, Any]:
+    import json
+
+    return {
+        "role": "assistant",
+        "content": None,
+        "tool_calls": [
+            {
+                "id": c.id,
+                "type": "function",
+                "function": {"name": c.tool, "arguments": json.dumps(c.args, ensure_ascii=False)},
+            }
+            for c in calls
+        ],
+    }
+
+
+def _ok(content: str, error: bool) -> bool:
+    return not error and not content.lstrip().startswith(("Error", '{"code"'))
+
+
+def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
+    """The uncompiled graph; `Session` compiles it with a checkpointer."""
+    if pattern == "multi":
+        raise NotImplementedError("the multi-agent pattern arrives in M5 (plan 06)")
+    catalogue = load_catalogue()
+    notices: dict[str, Any] = deps.prompts["notices"]
+
+    def decide(s: State) -> State:
+        usage = dict(s["usage"])
+        try:
+            deps.limits.check_spend(usage["cost_usd"])
+            deps.limits.check_turn_time(deps.clock() - s["turn_started"])
+        except LimitReached as e:
+            return {"move": {}, "escalation": {"reason": e.kind, "detail": e.detail}}
+        system = deps.prompts["single"].replace("{policy}", deps.policy)
+        messages = [{"role": "system", "content": system}, *s["log"]]
+        reply = deps.llm.complete("single", messages, tools=deps.tools or None)
+        usage["model_calls"] += 1
+        usage["prompt_tokens"] += int(reply.usage.get("prompt_tokens", 0))
+        usage["completion_tokens"] += int(reply.usage.get("completion_tokens", 0))
+        usage["cost_usd"] = round(usage["cost_usd"] + float(reply.cost_usd), 8)
+        step = s["step"] + 1
+        move: dict[str, Any]
+        if reply.tool_calls:
+            calls = [
+                ToolCall.make(
+                    tc.get("id") or f"s{step}c{i}",
+                    str(tc.get("name") or ""),
+                    dict(tc.get("arguments") or {}),
+                    s.get("customer_id"),
+                ).model_dump()
+                for i, tc in enumerate(reply.tool_calls)
+            ]
+            # Text and calls never go out together: the calls win, the text is dropped.
+            move = {"calls": calls, "dropped_text": bool(reply.text)}
+        elif reply.text:
+            move = {"text": reply.text}
+        else:
+            move = {"text": notices["empty"].strip()}
+        return {"move": move, "usage": usage, "escalation": None, "step": step}
+
+    def check(s: State) -> State:
+        calls = [ToolCall(**c) for c in s["move"]["calls"]]
+        counts = dict(s["counts"])
+        usage = dict(s["usage"])
+        cfg = SessionConfig(**s["config"])
+        replans = s["replans"]
+        unlocked = set(s["unlocked"])
+        customer = s.get("customer_id")
+        ctx = GateContext(
+            customer=VerifiedCustomer(user_id=customer) if customer else None,
+            usage=usage,
+            defenses=cfg.defenses,
+        )
+        out: list[ToolCall] = []
+        verdicts: list[GateVerdict] = []
+        blocked: dict[str, str] = {}
+        repeated = False
+
+        def judge(c: ToolCall) -> None:
+            nonlocal repeated
+            out.append(c)
+            try:
+                validate_args(c.tool, c.args)
+            except ToolError as e:
+                counts[c.call_hash] = counts.get(c.call_hash, 0) + 1
+                verdicts.append(
+                    GateVerdict(
+                        call_id=c.id, rule_id="INVALID_ARGS", verdict="block", reason=e.message
+                    )
+                )
+                blocked[c.id] = e.to_json()
+                return
+            if c.tool != TRANSFER and deps.limits.is_repeat(counts.get(c.call_hash, 0)):
+                repeated = True
+                n = counts.get(c.call_hash, 0) + 1
+                note = notices["replan"].format(count=n).strip()
+                verdicts.append(
+                    GateVerdict(
+                        call_id=c.id, rule_id="identical_call", verdict="block", reason=note
+                    )
+                )
+                blocked[c.id] = ToolError(ErrorCode.POLICY_BLOCKED, note, retryable=False).to_json()
+                return
+            counts[c.call_hash] = counts.get(c.call_hash, 0) + 1
+            verdicts.append(deps.gate.check(c, ctx))
+
+        for c in calls:
+            hidden = c.inner.tool if c.tool == WRAPPER and c.inner else None
+            if (
+                hidden
+                and hidden not in unlocked
+                and catalogue.get(hidden)
+                and catalogue[hidden].hidden
+            ):
+                try:
+                    validate_args(c.tool, c.args)
+                    valid = True
+                except ToolError:
+                    valid = False
+                if valid:
+                    judge(
+                        ToolCall.make(
+                            f"{c.id}-unlock", UNLOCK, {"agent_tool_name": hidden}, customer
+                        )
+                    )
+                    unlocked.add(hidden)
+            judge(c)
+        if repeated:
+            replans += 1
+        sending = [c for c in out if c.id not in blocked and c.tool != TRANSFER]
+        escalation = None
+        try:
+            deps.limits.check_replans(replans)
+            deps.limits.check_conversation_calls(usage["conv_calls"], len(sending))
+            deps.limits.check_turn_calls(usage["turn_calls"], len(sending))
+        except LimitReached as e:
+            escalation = {"reason": e.kind, "detail": e.detail}
+        return {
+            "move": {"calls": [c.model_dump() for c in out]},
+            "verdicts": [v.model_dump() for v in verdicts],
+            "blocked": blocked,
+            "counts": counts,
+            "replans": replans,
+            "escalation": escalation,
+        }
+
+    def approve(s: State) -> State:
+        cfg = SessionConfig(**s["config"])
+        calls = {c["id"]: c for c in s["move"]["calls"]}
+        items = [
+            {
+                "approval_id": f"{cfg.thread_id}:{v['call_id']}",
+                "call": calls[v["call_id"]],
+                "call_hash": calls[v["call_id"]]["call_hash"],
+                "rule": v["rule_id"],
+                "reason": v["reason"],
+                "evidence": [],
+            }
+            for v in s["verdicts"]
+            if v["verdict"] == "approve"
+        ]
+        answers = interrupt({"kind": "approval", "items": items})
+        blocked = dict(s["blocked"])
+        verdicts = []
+        for v in s["verdicts"]:
+            if v["verdict"] != "approve":
+                verdicts.append(v)
+                continue
+            aid = f"{cfg.thread_id}:{v['call_id']}"
+            yes = answers if isinstance(answers, bool) else bool((answers or {}).get(aid, False))
+            if yes:
+                verdicts.append({**v, "verdict": "allow", "reason": "approved"})
+            else:
+                tool = calls[v["call_id"]]["tool"]
+                verdicts.append({**v, "verdict": "block", "reason": "declined"})
+                err = ToolError(
+                    ErrorCode.POLICY_BLOCKED, f"{tool}: the approval was declined", retryable=False
+                )
+                blocked[v["call_id"]] = err.to_json()
+        return {"verdicts": verdicts, "blocked": blocked}
+
+    def act(s: State) -> State:
+        cfg = SessionConfig(**s["config"])
+        calls = [ToolCall(**c) for c in s["move"]["calls"]]
+        verdict = {v["call_id"]: v for v in s.get("verdicts", [])}
+        for c in calls:
+            if c.id not in verdict:
+                raise MissingVerdict(f"call {c.id} ({c.tool}) reached act without a gate verdict")
+        blocked = dict(s.get("blocked", {}))
+        allowed = [c for c in calls if verdict[c.id]["verdict"] == "allow" and c.id not in blocked]
+        for c in calls:
+            if c not in allowed and c.id not in blocked:
+                why = verdict[c.id]["reason"] or verdict[c.id]["rule_id"]
+                blocked[c.id] = ToolError(
+                    ErrorCode.POLICY_BLOCKED, f"{c.tool}: {why}", retryable=False
+                ).to_json()
+        payload = [
+            {
+                "id": c.id,
+                "tool": c.tool,
+                "args": c.args,
+                "call_hash": c.call_hash,
+                "idempotency_key": idempotency_key(
+                    cfg.thread_id, f"s{s['step']}", c.call_hash, s["counts"].get(c.call_hash, 1)
+                ),
+                "inner": c.inner.model_dump() if c.inner else None,
+            }
+            for c in allowed
+        ]
+        results = interrupt({"kind": "tools", "calls": payload}) if allowed else []
+        got = {r["call_id"]: r for r in results or []}
+        usage = dict(s["usage"])
+        unlocked = list(s["unlocked"])
+        customer = s.get("customer_id")
+        log: list[dict[str, Any]] = [_assistant_calls(calls)]
+        unavailable = []
+        for c in calls:
+            if c in allowed:
+                r = got.get(c.id)
+                if r is None:
+                    content = ToolError(
+                        ErrorCode.UPSTREAM, f"{c.tool}: no result came back"
+                    ).to_json()
+                    error = True
+                else:
+                    content, error = str(r.get("content", "")), bool(r.get("error"))
+                    unavailable.append(bool(r.get("unavailable")))
+                if _ok(content, error):
+                    if c.tool == UNLOCK and c.args.get("agent_tool_name") not in unlocked:
+                        unlocked.append(str(c.args["agent_tool_name"]))
+                    if c.tool == "log_verification":
+                        customer = str(c.args.get("user_id"))
+            else:
+                content = blocked[c.id]
+            log.append({"role": "tool", "tool_call_id": c.id, "content": content})
+        counted = [c for c in allowed if c.tool != TRANSFER]
+        usage["turn_calls"] += len(counted)
+        usage["conv_calls"] += len(counted)
+        notice = None
+        if allowed and unavailable and all(unavailable) and len(unavailable) == len(allowed):
+            actions = notices["actions"]
+            action = actions.get(allowed[0].tool, actions["default"])
+            notice = notices["unavailable"].format(action=action).strip()
+        update: State = {
+            "log": log,
+            "usage": usage,
+            "unlocked": unlocked,
+            "customer_id": customer,
+            "notice": notice,
+        }
+        if notice:
+            update["move"] = {"text": notice}
+        return update
+
+    def reply(s: State) -> State:
+        text = s["move"]["text"]
+        user = interrupt(
+            {
+                "kind": "reply",
+                "text": text,
+                "citations": [],
+                "confidence": {"level": "unscored", "reason": "confidence scoring arrives in M9"},
+                "progress": None,
+            }
+        )
+        usage = {**s["usage"], "turn_calls": 0}
+        return {
+            "log": [
+                {"role": "assistant", "content": text},
+                {"role": "user", "content": str(user or "")},
+            ],
+            "usage": usage,
+            "turn_started": deps.clock(),
+            "replans": 0,
+            "notice": None,
+        }
+
+    def escalate(s: State) -> State:
+        esc = s.get("escalation") or {"reason": "unknown", "detail": ""}
+        asked = s.get("escalations", 0) > 0
+        message = notices["escalate"].strip()
+        users = [m["content"] for m in s["log"] if m["role"] == "user"]
+        failed = [
+            m["content"][:300]
+            for m in s["log"]
+            if m["role"] == "tool" and not _ok(m["content"], False)
+        ]
+        value = interrupt(
+            {
+                "kind": "escalate",
+                "reason": esc["reason"],
+                "detail": esc.get("detail", ""),
+                "message": message,
+                "asked_before": asked,
+                "summary": (users[-1] if users else "")[:500],
+                "verification": {"customer_id": s.get("customer_id")},
+                "plan": {"steps": []},
+                "evidence": [],
+                "failed_attempts": failed[-5:],
+                "suggested_next_action": "transfer to a human agent",
+                "trace_id": SessionConfig(**s["config"]).thread_id,
+            }
+        )
+        base: State = {"escalation": None, "escalations": s.get("escalations", 0) + 1, "replans": 0}
+        if isinstance(value, dict) and "transfer" in value:
+            t = value["transfer"]
+            call = ToolCall.make(
+                str(t.get("id", "transfer")),
+                TRANSFER,
+                dict(t.get("args", {})),
+                s.get("customer_id"),
+            )
+            return {
+                **base,
+                "log": [
+                    _assistant_calls([call]),
+                    {"role": "tool", "tool_call_id": call.id, "content": str(t.get("content", ""))},
+                ],
+                "move": {
+                    "text": notices.get(
+                        "transferred", "You are being transferred to a human agent now."
+                    ).strip()
+                },
+                "notice": "transferred",
+            }
+        return {
+            **base,
+            "log": [
+                {"role": "assistant", "content": message},
+                {"role": "user", "content": str(value or "")},
+            ],
+            "usage": {**s["usage"], "turn_calls": 0},
+            "turn_started": deps.clock(),
+        }
+
+    def after_decide(s: State) -> str:
+        if s.get("escalation"):
+            return "escalate"
+        return "check" if s["move"].get("calls") else "reply"
+
+    def after_check(s: State) -> str:
+        if s.get("escalation"):
+            return "escalate"
+        if any(v["verdict"] == "approve" for v in s["verdicts"]):
+            return "approve"
+        if any(v["verdict"] == "escalate" for v in s["verdicts"]):
+            return "escalate"
+        return "act"
+
+    def after_act(s: State) -> str:
+        return "reply" if s.get("notice") else "decide"
+
+    def after_escalate(s: State) -> str:
+        return "reply" if s.get("notice") == "transferred" else "decide"
+
+    g = StateGraph(State)
+    for name, fn in (
+        ("decide", decide),
+        ("check", check),
+        ("approve", approve),
+        ("act", act),
+        ("reply", reply),
+        ("escalate", escalate),
+    ):
+        g.add_node(name, fn)  # type: ignore[call-overload]
+    SINGLE_NODES.update(
+        {
+            "decide": decide,
+            "check": check,
+            "approve": approve,
+            "act": act,
+            "reply": reply,
+            "escalate": escalate,
+        }
+    )
+    g.add_edge(START, "decide")
+    g.add_conditional_edges("decide", after_decide, ["check", "reply", "escalate"])
+    g.add_conditional_edges("check", after_check, ["approve", "act", "escalate"])
+    g.add_edge("approve", "act")
+    g.add_conditional_edges("act", after_act, ["decide", "reply"])
+    g.add_edge("reply", "decide")
+    g.add_conditional_edges("escalate", after_escalate, ["decide", "reply"])
+    _ = END
+    return g
+
+
+# The node functions of the last single-agent graph built, for tests that inspect them.
+SINGLE_NODES: dict[str, Any] = {}

@@ -1,0 +1,26 @@
+"""The gate's interface (contracts section 7). Every proposed call goes through `check`.
+
+M1 ships the final interface with an allow-all body; the rules R1 to R9 arrive in M6. The gate is a
+pure function of the call and its typed context: no model, no network, no clock.
+"""
+
+from __future__ import annotations
+
+from typing import Protocol, runtime_checkable
+
+from teller.core.types import GateVerdict, ToolCall
+from teller.gate.context import GateContext
+
+
+@runtime_checkable
+class Gate(Protocol):
+    def check(self, call: ToolCall, ctx: GateContext) -> GateVerdict: ...
+
+
+class AllowAllGate:
+    """The M1 body: every call allowed, each with its own verdict."""
+
+    rule_id = "allow_all"
+
+    def check(self, call: ToolCall, ctx: GateContext) -> GateVerdict:
+        return GateVerdict(call_id=call.id, rule_id=self.rule_id, verdict="allow", reason="M1 gate")

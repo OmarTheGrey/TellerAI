@@ -49,3 +49,9 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 - Parity, worlds and token tests in `make check`; `tests/compose/bank_restart.sh` passes against the stack (Postgres, streamable HTTP).
 
 ### [x] Task 3: Tool runtime
+
+### [x] Task 4: Core types, single-agent graph, session (with config and model client)
+
+### [x] Task 5: Limits
+
+### [x] Task 6: Gate interface, allow-all
