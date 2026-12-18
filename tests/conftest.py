@@ -3,8 +3,9 @@
 - .env is masked in the dev service (docker-compose.yml), so nothing can load the real key.
 - After imports (libraries such as tau2 and deepeval call load_dotenv on import), provider keys
   are removed from the environment.
-- socket.connect is refused for anything but loopback, Unix sockets and the compose services a
-  recorded eval may need. A test that needs another address is wrong by construction.
+- socket.connect is refused for anything but loopback, Unix sockets and addresses on the compose
+  networks this container is attached to (the services a recorded eval may need). Anything reached
+  through the default route, the internet, is refused.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import ipaddress
 import os
 import socket
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -26,7 +28,7 @@ PROVIDER_KEYS = (
     "GROQ_API_KEY",
     "XAI_API_KEY",
 )
-COMPOSE_SERVICES = ("api", "simulator", "postgres", "lgtm", "mcp-bank", "web", "worker")
+LOCAL_ROUTES = Path("/proc/net/route")
 
 
 def _strip_keys() -> None:
@@ -34,20 +36,31 @@ def _strip_keys() -> None:
         os.environ.pop(k, None)
 
 
-def _service_addresses() -> set[str]:
-    found: set[str] = set()
-    for name in COMPOSE_SERVICES:
-        try:
-            for info in socket.getaddrinfo(name, None):
-                found.add(str(info[4][0]))
-        except OSError:
-            continue  # not on the compose network (e.g. the stack isn't up)
-    return found
+def _compose_subnets() -> list[ipaddress.IPv4Network]:
+    """The subnets this container is directly attached to: its compose networks. Resolving each
+    service name instead costs seconds per name when the stack is down."""
+    nets: list[ipaddress.IPv4Network] = []
+    try:
+        rows = LOCAL_ROUTES.read_text().splitlines()[1:]
+    except OSError:
+        return nets
+    for row in rows:
+        f = row.split()
+        if len(f) < 8 or f[1] == "00000000":  # skip the default route: that is the internet
+            continue
+        dest = ipaddress.IPv4Address(bytes.fromhex(f[1])[::-1])
+        mask = ipaddress.IPv4Address(bytes.fromhex(f[7])[::-1])
+        nets.append(ipaddress.IPv4Network(f"{dest}/{mask}", strict=False))
+    return nets
 
 
 _real_connect = socket.socket.connect
 _real_connect_ex = socket.socket.connect_ex
-_allowed: set[str] = set()
+_subnets: list[ipaddress.IPv4Network] = []
+
+
+def _allowed_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return ip.is_loopback or (ip.version == 4 and any(ip in n for n in _subnets))
 
 
 def _check(sock: socket.socket, address: Any) -> None:
@@ -56,11 +69,15 @@ def _check(sock: socket.socket, address: Any) -> None:
     host = str(address[0])
     try:
         ip = ipaddress.ip_address(host.split("%")[0])
-    except ValueError:
-        if host == "localhost":
+    except ValueError:  # a name: allowed when every address it resolves to is allowed
+        try:
+            addrs = {str(i[4][0]) for i in socket.getaddrinfo(host, None)}
+        except OSError:
+            addrs = set()
+        if addrs and all(_allowed_ip(ipaddress.ip_address(a.split("%")[0])) for a in addrs):
             return
         raise OSError(f"connection to {host} blocked by tests/conftest.py") from None
-    if ip.is_loopback or host in _allowed:
+    if _allowed_ip(ip):
         return
     raise OSError(f"connection to {host} blocked by tests/conftest.py")
 
@@ -77,7 +94,7 @@ def _guarded_connect_ex(self: socket.socket, address: Any) -> int:
 
 def pytest_configure(config: pytest.Config) -> None:
     _strip_keys()
-    _allowed.update(_service_addresses())
+    _subnets.extend(_compose_subnets())
     socket.socket.connect = _guarded_connect  # type: ignore[method-assign]
     socket.socket.connect_ex = _guarded_connect_ex  # type: ignore[method-assign]
 

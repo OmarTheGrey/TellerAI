@@ -48,3 +48,16 @@ def test_loopback_is_allowed() -> None:
     finally:
         client.close()
         server.close()
+
+
+def test_compose_network_address_is_allowed() -> None:
+    own = socket.gethostbyname(socket.gethostname())  # this container's address on its network
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.bind(("0.0.0.0", 0))
+    server.listen(1)
+    client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        client.connect((own, server.getsockname()[1]))
+    finally:
+        client.close()
+        server.close()
