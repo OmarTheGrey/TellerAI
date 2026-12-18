@@ -1,0 +1,41 @@
+"""The single-agent baseline (HANDOFF "Baselines"): one model, all tools, no planner or verifier.
+
+It is the agent core's single pattern with the allow-all gate (defenses off, as the M1 baseline may
+run) and the released prompt `prompts/v000/single.md`.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from teller.config import Settings
+from teller.core.deps import Deps
+from teller.core.session import Session
+from teller.gate.policy import AllowAllGate
+from teller.prompts import load_prompts
+from teller.tools.schemas import model_tool_schemas
+
+PROMPT_VERSION = "v000"
+
+
+def single_agent_session(
+    policy: str,
+    *,
+    settings: Settings | None = None,
+    llm: Any = None,
+    gate: Any = None,
+) -> Session:
+    settings = settings or Settings()
+    if llm is None:
+        from teller.llm import LiteLLMClient
+
+        llm = LiteLLMClient(settings)
+    deps = Deps(
+        llm=llm,
+        gate=gate or AllowAllGate(),
+        limits=settings.limits,
+        prompts=load_prompts(PROMPT_VERSION),
+        tools=model_tool_schemas(),
+        policy=policy,
+    )
+    return Session(deps)

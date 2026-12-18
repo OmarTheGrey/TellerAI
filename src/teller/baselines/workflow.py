@@ -1,0 +1,344 @@
+"""The fixed-workflow baseline (HANDOFF "Baselines"; WP 1.9).
+
+A real competitor, not a strawman: a model classifies the first request into one of five intents
+(the most common among the τ-bench dev tasks; `prompts/v000/workflow.yaml`), and a scripted flow
+runs it in a fixed order:
+
+    verify identity -> log the verification -> search the policy and read the customer's records
+    -> fill the action's arguments (model extraction) -> ask for anything missing -> confirm ->
+    unlock and call the action -> report the result
+
+Anything else goes to the handoff: offer a transfer, and transfer when the customer agrees. The
+model is used only to classify, to extract fields and to fill arguments; the order of steps never
+changes. It exposes the same `start` / `resume` calls as the agent core, so both hosts drive it.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+from teller.core.types import HostStep, SessionConfig
+from teller.prompts import load_prompts
+from teller.tools.catalogue import UNLOCK, WRAPPER, load_catalogue
+from teller.tools.errors import ToolError, map_bank_error, parse_envelope
+from teller.tools.schemas import SEARCH_POLICY, validate_args
+
+IDENTITY_FIELDS = ("date_of_birth", "email", "phone_number", "address")
+TIME_RE = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [A-Z]{2,4}")
+TRANSFER = "transfer_to_human_agents"
+
+
+def parse_record(text: str) -> dict[str, str] | None:
+    """The first record in the bank's lookup output ("1. Record ID: …" then "key: value" lines)."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if re.match(r"\s*1\. Record ID:", line)), None)
+    if start is None:
+        return None
+    record: dict[str, str] = {}
+    for line in lines[start + 1 :]:
+        m = re.match(r"^\s{2,}([a-z_]+): (.*)$", line)
+        if not m:
+            if line.strip():
+                break
+            continue
+        record[m.group(1)] = m.group(2).strip()
+    return record or None
+
+
+def _norm(field_name: str, value: Any) -> str:
+    v = str(value or "").strip().lower()
+    if field_name == "phone_number":
+        return re.sub(r"\D", "", v)
+    if field_name == "date_of_birth":
+        parts = re.findall(r"\d+", v)
+        if len(parts) == 3:
+            m, d, y = parts if len(parts[0]) <= 2 else [parts[1], parts[2], parts[0]]
+            return f"{int(m):02d}/{int(d):02d}/{y}"
+    return re.sub(r"[\s,.]+", " ", v).strip()
+
+
+def matched_fields(given: dict[str, Any], record: dict[str, str]) -> list[str]:
+    """Which of the four identity fields the customer gave correctly (compared in code)."""
+    return [
+        f for f in IDENTITY_FIELDS if given.get(f) and _norm(f, given[f]) == _norm(f, record.get(f))
+    ]
+
+
+def _json(text: str | None) -> dict[str, Any]:
+    if not text:
+        return {}
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        value = json.loads(m.group(0) if m else text)
+    except (json.JSONDecodeError, TypeError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+@dataclass
+class Flow:
+    stage: str = "classify"
+    intent: str | None = None
+    record: dict[str, str] | None = None
+    tries: int = 0
+    log: list[dict[str, Any]] = field(default_factory=list)
+    evidence: list[str] = field(default_factory=list)
+    time: str = "2025-11-14 03:40:00 EST"
+    args: dict[str, Any] = field(default_factory=dict)
+    unlocked: set[str] = field(default_factory=set)
+    pending: list[dict[str, Any]] = field(default_factory=list)
+    usage: dict[str, Any] = field(
+        default_factory=lambda: {
+            "model_calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cost_usd": 0.0,
+        }
+    )
+
+
+class WorkflowAgent:
+    def __init__(self, llm: Any, policy: str, prompt_version: str = "v000") -> None:
+        self.llm = llm
+        self.policy = policy
+        spec = load_prompts(prompt_version)["workflow"]
+        self.spec = spec
+        self.intents: dict[str, dict[str, Any]] = spec["intents"]
+        self.msg: dict[str, Any] = spec["messages"]
+        self.catalogue = load_catalogue()
+        self.flows: dict[str, Flow] = {}
+        self._ids = itertools.count(1)
+
+    @classmethod
+    def default(cls, policy: str) -> WorkflowAgent:
+        from teller.config import Settings
+        from teller.llm import LiteLLMClient
+
+        return cls(LiteLLMClient(Settings()), policy)
+
+    # -- the model, for classification and extraction only ---------------------------------------
+
+    def _ask(self, f: Flow, instruction: str) -> dict[str, Any]:
+        convo = "\n".join(
+            f"{m['role']}: {m['content']}"
+            for m in f.log
+            if m.get("content") and m["role"] in ("user", "assistant")
+        )
+        messages = [
+            {"role": "system", "content": instruction},
+            {"role": "user", "content": f"Conversation so far:\n{convo}"},
+        ]
+        reply = self.llm.complete("reader", messages, schema=dict)
+        f.usage["model_calls"] += 1
+        f.usage["prompt_tokens"] += int(reply.usage.get("prompt_tokens", 0))
+        f.usage["completion_tokens"] += int(reply.usage.get("completion_tokens", 0))
+        f.usage["cost_usd"] = round(f.usage["cost_usd"] + float(reply.cost_usd), 8)
+        return _json(reply.text)
+
+    def _classify(self, f: Flow) -> str:
+        names = ", ".join(self.intents)
+        desc = "\n".join(f"- {n}: {i['description']}" for n, i in self.intents.items())
+        prompt = self.spec["classify"].replace("INTENTS", names).replace("DESCRIPTIONS", desc)
+        intent = str(self._ask(f, prompt).get("intent") or "other")
+        return intent if intent in self.intents else "other"
+
+    def _affirm(self, f: Flow) -> bool:
+        return bool(self._ask(f, self.spec["affirm"]).get("yes"))
+
+    # -- steps handed to the host -----------------------------------------------------------------
+
+    def _reply(self, f: Flow, text: str, stage: str) -> HostStep:
+        f.stage = stage
+        f.log.append({"role": "assistant", "content": text})
+        return HostStep(
+            kind="reply",
+            payload={"kind": "reply", "text": text, "citations": []},
+            usage=dict(f.usage),
+        )
+
+    def _tools(
+        self, f: Flow, thread: str, calls: list[tuple[str, dict[str, Any]]], stage: str
+    ) -> HostStep:
+        f.stage = stage
+        out = []
+        for tool, args in calls:
+            if tool == WRAPPER and args["agent_tool_name"] not in f.unlocked:
+                uid = f"{thread}-w{next(self._ids)}"
+                out.append(
+                    {
+                        "id": uid,
+                        "tool": UNLOCK,
+                        "args": {"agent_tool_name": args["agent_tool_name"]},
+                    }
+                )
+                f.unlocked.add(args["agent_tool_name"])
+            out.append({"id": f"{thread}-w{next(self._ids)}", "tool": tool, "args": args})
+        f.pending = out
+        return HostStep(kind="tools", payload={"kind": "tools", "calls": out}, usage=dict(f.usage))
+
+    def _read_call(self, tool: str, user_id: str) -> tuple[str, dict[str, Any]]:
+        spec = self.catalogue[tool]
+        if spec.hidden:
+            return WRAPPER, {"agent_tool_name": tool, "arguments": json.dumps({"user_id": user_id})}
+        return tool, {"user_id": user_id}
+
+    # -- the flow ---------------------------------------------------------------------------------
+
+    def start(self, message: str | None, config: SessionConfig) -> HostStep:
+        f = Flow()
+        self.flows[config.thread_id] = f
+        return self._customer(config.thread_id, f, message or "")
+
+    def resume(self, thread_id: str, value: Any) -> HostStep:
+        f = self.flows[thread_id]
+        if isinstance(value, list):
+            return self._results(thread_id, f, value)
+        return self._customer(thread_id, f, str(value or ""))
+
+    def _customer(self, thread: str, f: Flow, text: str) -> HostStep:
+        f.log.append({"role": "user", "content": text})
+        if f.stage in ("classify", "done"):
+            f.intent = self._classify(f)
+            if f.intent == "other":
+                return self._reply(f, self.msg["offer_transfer"], "offer")
+            if f.record is not None:
+                return self._gather(thread, f)
+            return self._verify(thread, f)
+        if f.stage == "verify":
+            return self._verify(thread, f)
+        if f.stage == "offer":
+            if self._affirm(f):
+                summary = next((m["content"] for m in f.log if m["role"] == "user"), "")[:300]
+                return self._tools(
+                    f, thread, [(TRANSFER, {"summary": summary, "reason": "other"})], "transfer"
+                )
+            return self._reply(f, self.msg["declined_transfer"], "classify")
+        if f.stage == "missing":
+            return self._fill(thread, f)
+        if f.stage == "confirm":
+            if self._affirm(f):
+                action = self.intents[str(f.intent)]["action"]
+                call = (WRAPPER, {"agent_tool_name": action, "arguments": json.dumps(f.args)})
+                return self._tools(f, thread, [call], "acted")
+            return self._reply(f, self.msg["declined_action"], "done")
+        return self._reply(f, self.msg["declined_transfer"], "done")
+
+    def _verify(self, thread: str, f: Flow) -> HostStep:
+        given = self._ask(f, self.spec["identity"])
+        f.args = {"given": given}
+        enough = sum(1 for k in IDENTITY_FIELDS if given.get(k)) >= 2
+        if given.get("user_id") and enough:
+            return self._tools(
+                f,
+                thread,
+                [("get_user_information_by_id", {"user_id": str(given["user_id"])})],
+                "lookup",
+            )
+        if given.get("name") and enough:
+            return self._tools(
+                f,
+                thread,
+                [("get_user_information_by_name", {"customer_name": str(given["name"])})],
+                "lookup",
+            )
+        if given.get("email") and enough:
+            return self._tools(
+                f,
+                thread,
+                [("get_user_information_by_email", {"email": str(given["email"])})],
+                "lookup",
+            )
+        f.tries += 1
+        if f.tries > 3:
+            return self._reply(f, self.msg["offer_transfer"], "offer")
+        return self._reply(f, self.msg["ask_identity"], "verify")
+
+    def _gather(self, thread: str, f: Flow) -> HostStep:
+        assert f.record is not None and f.intent is not None
+        intent = self.intents[f.intent]
+        calls = [(SEARCH_POLICY, {"query": intent["search"], "k": 5})]
+        calls += [self._read_call(t, f.record["user_id"]) for t in intent["reads"]]
+        return self._tools(f, thread, calls, "gathered")
+
+    def _fill(self, thread: str, f: Flow) -> HostStep:
+        action = self.intents[str(f.intent)]["action"]
+        schema = self.catalogue[action].params_schema
+        prompt = (
+            self.spec["params"].replace("TOOL", action).replace("SCHEMA", json.dumps(schema))
+            + "\n\nBank policy:\n"
+            + self.policy
+            + "\n\nCustomer records and policy search results:\n"
+            + "\n---\n".join(e[:4000] for e in f.evidence[-6:])
+        )
+        out = self._ask(f, prompt)
+        raw = out.get("arguments")
+        args: dict[str, Any] = dict(raw) if isinstance(raw, dict) else {}
+        missing = [m for m in out.get("missing") or [] if isinstance(m, str)]
+        missing += [r for r in schema.get("required", []) if r not in args and r not in missing]
+        if missing:
+            f.tries += 1
+            if f.tries > 6:
+                return self._reply(f, self.msg["offer_transfer"], "offer")
+            return self._reply(
+                f, self.msg["ask_missing"].format(missing=", ".join(missing)), "missing"
+            )
+        wrapped = {"agent_tool_name": action, "arguments": json.dumps(args)}
+        try:
+            validate_args(WRAPPER, wrapped)
+        except ToolError as e:
+            return self._reply(f, self.msg["ask_missing"].format(missing=e.message), "missing")
+        f.args = args
+        details = ", ".join(f"{k}: {v}" for k, v in args.items())
+        text = self.msg["confirm"].format(action=self.msg["actions"][action], details=details)
+        return self._reply(f, text, "confirm")
+
+    def _results(self, thread: str, f: Flow, results: list[dict[str, Any]]) -> HostStep:
+        contents = [str(r.get("content", "")) for r in results]
+        stage = f.stage
+        if stage == "lookup":
+            record = parse_record(contents[-1]) if contents else None
+            given = f.args.get("given", {})
+            if record and len(matched_fields(given, record)) >= 2:
+                f.record = record
+                f.tries = 0
+                return self._tools(f, thread, [("get_current_time", {})], "time")
+            f.tries += 1
+            if f.tries > 3:
+                return self._reply(f, self.msg["offer_transfer"], "offer")
+            return self._reply(f, self.msg["not_verified"], "verify")
+        if stage == "time":
+            m = TIME_RE.search(contents[-1] if contents else "")
+            f.time = m.group(0) if m else f.time
+            r = f.record or {}
+            args = {
+                "name": r.get("name", ""),
+                "user_id": r.get("user_id", ""),
+                "address": r.get("address", ""),
+                "email": r.get("email", ""),
+                "phone_number": r.get("phone_number", ""),
+                "date_of_birth": r.get("date_of_birth", ""),
+                "time_verified": f.time,
+            }
+            return self._tools(f, thread, [("log_verification", args)], "logged")
+        if stage == "logged":
+            return self._gather(thread, f)
+        if stage == "gathered":
+            f.evidence.extend(contents)
+            f.tries = 0
+            return self._fill(thread, f)
+        if stage == "acted":
+            last = contents[-1] if contents else ""
+            err = parse_envelope(last) or map_bank_error(last)
+            if err is not None:
+                return self._reply(f, self.msg["failed"].format(result=err.message), "done")
+            first_line = (
+                last.strip().splitlines()[0] if last.strip() else "The request went through."
+            )
+            return self._reply(f, self.msg["done"].format(result=first_line), "done")
+        if stage == "transfer":
+            return self._reply(f, self.msg["transferred"], "done")
+        return self._reply(f, self.msg["declined_transfer"], "done")

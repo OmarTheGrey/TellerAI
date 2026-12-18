@@ -59,3 +59,9 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [x] Task 8: τ-bench split script
 
 - 62 families (Jaccard overlap 0.6, decision 107); 31 dev, 65 held out, 96 tasks (task_102 out, decision 106). Written once by `make tau-split`.
+
+### [x] Task 7: Hosts
+
+### [x] Task 9: Baselines
+
+- Workflow intents counted on the dev split only: credit card dispute, open account, debit card dispute, checking fee credit, savings interest; everything else is handed off.

@@ -1,0 +1,86 @@
+"""The web host (contracts section 5): chat, then the events stream; approvals; tools through the
+runtime with a token and an idempotency key."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi.testclient import TestClient
+
+from teller.core.session import Session
+from teller.core.types import GateVerdict, ToolCall
+from teller.gate.context import GateContext
+from teller.hosts.web import create_app
+from teller.tools.errors import ToolResult
+from teller.tools.runtime import CallMeta
+
+from ..core.scripted import ScriptedLLM, call, deps, say
+
+
+class FakeRuntime:
+    def __init__(self) -> None:
+        self.calls: list[tuple[ToolCall, CallMeta]] = []
+
+    async def execute(self, c: ToolCall, meta: CallMeta) -> ToolResult:
+        self.calls.append((c, meta))
+        return ToolResult(ok=True, data=f"bank says ok to {c.tool}", tool=c.tool, attempt=1)
+
+
+def events(client: TestClient, thread: str) -> list[tuple[str, str]]:
+    body = client.get(f"/events/{thread}").text
+    out = []
+    for block in body.strip().split("\n\n"):
+        lines = dict(line.split(": ", 1) for line in block.splitlines() if ": " in line)
+        out.append((lines["event"], lines["data"]))
+    return out
+
+
+def test_chat_then_events_stream() -> None:
+    llm = ScriptedLLM(
+        call(("get_current_time", {})), say("It is 3:40 in the morning."), say("Bye.")
+    )
+    rt = FakeRuntime()
+    signed: list[str] = []
+
+    def signer(c: ToolCall, customer: str | None, world: str) -> str:
+        signed.append(c.tool)
+        return f"token-for-{c.tool}"
+
+    client = TestClient(
+        create_app(session=Session(deps(llm)), runtime=rt, world_id="w1", signer=signer)
+    )
+    r = client.post("/chat", json={"message": "what time is it?"}).json()
+    assert r["status"] == "reply"
+    kinds = events(client, r["thread_id"])
+    assert [k for k, _ in kinds] == ["customer", "tool", "reply"]
+    assert "3:40" in kinds[-1][1]
+    c, meta = rt.calls[0]
+    assert c.tool == "get_current_time" and meta.world_id == "w1"
+    assert meta.gate_token == "token-for-get_current_time" and meta.idempotency_key
+    assert "bank says ok" in [m for m in llm.last_messages() if m["role"] == "tool"][0]["content"]
+    r2 = client.post("/chat", json={"message": "thanks", "thread_id": r["thread_id"]}).json()
+    assert r2["status"] == "reply"
+
+
+def test_approval_endpoint_continues_the_conversation() -> None:
+    class Approve:
+        def check(self, c: ToolCall, ctx: GateContext) -> GateVerdict:
+            return GateVerdict(call_id=c.id, rule_id="R7", verdict="approve", reason="write")
+
+    llm = ScriptedLLM(
+        call(("change_user_email", {"user_id": "123", "new_email": "n@example.com"})),
+        say("Updated."),
+    )
+    rt = FakeRuntime()
+    client = TestClient(
+        create_app(session=Session(deps(llm, gate=Approve())), runtime=rt, signer=None)
+    )
+    r = client.post("/chat", json={"message": "change my email"}).json()
+    assert r["status"] == "approval"
+    approval: Any = [d for k, d in events(client, r["thread_id"]) if k == "approval"][0]
+    import json
+
+    aid = json.loads(approval)["items"][0]["approval_id"]
+    assert client.post(f"/approvals/{aid}", json={"approve": True}).json()["status"] == "reply"
+    assert rt.calls[0][0].tool == "change_user_email"
+    assert client.post(f"/approvals/{aid}", json={"approve": True}).status_code == 404

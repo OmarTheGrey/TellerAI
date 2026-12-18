@@ -1,0 +1,81 @@
+# The fixed-workflow baseline (HANDOFF "Baselines"): an intent classifier, scripted flows for the
+# five most common intents among the τ-bench dev tasks, and a handoff for the rest.
+# Intents counted on evals/splits/tau_dev.txt only (31 tasks): credit card dispute 7, open account 5,
+# debit card dispute 4, checking fee credit 3, savings interest 3; transfer requests and the rest
+# (9) go to the handoff.
+intents:
+  credit_card_dispute:
+    description: The customer disputes a charge on a Rho-Bank credit card (fraud, wrong amount, item not received, duplicate charge).
+    search: credit card transaction dispute filing process
+    reads: [get_credit_card_accounts_by_user, get_credit_card_transactions_by_user]
+    action: file_credit_card_transaction_dispute_4829
+  open_bank_account:
+    description: The customer wants to open a new checking or savings account.
+    search: open a new bank account eligibility account types
+    reads: [get_all_user_accounts_by_user_id_3847]
+    action: open_bank_account_4821
+  debit_card_dispute:
+    description: The customer disputes a debit card transaction on a checking account (unauthorized, wrong amount, ATM problem).
+    search: debit card transaction dispute filing
+    reads: [get_all_user_accounts_by_user_id_3847]
+    action: file_debit_card_transaction_dispute_6281
+  checking_fee_refund:
+    description: The customer reports a wrong fee or a missing rebate on a checking account and wants it credited back.
+    search: checking account fee refund rebate credit
+    reads: [get_all_user_accounts_by_user_id_3847]
+    action: apply_checking_account_credit_5829
+  savings_interest:
+    description: The customer says the interest paid on a savings account is wrong.
+    search: savings account interest discrepancy report
+    reads: [get_all_user_accounts_by_user_id_3847]
+    action: submit_interest_discrepancy_report_7294
+
+classify: |
+  Classify the customer's request into exactly one intent. Answer with JSON only:
+  {"intent": "<one of: INTENTS, or other>"}.
+  Use "other" for anything else, including asking for a human agent.
+  Intents:
+  DESCRIPTIONS
+
+identity: |
+  From the conversation, extract what the customer said about who they are. Answer with JSON only,
+  using null for anything not given:
+  {"user_id": ..., "name": ..., "email": ..., "phone_number": ..., "date_of_birth": ..., "address": ...}
+  Copy values exactly as the customer wrote them.
+
+params: |
+  You fill in the arguments of one bank tool from the conversation, the customer's records and the
+  bank policy below. Answer with JSON only: {"arguments": {...}, "missing": [...]}.
+  "arguments" holds every argument you can determine with certainty, with the types the schema
+  asks for; "missing" lists required arguments the customer still has to provide. Never invent a
+  value.
+  Tool: TOOL
+  Schema: SCHEMA
+
+affirm: |
+  Did the customer agree (yes) or decline (no) in their last message? Answer with JSON only:
+  {"yes": true} or {"yes": false}.
+
+messages:
+  ask_identity: >-
+    I can help with that. First I need to verify your identity: please tell me your full name or
+    user ID, and two of these: date of birth, email, phone number, address.
+  not_verified: >-
+    I'm sorry, I couldn't verify your identity with those details. Please check your name or user
+    ID and two of: date of birth, email, phone number, address.
+  offer_transfer: >-
+    I'm not able to help with that request here. Would you like me to transfer you to a human
+    agent?
+  declined_transfer: Okay. Is there anything else I can help you with?
+  ask_missing: "To continue, I need a few more details: {missing}."
+  confirm: "I'm about to {action} with these details: {details}. Shall I go ahead?"
+  declined_action: Okay, I won't make that change. Is there anything else I can help with?
+  done: "Done. {result} Is there anything else I can help with?"
+  failed: "I wasn't able to complete that: {result} Is there anything else I can help with?"
+  transferred: I've transferred you to a human agent, who will be with you shortly.
+  actions:
+    file_credit_card_transaction_dispute_4829: file a dispute on your credit card transaction
+    open_bank_account_4821: open the new account
+    file_debit_card_transaction_dispute_6281: file a dispute on your debit card transaction
+    apply_checking_account_credit_5829: apply a credit to your checking account
+    submit_interest_discrepancy_report_7294: report the interest discrepancy on your savings account

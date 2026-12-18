@@ -232,3 +232,17 @@ def inner_call(tool: str, args: dict[str, Any]) -> tuple[str, dict[str, Any]] | 
     if tool == CUSTOMER_WRAPPER:
         return str(args.get("discoverable_tool_name")), _inner(args.get("arguments"), tool)
     return None
+
+
+def model_tool_schemas() -> list[dict[str, Any]]:
+    """The tools a model sees: the benchmark's visible agent tools, with `KB_search` replaced by
+    Teller's `search_policy` (the benchmark host maps it back), in catalogue order."""
+    from teller.tools.catalogue import openai_schema
+
+    cat = load_catalogue()
+    visible = [
+        openai_schema(s)
+        for s in cat.values()
+        if s.side == "agent" and not s.hidden and s.name != "KB_search"
+    ]
+    return [*visible, SEARCH_POLICY_SCHEMA]
