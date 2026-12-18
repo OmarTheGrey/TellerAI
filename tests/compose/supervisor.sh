@@ -46,7 +46,11 @@ make -s allow-rule RULE='Bash(gh run watch *)' > /dev/null
 [ "$(jq '[.permissions.allow[] | select(. == "Bash(gh run watch *)")] | length' < .claude/settings.json | tr -d '\r')" = 1 ]
 grep -q 'gh run watch' build/SUPERVISOR_LOG.md
 before="$(sha256sum < .claude/settings.json)"
-for bad in 'Bash(*)' 'Read(*)' 'Read(./.env)' 'Edit(./build/accept/**)' 'Read(~/.teller/**)' 'Edit(./evals/splits/**)'; do
+for bad in 'Bash(*)' 'Read(*)' 'Read(./.env)' 'Edit(./build/accept/**)' 'Read(~/.teller/**)' 'Edit(./evals/splits/**)' \
+           'Bash(cat *)' 'Bash(cp *)' 'Bash(python *)' 'Bash(python3 -c *)' 'Bash(sh -c *)' 'Bash(bash -c *)' \
+           'Bash(node *)' 'Bash(sed *)' 'Bash(tee *)' 'Bash(dd *)' 'Bash(mv *)' 'Bash(docker run *)' \
+           'Bash(docker exec *)' 'Bash(/usr/bin/cat *)' 'Bash(git show *:./.ENV)' 'Read(./.ENV)' \
+           'Read(//**)' 'Bash(*.*)' 'Edit(**/accept.sh)' 'Bash(c?t *)'; do
   if make -s allow-rule RULE="$bad" 2> /dev/null; then fail "allow-rule accepted $bad"; fi
 done
 [ "$before" = "$(sha256sum < .claude/settings.json)" ]
