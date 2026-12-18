@@ -12,7 +12,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 
 ### [x] Task 4: The stack skeleton
 
-### [ ] Task 5: Recorded mode
+### [x] Task 5: Recorded mode
 
 ### [ ] Task 6: Secret scanning
 
