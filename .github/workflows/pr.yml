@@ -45,6 +45,8 @@ jobs:
           fetch-depth: 0
       - name: Secret scan of the full history
         run: make secrets-history
+      - name: A planted secret is caught when staged, by the hook and by the history scan
+        run: bash tests/compose/secrets.sh
 
   stack:
     runs-on: ubuntu-24.04

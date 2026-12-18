@@ -15,5 +15,6 @@ grep -qE 'branches: \[main, "build/ci-\*\*"\]' "$f"
 if grep -qE '\$\{\{[[:space:]]*secrets\.' "$f"; then echo "FAIL: a step refers to a secret"; exit 1; fi
 grep -q 'make check' "$f"
 grep -q 'make secrets-history' "$f"
+grep -q 'bash tests/compose/secrets.sh' "$f"
 grep -q 'bash tests/compose/up.sh' "$f"
 echo "ok: ci workflow"
