@@ -3,7 +3,7 @@
 - A line is `NAME=value`, optionally preceded by `export ` and with spaces around `=`.
 - The first occurrence of a name wins.
 - A quoted value ('...' or "...") is the text inside the quotes; anything after them is ignored.
-- An unquoted value ends at whitespace followed by `#` (an inline comment); outer spaces are trimmed.
+- An unquoted value ends at whitespace followed by `#` (a comment); outer spaces are trimmed.
 - CR characters are ignored, so CRLF files read like LF files.
 
 scripts/supervisor/env_lib.sh implements the same rule for host-side scripts, and

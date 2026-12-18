@@ -16,7 +16,7 @@ CASES = {
     "first_wins": "TELLER_BUDGET_USD=20\nTELLER_BUDGET_USD=1000\n",
     "export_and_single_quotes": "export A='one # two'\nB = ' spaced '\n",
     "comments_blank": "# TELLER_BUDGET_USD=999\n\n   \nC=3\n",
-    "empty_value": "TELLER_BUDGET_USD=\nD=\"\"\n",
+    "empty_value": 'TELLER_BUDGET_USD=\nD=""\n',
 }
 KEYS = ["OPENROUTER_API_KEY", "TELLER_BUDGET_USD", "A", "B", "C", "D"]
 
@@ -65,5 +65,5 @@ def test_problems_flag_hidden_model_lines_and_duplicates(text: str) -> None:
 
 
 def test_no_problems_in_a_plain_file() -> None:
-    text = "OPENROUTER_API_KEY = \"x\"\r\nTELLER_MODEL_STRONG=a\nTELLER_MODELS_COMPARE=a,b\n"
+    text = 'OPENROUTER_API_KEY = "x"\r\nTELLER_MODEL_STRONG=a\nTELLER_MODELS_COMPARE=a,b\n'
     assert problems(text) == []
