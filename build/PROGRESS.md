@@ -14,7 +14,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 
 ### [x] Task 5: Recorded mode
 
-### [ ] Task 6: Secret scanning
+### [x] Task 6: Secret scanning
 
 ### [ ] Task 7: The budget ledger
 

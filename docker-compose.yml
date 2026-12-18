@@ -102,6 +102,21 @@ services:
       start_period: 30s
     networks: [front, back]
 
+  # Secret scanning (make secrets-staged, make secrets-history). Reads the repo, never the network.
+  gitleaks:
+    # zricethezav/gitleaks:v8.30.1 -> sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    image: zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    profiles: [tools]
+    working_dir: /repo
+    command: ["git", "--redact", "--no-banner"]
+    environment:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: "*"
+    volumes:
+      - .:/repo:ro
+    network_mode: none
+
   # The toolbox every make target runs in. Not started by `docker compose up` (profile tools).
   dev:
     build:

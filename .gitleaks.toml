@@ -1,0 +1,19 @@
+# Secret scanning for make secrets-staged and make secrets-history (gitleaks, pinned image).
+title = "teller"
+
+[extend]
+useDefault = true
+
+# Used only by tests/compose/secrets.sh, which makes a fresh canary each run and never commits it.
+[[rules]]
+id = "teller-canary"
+description = "Teller test canary"
+regex = '''TELLER_CANARY_[A-Z0-9]{32}'''
+keywords = ["teller_canary_"]
+
+[allowlist]
+description = "Lock file hashes and recorded model replies are not secrets"
+paths = [
+  '''(^|/)uv\.lock$''',
+  '''(^|/)simulator/recordings/''',
+]

@@ -20,3 +20,7 @@ dev-image:
 	  echo "make: the teller-dev image is missing; building it now (make setup also installs dependencies)"; \
 	  docker compose build dev || { echo "make: building teller-dev failed; fix the error above, or run make setup first"; exit 1; }; \
 	}
+
+# Secret scans (gitleaks from a pinned image; the repo path lives in docker-compose.yml).
+secrets-staged: ; docker compose run --rm -T gitleaks git --pre-commit --staged --redact --no-banner
+secrets-history: ; docker compose run --rm -T gitleaks git --redact --no-banner
