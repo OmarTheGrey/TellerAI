@@ -20,7 +20,11 @@ done
 [ -n "$id" ] || { echo "ci-push: no pr.yml run appeared for $branch" >&2; exit 1; }
 gh run watch "$id" --exit-status > /dev/null || true
 mkdir -p docs/evidence/ci
+tmp="$(mktemp "docs/evidence/ci/.$m.XXXXXX.tmp")"
+trap 'rm -f "$tmp"' EXIT
 gh run view "$id" --json conclusion,url,jobs \
   | jq --arg c "$commit" '{commit: $c, run_url: .url, conclusion: .conclusion, jobs: ([.jobs[] | {(.name): .conclusion}] | add)}' \
-  | tr -d '\r' > "docs/evidence/ci/$m.json"
+  | tr -d '\r' > "$tmp"
+jq -e '.conclusion and .run_url' < "$tmp" > /dev/null || { echo "ci-push: could not read the run; evidence unchanged" >&2; exit 1; }
+mv -f "$tmp" "docs/evidence/ci/$m.json"
 echo "ci-push: $(jq -r .conclusion < "docs/evidence/ci/$m.json" | tr -d '\r') -> docs/evidence/ci/$m.json"

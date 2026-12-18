@@ -68,5 +68,22 @@ grep -q 'gh secret set OPENROUTER_API_KEY' <<< "$out"
 if grep -q 'NOTREAL' <<< "$out"; then fail "ci-secrets printed key material"; fi
 DRY_RUN=1 M=M0 make -s ci-push | grep -q 'git push origin HEAD:refs/heads/build/ci-'
 DRY_RUN=1 make -s publish | grep -q 'git push origin main'
+mkdir -p results/budget
+printf '%s\n' '{"event": "reserve", "row": "blocked_pr", "usd": 10.0}' '{"event": "record", "row": "blocked_pr", "usd": 3.0}' > results/budget/ledger.jsonl
+DRY_RUN=1 make -s ci-secrets | grep -q 'TELLER_CI_BUDGET_USD=7.00'    # outstanding: reserved minus spent
+echo '{"event": "release", "row": "blocked_pr", "usd": 0.0}' >> results/budget/ledger.jsonl
+DRY_RUN=1 make -s ci-secrets | grep -q 'TELLER_CI_BUDGET_USD=0.00'    # nothing left after a release
+rm -rf results/budget
+
+# ci-push never leaves an empty or half-written evidence file (fake gh; a scratch bare origin).
+origin="$(mktemp -d)"; git init -q --bare "$origin"; git remote add origin "$origin"
+fakebin="$(mktemp -d)"
+printf '%s\n' '#!/usr/bin/env bash' 'case "$1 $2" in' '  "run list") echo 42 ;;' '  "run watch") exit 0 ;;' \
+  '  "run view") echo "not json"; exit 1 ;;' 'esac' > "$fakebin/gh"
+chmod +x "$fakebin/gh"
+mkdir -p docs/evidence/ci; echo '{"old": true}' > docs/evidence/ci/M0.json
+if PATH="$fakebin:$PATH" M=M0 make -s ci-push > /dev/null 2>&1; then fail "ci-push passed with a broken run view"; fi
+[ "$(cat docs/evidence/ci/M0.json)" = '{"old": true}' ]
+rm -rf "$origin" "$fakebin" docs/evidence
 cd "$root"
 echo "ok: supervisor targets"
