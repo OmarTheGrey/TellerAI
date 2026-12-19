@@ -64,7 +64,11 @@ class RecordingSet:
                 raise RecordingError(self.path, f"line {n} is not JSON ({e.msg})") from e
             if not isinstance(entry, dict) or "key" not in entry or "reply" not in entry:
                 raise RecordingError(self.path, f"line {n} lacks a key or a reply")
-            self.entries[entry["key"]] = entry
+            # Re-key from the stored request, so a recording made under older key fields (decision
+            # 199 dropped max_tokens) is found by today's requests.
+            req = entry.get("request")
+            key = request_key(req) if isinstance(req, dict) and req else entry["key"]
+            self.entries[key] = entry
             if entry.get("profile"):
                 self.profile = entry["profile"]
 

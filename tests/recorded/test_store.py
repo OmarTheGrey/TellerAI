@@ -26,3 +26,19 @@ def test_bad_file_names_the_path(tmp_path: Path, content: bytes) -> None:
     with pytest.raises(RecordingError) as e:
         RecordingSet(p)
     assert "bad.jsonl.gz" in str(e.value)
+
+
+def test_old_recordings_match_without_max_tokens(tmp_path: Path) -> None:
+    """Decision 199: a recording made when max_tokens was part of the key is found by a request
+    without it; the key is recomputed from the stored request on load."""
+    import json
+
+    from teller.recorded.keys import request_key
+
+    old = {"model": "m", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 4096}
+    line = {"key": "stale-key-with-max-tokens", "request": old, "reply": {"id": "r"}}
+    p = tmp_path / "old.jsonl.gz"
+    p.write_bytes(gzip.compress((json.dumps(line) + "\n").encode(), mtime=0))
+    s = RecordingSet(p)
+    new = {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
+    assert s.get(request_key(new)) == {"id": "r"}

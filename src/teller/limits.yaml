@@ -33,18 +33,18 @@ tool_runtime:
   breaker_open_s: 30
   gate_token_ttl_s: 60
   max_result_chars: 20000          # longer results are truncated and flagged
-
-# Model calls (M1 review I1, I2; decision 112). Per role: the most output a call may produce, and
-# OpenRouter's reasoning limit. Roles without an entry use `default`. Before each call max_tokens is
-# lowered to what is left of the conversation's spend cap (at the output price times the margin).
+# Model calls (M1 review I1, I2; decisions 112, 199). Per role: OpenRouter's reasoning limit and, for
+# the roles that are not Teller's replies (reranker, user simulator, labeler, judge), the most output a
+# call may produce. Teller's own roles have no fixed reply cap (decision 199): max_tokens is set only
+# by what is left of the conversation's spend cap (at the output price times the margin).
 model_output:
-  default: {max_tokens: 4096, reasoning: {max_tokens: 1024}}
-  single:  {max_tokens: 4096, reasoning: {max_tokens: 1024}}
-  planner: {max_tokens: 4096, reasoning: {max_tokens: 1024}}
-  executor: {max_tokens: 4096, reasoning: {max_tokens: 1024}}
-  reader:  {max_tokens: 2048, reasoning: {effort: low}}   # classification and extraction (rca 01: 1024 cut replies off)
+  default: {reasoning: {max_tokens: 1024}}
+  single:  {reasoning: {max_tokens: 1024}}
+  planner: {reasoning: {max_tokens: 1024}}
+  executor: {reasoning: {max_tokens: 1024}}
+  reader:  {reasoning: {effort: low}}   # classification and extraction
   cheap:   {max_tokens: 512, reasoning: {effort: low}}    # the retrieval reranker: a short JSON ranking
-  verifier: {max_tokens: 2048, reasoning: {effort: low}}  # rca 01: 1024 cut replies off
+  verifier: {reasoning: {effort: low}}
   user_sim: {max_tokens: 2048, reasoning: {effort: low}}
   labeler: {max_tokens: 6144, reasoning: {effort: low}}  # three labels with reasons and passages
   judge:   {max_tokens: 8192, reasoning: {effort: low}}  # one yes/no and a reason (Nemotron reasons at length)

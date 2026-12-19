@@ -69,7 +69,8 @@ def test_output_limits_and_routing_come_from_config(tmp_path: Path) -> None:
         "single", []
     )
     cfg = LIMITS["model_output"]["single"]
-    assert seen["max_tokens"] == cfg["max_tokens"]
+    # Decision 199: no fixed reply cap for the agent's roles; only the spend clamp limits a reply.
+    assert "max_tokens" not in cfg and "max_tokens" not in seen
     assert seen["extra_body"]["reasoning"] == cfg["reasoning"]
     assert seen["extra_body"]["provider"] == LIMITS["openrouter"]["provider"]
     assert seen["extra_body"]["usage"] == {"include": True}
@@ -77,7 +78,7 @@ def test_output_limits_and_routing_come_from_config(tmp_path: Path) -> None:
     LiteLLMClient(settings(tmp_path), completion=lambda **kw: seen.update(kw) or resp()).complete(
         "reader", []
     )
-    assert seen["max_tokens"] == LIMITS["model_output"]["reader"]["max_tokens"]
+    assert "max_tokens" not in seen
     assert seen["extra_body"]["reasoning"] == LIMITS["model_output"]["reader"]["reasoning"]
 
 
@@ -93,10 +94,7 @@ def test_max_tokens_clamped_by_what_is_left_of_the_spend_cap(tmp_path: Path) -> 
         (0.0002 - (len('[{"role": "user", "content": "x"}]') // 3 + 1) * price.input * margin)
         / (price.output * margin)
     )
-    assert (
-        seen["max_tokens"] <= expected
-        and seen["max_tokens"] < LIMITS["model_output"]["single"]["max_tokens"]
-    )
+    assert 0 < seen["max_tokens"] <= expected
     assert seen["extra_body"]["reasoning"]["max_tokens"] < seen["max_tokens"]
     with pytest.raises(LimitReached) as e:
         client.complete("single", [{"role": "user", "content": "x" * 3000}], max_cost_usd=0.00001)

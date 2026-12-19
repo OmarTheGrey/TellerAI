@@ -56,3 +56,10 @@ def test_same_requests_twice_give_same_keys() -> None:
 def test_options_that_change_the_reply_change_the_key(field: str, value: object) -> None:
     base = {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
     assert request_key(base) != request_key({**base, field: value}), field
+
+
+def test_max_tokens_is_not_part_of_the_key() -> None:
+    """Decision 199: the agent's replies have no fixed cap, so max_tokens (set by the spend clamp
+    alone) doesn't pick a recorded reply."""
+    base = {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
+    assert request_key(base) == request_key({**base, "max_tokens": 4096})

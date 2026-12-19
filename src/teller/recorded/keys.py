@@ -14,7 +14,8 @@ KEY_FIELDS = (
     "response_format",
     "temperature",
     "top_p",
-    "max_tokens",
+    # max_tokens is left out (decision 199): Teller's replies have no fixed cap, so it is only the
+    # spend clamp's room and doesn't pick a reply. Old recordings are re-keyed on load.
     "seed",
     # Also change the reply (contracts section 3; M0 review M6, decision 110).
     "stop",

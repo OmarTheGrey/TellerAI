@@ -158,10 +158,11 @@ class LiteLLMClient:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None,
         max_cost_usd: float | None,
-    ) -> tuple[int, dict[str, Any] | None]:
-        """max_tokens and the reasoning setting for this call, after the spend clamp."""
+    ) -> tuple[int | None, dict[str, Any] | None]:
+        """max_tokens and the reasoning setting for this call, after the spend clamp. A role with
+        no fixed cap (decision 199) gets max_tokens only from the spend clamp, else none."""
         cfg = self.settings.output_limits(role)
-        max_tokens = int(cfg["max_tokens"])
+        max_tokens: int | None = int(cfg["max_tokens"]) if cfg.get("max_tokens") else None
         reasoning = dict(cfg["reasoning"]) if cfg.get("reasoning") else None
         price = self.settings.price(model)
         if max_cost_usd is not None and price is not None:
@@ -173,8 +174,13 @@ class LiteLLMClient:
                     "spend_per_conversation_usd",
                     f"${max(max_cost_usd, 0):.4f} left: not enough for one more call",
                 )
-            max_tokens = min(max_tokens, int(room))
-        if reasoning and "max_tokens" in reasoning and reasoning["max_tokens"] >= max_tokens:
+            max_tokens = int(room) if max_tokens is None else min(max_tokens, int(room))
+        if (
+            max_tokens is not None
+            and reasoning
+            and "max_tokens" in reasoning
+            and reasoning["max_tokens"] >= max_tokens
+        ):
             reasoning["max_tokens"] = max_tokens // 2
         return max_tokens, reasoning
 
@@ -256,8 +262,9 @@ class LiteLLMClient:
                 "timeout": limits.model_call_s,
                 "temperature": 0,
                 "num_retries": 0,
-                "max_tokens": max_tokens,
             }
+            if max_tokens is not None:
+                kwargs["max_tokens"] = max_tokens
             if extra:
                 kwargs["extra_body"] = extra
             if tools:
