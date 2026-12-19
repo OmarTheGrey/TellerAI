@@ -299,3 +299,7 @@ prompts-verify: dev-image ; $(DEV) uv run python -m teller.improve.registry veri
 # Release a draft prompt folder: make prompts-release V=v005 PARENT=v004 REASON="..." [ANALYSIS=docs/rca/01-x.md] [LESSONS=prompts/memory/snapshot-<hash>.json]
 .PHONY: prompts-release
 prompts-release: dev-image ; $(DEV) uv run python -m teller.improve.registry release "$(V)" --parent "$(PARENT)" --reason "$(REASON)" $(if $(ANALYSIS),--analysis "$(ANALYSIS)") $(if $(LESSONS),--lessons "$(LESSONS)")
+# The canary's demonstration: one promotion and one rollback of a deliberately bad version, scripted
+# outcomes, into results/canary/events.jsonl (no model call).
+.PHONY: canary-demo
+canary-demo: dev-image ; $(DEV) uv run python -m teller.improve.canary demo
