@@ -167,3 +167,9 @@ protected-check: dev-image ; $(DEV) uv run python -m evals.protected "$(BASE)" "
 .PHONY: ci-reserve ci-release
 ci-reserve: ; bash scripts/supervisor/ci_row.sh reserve
 ci-release: ; bash scripts/supervisor/ci_row.sh release
+
+# M6: approval and audit SQL against one throwaway Postgres (no host port), removed afterwards.
+.PHONY: test-db
+test-db: dev-image
+	@trap 'docker compose rm -sfv pg-test > /dev/null 2>&1 || true' EXIT; \
+	docker compose run --rm -T dev-db uv run pytest -q $(or $(T),tests/gate/test_approvals.py tests/gate/test_audit.py)

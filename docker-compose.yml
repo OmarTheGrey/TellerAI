@@ -257,9 +257,48 @@ services:
       - dev-uv-cache:/root/.cache/uv
     networks: [front]
 
+  # A throwaway Postgres for `make test-db` (approval and audit SQL, M6): one container, no host
+  # port, no volume, removed after the run. Trust auth on its own internal network, so no password.
+  pg-test:
+    # postgres:17.12-alpine3.25 -> sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    image: postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    profiles: [tools]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks: [dbtest]
+
+  # The dev toolbox on the test Postgres's network only (make test-db). .env masked.
+  dev-db:
+    build:
+      context: docker
+      dockerfile: dev.Dockerfile
+    image: teller-dev
+    profiles: [tools]
+    working_dir: /work
+    environment:
+      TELLER_TEST_PG_DSN: postgresql://postgres@pg-test:5432/postgres
+    volumes:
+      - .:/work
+      - /dev/null:/work/.env:ro
+      - dev-venv:/work/.venv
+      - dev-uv-cache:/root/.cache/uv
+    depends_on:
+      pg-test:
+        condition: service_healthy
+    networks: [dbtest]
+
 networks:
   front: {}
   back:
+    internal: true
+  dbtest:
     internal: true
 
 volumes:

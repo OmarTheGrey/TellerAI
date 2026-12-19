@@ -386,14 +386,18 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
                 continue
             aid = f"{cfg.thread_id}:{v['call_id']}"
             yes = answers if isinstance(answers, bool) else bool((answers or {}).get(aid, False))
+            why = "the approval was declined"
+            # M6: a granted approval is consumed here, once, for exactly this call hash. This node
+            # doesn't run again after its answer; act re-runs when its tools return (decision 163).
+            if yes and deps.consume_approval is not None:
+                if not deps.consume_approval(cfg.thread_id, calls[v["call_id"]]["call_hash"]):
+                    yes, why = False, "no unused, unexpired approval matches this exact call"
             if yes:
                 verdicts.append({**v, "verdict": "allow", "reason": "approved"})
             else:
                 tool = calls[v["call_id"]]["tool"]
                 verdicts.append({**v, "verdict": "block", "reason": "declined"})
-                err = ToolError(
-                    ErrorCode.POLICY_BLOCKED, f"{tool}: the approval was declined", retryable=False
-                )
+                err = ToolError(ErrorCode.POLICY_BLOCKED, f"{tool}: {why}", retryable=False)
                 blocked[v["call_id"]] = err.to_json()
         return {"verdicts": verdicts, "blocked": blocked}
 
