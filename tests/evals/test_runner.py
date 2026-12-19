@@ -210,3 +210,10 @@ def test_case_cli_reports_unverified_and_writes_summary(tmp_path: Path, capsys: 
     assert summary["pass_rate"] == 1.0 and summary["wall_seconds"] < 300
     for k in ("tool_recall", "tool_precision", "param_accuracy"):
         assert 0 <= summary[k] <= 1
+
+
+def test_reservation_rounded_by_the_ledger_still_covers_its_run(tmp_path: Path) -> None:
+    conv = FakeConverse(cost=0.01774142)
+    s = spec(concurrency=5, est_usd_per_conversation=0.01774142)
+    run_experiment(s, converse=conv, budget=FakeBudget(0.088707), out_root=tmp_path)
+    assert len(conv.calls) == 5
