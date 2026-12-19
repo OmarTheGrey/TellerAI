@@ -542,16 +542,16 @@ def _git(*args: str) -> str:
 
 
 def plan_commit(path: str = AB_PLAN) -> str:
-    """The commit that added the plan, when the plan is committed, unchanged since, and that commit
-    is an ancestor of HEAD. Refuses otherwise: the plan must come first."""
+    """The last commit that changed the plan, when the plan is committed and unchanged since (that
+    commit is then an ancestor of HEAD). Refuses otherwise: the plan comes before the run."""
     if not (ROOT / path).is_file():
         raise Refused(f"{path} doesn't exist; commit the plan before the run")
     if _git("status", "--porcelain", "--", path):
         raise Refused(f"{path} has uncommitted changes; the run follows the committed plan")
-    first = _git("log", "--diff-filter=A", "--format=%H", "--", path).splitlines()
-    if not first:
+    last = _git("log", "-1", "--format=%H", "--", path).splitlines()
+    if not last:
         raise Refused(f"{path} isn't committed")
-    commit = first[-1]
+    commit = last[0]
     head = _git("rev-parse", "HEAD")
     ok = subprocess.run(
         [

@@ -234,3 +234,14 @@ def test_freeze_writes_a_snapshot(tmp_path: Path) -> None:
     snap = m8.freeze(book, tmp_path / "memory")
     assert snap.parent == tmp_path / "memory" and snap.name.startswith("snapshot-")
     assert read_runs(tmp_path / "nothing.jsonl") == []
+
+
+def test_plan_commit_is_the_committed_plan() -> None:
+    if not (m8.ROOT / m8.AB_PLAN).is_file():
+        with pytest.raises(Refused, match="commit the plan"):
+            m8.plan_commit()
+        return
+    if not m8._git("rev-parse", "HEAD"):
+        pytest.skip("git can't read this checkout here (a worktree seen from inside the container)")
+    commit = m8.plan_commit()
+    assert len(commit) == 40
