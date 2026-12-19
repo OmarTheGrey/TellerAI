@@ -158,4 +158,4 @@ themselves are left for the orchestrator. Deviations are in `docs/decisions/150`
 - [ ] Left for the orchestrator: records 001 to 004, 007, 008, 010 need the paid results, and this
   builder may only write records 150 to 159. `Settings.pattern` stays `single` until 007 decides.
   Re-recording `ci12`/`e2e` and `make ci-push` are paid or push.
-- [ ] Report `build/parallel/M5-report.md`.
+- [x] Report `build/parallel/M5-report.md`.
