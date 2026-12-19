@@ -62,3 +62,27 @@ workflow:
 search:
   default_k: 5             # documents search_policy returns when the model doesn't say
   max_k: 10                # the most it may ask for (the benchmark's KB_search returns 10)
+
+# M4 retrieval (contracts section 9; decisions 005 and 141). Models are local and baked into the
+# image (docker/dev.Dockerfile lists the same names); thresholds were tuned on the 15 tuning queries.
+retrieval:
+  default: bm25            # the retriever Settings.retriever starts with (decision 005)
+  passage_chars: 900       # a passage is at most this long, cut at headings, then paragraphs
+  passage_min_chars: 200   # shorter sections merge with their neighbour
+  dense_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+  rerank_model: BAAI/bge-reranker-v2-m3-int8
+  dense_min_score: 0.3     # cosine below this is no match
+  hybrid_depth: 50         # documents each ranking contributes to the fusion
+  rrf_k: 60                # reciprocal-rank fusion constant
+  rerank_depth: 20         # fused candidates the cross-encoder rescores
+  rerank_chars: 1500       # of title plus content the cross-encoder reads
+  rerank_min_score: -10.0  # cross-encoder logit below this is no match
+
+# M4 memory expiry (HANDOFF "Memory and retrieval"; decision 006).
+memory:
+  conversation_days: 30    # graph checkpoints
+  customer_days: 90        # customer memory, or sooner on request
+  lesson_idle_days: 60     # a lesson unused this long expires
+  lessons_per_plan: 3
+  exemplars_per_plan: 2
+  copy_chars: 40           # a lesson sharing this many characters with a customer's or a document's text is refused

@@ -176,3 +176,23 @@ ci-release: ; bash scripts/supervisor/ci_row.sh release
 query-prepare: dev-image ; $(DEV) uv run python -m evals.retrieval.build prepare
 query-check: query-prepare ; @cat evals/retrieval/check/BRIEF.md
 query-agree: dev-image ; $(DEV) uv run python -m evals.retrieval.build agree
+# The retrievers (src/teller/knowledge): build the dense index, measure on the 35 test queries,
+# tune on the 15. models-fetch downloads candidate models into .cache/models for offline tuning
+# (decision 141); the shipped models are baked into the image by docker/dev.Dockerfile.
+.PHONY: kb-index kb-add kb-review retrieval-eval retrieval-tune models-fetch
+kb-index: dev-image ; $(DEV) uv run python -m teller.knowledge.ingest build
+kb-add: dev-image ; @test -n "$(FILE)" || { echo "usage: make kb-add FILE=path"; exit 2; }; $(DEV) uv run python -m teller.knowledge.ingest add "$(FILE)"
+kb-review: dev-image ; @test -n "$(DOC)" && test -n "$(ACTOR)" || { echo "usage: make kb-review DOC=id ACTOR=name"; exit 2; }; $(DEV) uv run python -m teller.knowledge.ingest review "$(DOC)" "$(ACTOR)"
+retrieval-eval: dev-image ; $(DEV) env TELLER_COMMIT=$(COMMIT) uv run python -m evals.retrieval.run eval $(NAMES)
+retrieval-tune: dev-image ; $(DEV) uv run python -m evals.retrieval.run tune /work/.cache/models $(MODELS)
+models-fetch: dev-image ; $(DEV) uv run python -m teller.knowledge.models fetch --dir /work/.cache/models $(MODELS)
+# Rewrite src/teller/knowledge/manifest.json's 698 benchmark entries (added documents are kept).
+.PHONY: kb-manifest
+kb-manifest: dev-image ; $(DEV) uv run python -m teller.knowledge.manifest init
+# The memory stores and row-level security against a throwaway Postgres (scripts/memory_test.sh).
+.PHONY: memory-test
+memory-test: dev-image ; bash scripts/memory_test.sh
+# Build the dev image under a throwaway tag and load the baked models offline, without replacing
+# the shared teller-dev image other worktrees use (decision 144).
+.PHONY: models-image-check
+models-image-check: ; docker build -q -t teller-dev-models-check -f docker/dev.Dockerfile docker && docker run --rm --network none -v "$(CURDIR)/src:/check/src:ro" -e PYTHONPATH=/check/src teller-dev-models-check sh -c 'ls /opt/models && du -sh /opt/models'
