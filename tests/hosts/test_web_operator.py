@@ -149,8 +149,31 @@ def rules(tmp_path: Path) -> Path:
     return p
 
 
+class Customer(TestClient):
+    """The customer's browser: it holds each conversation's token and sends it with every request
+    about that conversation (decision 177). Tests of the refusal use a plain TestClient."""
+
+    def request(self, method: str, url: Any, **kw: Any) -> Any:  # type: ignore[override]
+        web = self.app.state.web  # type: ignore[attr-defined]
+        path = str(url).split("?")[0]
+        thread = None
+        body = kw.get("json") or {}
+        if isinstance(body, dict) and body.get("thread_id"):
+            thread = body["thread_id"]
+        elif path.startswith(("/events/", "/threads/")):
+            thread = path.split("/")[2]
+        elif path.startswith("/handover/"):
+            thread = path.split("/")[2].rsplit("-h", 1)[0]
+        elif path.startswith("/approvals/"):
+            row = web.hub.approvals.get(path.split("/")[2])
+            thread = row.thread_id if row is not None else None
+        if thread:
+            kw["headers"] = {"x-thread-token": web.token(thread), **(kw.get("headers") or {})}
+        return super().request(method, url, **kw)
+
+
 def app(core: Any, rt: Any = None, **kw: Any) -> TestClient:
-    return TestClient(create_app(session=core, runtime=rt or FakeRuntime(), **kw))
+    return Customer(create_app(session=core, runtime=rt or FakeRuntime(), **kw))
 
 
 # -- chat --------------------------------------------------------------------------------------
@@ -235,7 +258,7 @@ def test_expired_approval_says_so_and_the_call_never_runs() -> None:
     )
     clock = FakeClock()
     rt = FakeRuntime()
-    client = TestClient(
+    client = Customer(
         create_app(session=Session(deps(llm, gate=Approve())), runtime=rt, clock=clock)
     )
     r = client.post("/chat", json={"message": "close my account"}).json()
@@ -503,7 +526,7 @@ def test_customer_then_operator_sits_on_the_approval_store() -> None:
     store = ApprovalStore()
     llm = ScriptedLLM(call(("close_bank_account_7392", {"account_id": "A1"})), say("Closed."))
     rt = FakeRuntime()
-    client = TestClient(
+    client = Customer(
         create_app(session=Session(deps(llm, gate=Approve())), runtime=rt, approvals=store)
     )
     tid = client.post("/chat", json={"message": "close my account"}).json()["thread_id"]
@@ -530,3 +553,179 @@ def test_an_expired_approval_escalates_to_the_operator_queue() -> None:
     assert core.resumes == [{"t:c1": False}]
     seen = kinds(client, tid)
     assert seen.index("approval_expired") < seen.index("escalate") < len(seen) - 1
+
+
+# -- decision 177: the M9 fix round ------------------------------------------------------------
+
+
+def test_thread_ids_are_random_and_bound_to_their_customer() -> None:
+    core = FakeSteps(reply("one"), reply("two"), reply("three"))
+    client = app(core)
+    a = client.post("/chat", json={"message": "hi"}).json()
+    b = client.post("/chat", json={"message": "hello"}).json()
+    assert a["thread_id"] != b["thread_id"] and len(a["thread_id"]) > 20
+    assert not a["thread_id"].endswith(("-1", "-2")), "not a counter anyone can guess"
+    assert a["thread_token"] != b["thread_token"]
+    stranger = TestClient(client.app)
+    tid = a["thread_id"]
+    assert stranger.get(f"/events/{tid}").status_code == 403
+    wrong = {"token": b["thread_token"]}
+    assert stranger.get(f"/events/{tid}", params=wrong).status_code == 403
+    assert stranger.get(f"/events/{tid}", params={"token": a["thread_token"]}).status_code == 200
+    asked = stranger.post("/chat", json={"message": "who are you?", "thread_id": tid})
+    assert asked.status_code == 403 and core.resumes == []
+    assert stranger.get(f"/threads/{tid}").status_code == 403
+    assert (
+        stranger.post(f"/threads/{tid}/autonomy", json={"autonomy": "handle_it"}).status_code == 403
+    )
+    # An unknown thread answers like a foreign one, so IDs can't be probed.
+    assert stranger.get("/events/web-nope", params={"token": "x"}).status_code == 403
+
+
+def test_a_customer_approval_needs_the_thread_token() -> None:
+    core = FakeSteps(approval(), reply("ok"))
+    client = app(core)
+    tid = client.post("/chat", json={"message": "close it"}).json()["thread_id"]
+    a = first_approval(client, tid)
+    refused = TestClient(client.app).post(f"/approvals/{a}", json={"approve": True})
+    assert refused.status_code == 403 and core.resumes == []
+
+
+def test_a_new_conversation_never_resumes_a_thread_kept_from_before(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The persona round's privacy blocker: after an api restart the `web-<n>` counter started
+    again at 1 while the checkpointer still held `web-1`, so a new customer continued another
+    customer's conversation, with their personal details."""
+
+    class Kept(FakeSteps):
+        def has_thread(self, thread_id: str) -> bool:
+            return thread_id == "web-1"
+
+    core = Kept(reply("new"), reply("new too"))
+    fresh = app(core).post("/chat", json={"message": "hello"}).json()
+    assert fresh["thread_id"] != "web-1" and core.starts == ["hello"]
+    monkeypatch.setenv("TELLER_THREAD_IDS", "seeded")  # recording the browser flows only
+    seeded = app(core).post("/chat", json={"message": "hi"}).json()
+    assert seeded["thread_id"] == "web-2", "the kept thread's ID is skipped"
+    assert core.starts == ["hello", "hi"] and core.resumes == []
+
+
+def test_a_resent_first_message_reaches_the_thread_it_opened() -> None:
+    core = FakeSteps(reply("Hello."))
+    client = app(core)
+    first = client.post("/chat", json={"message": "hi", "message_id": "m-1"}).json()
+    again = client.post("/chat", json={"message": "hi", "message_id": "m-1"}).json()
+    assert again["thread_id"] == first["thread_id"] and again["duplicate"] is True
+    assert again["thread_token"] == first["thread_token"] and core.starts == ["hi"]
+
+
+def test_talk_to_a_person_while_the_bank_decides_withdraws_the_request() -> None:
+    from teller.gate.approvals import ApprovalStore
+
+    store = ApprovalStore()
+    core = FakeSteps(approval(), reply("Nothing was changed."), reply("Passing you to a person."))
+    client = app(core, approvals=store)
+    tid = client.post("/chat", json={"message": "close it"}).json()["thread_id"]
+    a = first_approval(client, tid)
+    assert client.post(f"/approvals/{a}", json={"approve": True}).json()["approval"] == (
+        "awaiting_operator"
+    )
+    typed = client.post("/chat", json={"message": "hello?", "thread_id": tid})
+    assert typed.status_code == 409 and typed.json()["detail"].startswith(
+        "approval_waiting_operator"
+    )
+    person = client.post(
+        "/chat",
+        json={"message": "I'd like a person", "thread_id": tid, "withdraw_pending": True},
+    ).json()
+    assert person["status"] == "reply"
+    assert core.resumes == [{"t:c1": False}, "I'd like a person"]  # declined, then the message
+    row = store.get(a)
+    assert row is not None and row.status == "declined" and row.decided_by == "customer"
+
+
+def test_the_customer_can_cancel_while_the_bank_decides() -> None:
+    core = FakeSteps(approval(), reply("Cancelled."))
+    client = app(core)
+    tid = client.post("/chat", json={"message": "close it"}).json()["thread_id"]
+    a = first_approval(client, tid)
+    client.post(f"/approvals/{a}", json={"approve": True})
+    r = client.post(f"/approvals/{a}", json={"approve": False}).json()
+    assert r["approval"] == "declined" and core.resumes == [{"t:c1": False}]
+
+
+def test_the_identity_check_needs_only_the_customer() -> None:
+    """Decision 177: `log_verification` still needs an approval (it is irreversible), and the
+    customer's own confirmation is that approval; no operator step."""
+    from teller.gate.approvals import ApprovalStore
+
+    store = ApprovalStore()
+    core = FakeSteps(approval(tool="log_verification"), reply("Thanks, you're verified."))
+    client = app(core, approvals=store)
+    tid = client.post("/chat", json={"message": "I'm Mia"}).json()["thread_id"]
+    item = [d for _, k, d in events(client, tid) if k == "approval"][0]["items"][0]
+    assert item["approver"] == "customer" and item["needs_operator"] is False
+    r = client.post(f"/approvals/{item['approval_id']}", json={"approve": True}).json()
+    assert r["approval"] == "approved" and r["status"] == "reply"
+    row = store.get(item["approval_id"])
+    assert row is not None and row.decided_by == "customer"
+
+
+def test_only_conversation_records_skip_the_operator() -> None:
+    from teller.gate.rules import effective_class, load_rules
+    from teller.hosts.web_store import customer_confirms_only
+
+    rules = load_rules()
+    assert customer_confirms_only() == {"log_verification"}
+    for tool in customer_confirms_only():
+        assert effective_class(rules[tool]) == "irreversible"  # still approved, by the customer
+        assert rules[tool].owner_args == () and rules[tool].sensitive_args == ()
+
+
+def test_a_search_or_a_conversation_tool_is_not_reported_as_a_change() -> None:
+    core = FakeSteps(
+        tools(
+            ("search_policy", {"query": "fees"}),
+            ("log_verification", {"user_id": "U1"}),
+            ("close_bank_account_7392", {"account_id": "A1"}),
+        ),
+        reply("ok"),
+    )
+    client = app(core)
+    tid = client.post("/chat", json={"message": "fees?"}).json()["thread_id"]
+    ev = {d["tool"]: d for _, k, d in events(client, tid) if k == "tool"}
+    assert ev["search_policy"]["writes"] is False and ev["search_policy"]["account_change"] is False
+    assert ev["log_verification"]["account_change"] is False
+    assert ev["close_bank_account_7392"]["account_change"] is True
+
+
+def test_events_stream_opens_at_once_and_keeps_alive(monkeypatch: pytest.MonkeyPatch) -> None:
+    from teller.hosts import web
+
+    limits = {**web.web_limits(), "keepalive_s": 0.2}
+    monkeypatch.setattr(web, "web_limits", lambda: limits)
+    client = app(FakeSteps(reply("hi")))
+    tid = client.post("/chat", json={"message": "hi"}).json()["thread_id"]
+    body = client.get(f"/events/{tid}", params={"wait": 1}).text
+    assert body.startswith("retry: 1000\n: open\n\n")
+    assert ": ping\n\n" in body and "event: reply" in body
+
+
+def test_expired_approvals_are_swept_while_the_app_runs() -> None:
+    import time as _time
+
+    clock = FakeClock()
+    core = FakeSteps(approval(), reply("Nothing was changed."))
+    application = create_app(
+        session=core, runtime=FakeRuntime(), clock=clock, sweep_interval_s=0.05
+    )
+    with Customer(application) as client:
+        tid = client.post("/chat", json={"message": "close it"}).json()["thread_id"]
+        clock.t += 301
+        for _ in range(60):
+            if core.resumes:
+                break
+            _time.sleep(0.05)
+        assert core.resumes == [{"t:c1": False}]
+        assert "escalate" in kinds(client, tid)

@@ -44,6 +44,12 @@ def undo_tool(tool: str, rules_file: Path = RULES_FILE) -> str | None:
     return str(undo) if undo else None
 
 
+def customer_confirms_only() -> frozenset[str]:
+    """Irreversible tools whose approval is the customer's own confirmation, with no operator step
+    (decision 177): `web.customer_confirms_only` in limits.yaml. The gate still asks for one."""
+    return frozenset(str(t) for t in web_limits().get("customer_confirms_only") or [])
+
+
 class ApprovalError(Exception):
     def __init__(self, code: Literal["expired", "decided", "stage"], message: str) -> None:
         super().__init__(message)
@@ -66,10 +72,11 @@ class ApprovalRow:
     expires_at: float
     status: str = "awaiting_customer"
     decisions: list[dict[str, Any]] = field(default_factory=list)
+    approver: Literal["operator", "customer"] = "operator"
 
     @property
     def needs_operator(self) -> bool:
-        return not self.reversible
+        return not self.reversible and self.approver == "operator"
 
     def view(self) -> dict[str, Any]:
         return {
@@ -81,6 +88,7 @@ class ApprovalRow:
             "reason": self.reason,
             "reversible": self.reversible,
             "needs_operator": self.needs_operator,
+            "approver": self.approver,
             "requested_at": self.requested_at,
             "expires_at": self.expires_at,
             "status": self.status,
@@ -91,13 +99,14 @@ class ApprovalRow:
         """Apply one decision. The store records the decision that settles the row: a decline from
         anyone, the customer's yes on a reversible call, the operator's yes on an irreversible one.
         Raises `ApprovalError` for an expired row, a row already decided, or an actor at the wrong
-        stage (the operator can decline at any stage, approve only after the customer)."""
+        stage. Either side can decline (withdraw) at any open stage; the customer approves only at
+        the first, the operator only after the customer."""
         if self.status in FINAL:
             raise ApprovalError("decided", f"this request was already {self.status}")
         if store.clock() >= self.expires_at:
             self.status = "expired"
             raise ApprovalError("expired", "this request expired before it was decided")
-        if actor == "customer" and self.status != "awaiting_customer":
+        if actor == "customer" and approve and self.status != "awaiting_customer":
             raise ApprovalError("stage", "the customer has already confirmed this request")
         if actor == "operator" and approve and self.status != "awaiting_operator":
             raise ApprovalError("stage", "the customer has not confirmed this request yet")
@@ -146,6 +155,7 @@ class Hub:
         self.events: dict[str, list[dict[str, Any]]] = {}
         self.threads: dict[str, Thread] = {}
         self.approvals: dict[str, ApprovalRow] = {}
+        self.first_messages: dict[str, str] = {}  # message ID that opened a thread -> thread ID
         self.lock = threading.Lock()
 
     def thread(self, thread_id: str) -> Thread:
@@ -169,7 +179,13 @@ class Hub:
         with self.lock:
             return list(self.events.get(thread_id, [])[max(0, seq) :])
 
-    def add_approval(self, thread_id: str, item: dict[str, Any], reversible: bool) -> ApprovalRow:
+    def add_approval(
+        self,
+        thread_id: str,
+        item: dict[str, Any],
+        reversible: bool,
+        approver: Literal["operator", "customer"] = "operator",
+    ) -> ApprovalRow:
         call = item.get("call") or {}
         inner = call.get("inner") or {}
         stored = self.store.request(
@@ -189,6 +205,7 @@ class Hub:
             reversible=reversible,
             requested_at=stored.requested_at,
             expires_at=stored.expires_at,
+            approver=approver,
         )
         with self.lock:
             self.approvals[row.approval_id] = row

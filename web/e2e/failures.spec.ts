@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 import { flows } from "./flows";
-import { newConversation, operatorSignIn, say, tellerAnswered, threadId } from "./helpers";
+import { confirmIdentity, newConversation, operatorSignIn, say, tellerAnswered, threadId } from "./helpers";
 
 test("empty state", async ({ page }) => {
   await newConversation(page);
@@ -21,6 +21,7 @@ test("a tool is down @fault", async ({ page }) => {
   // make check-e2e runs this file's @fault tests with `make break` set on FAULT.tool.
   await newConversation(page);
   await say(page, flows.toolFailure);
+  await confirmIdentity(page);
   const alert = page.getByRole("alert").filter({ hasText: "couldn't" });
   await expect(alert).toContainText("Nothing was changed", { timeout: 45_000 });
   await expect(alert).toContainText(/try again|ask for a person/);
@@ -63,6 +64,7 @@ test("no action repeats after reconnect", async ({ page, context, browser }) => 
     await route.continue();
   });
   await say(page, flows.freeze);
+  await confirmIdentity(page);
   await tellerAnswered(page);
   const id = await threadId(page);
   const op = await (await browser.newContext()).newPage();
@@ -78,6 +80,7 @@ test("a write whose outcome is unknown is being checked @fault-timeout", async (
   // make check-e2e sets a timeout fault on freeze_debit_card_3892 for this test.
   await newConversation(page);
   await say(page, flows.freeze);
+  await confirmIdentity(page);
   await expect(page.getByRole("alert").filter({ hasText: "checking whether" })).toContainText(
     "before trying again",
     { timeout: 45_000 },

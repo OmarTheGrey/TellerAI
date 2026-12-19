@@ -1,5 +1,10 @@
 """The web host (contracts sections 5 and 16; plan 10 Tasks 1 and 2; decision 172).
 
+Every conversation belongs to one customer (decision 177). The host names new threads with
+random IDs and answers the first message with the thread's token (an HMAC of its ID). Everything
+about an existing thread, including its events, needs that token (`x-thread-token`, or `?token=` for
+the events stream); without it the answer is 403, the same as for a thread that doesn't exist.
+
 Customer side:
 - `POST /chat` `{message, thread_id?, message_id?, autonomy?, undo_of?}` starts or continues a
   thread and drives the core until it waits. A repeated `message_id` returns the first answer and
@@ -40,8 +45,10 @@ import importlib
 import itertools
 import json
 import os
+import secrets
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
@@ -55,6 +62,7 @@ from pydantic import BaseModel, ValidationError
 from teller import confidence
 from teller.core.types import HostStep, SessionConfig, ToolCall
 from teller.gate.approvals import ApprovalStore
+from teller.gate.rules import load_rules
 from teller.hosts.loop import WAIT, Steps, drive
 from teller.hosts.web_store import (
     AUTONOMY,
@@ -63,6 +71,7 @@ from teller.hosts.web_store import (
     ApprovalError,
     Hub,
     Thread,
+    customer_confirms_only,
     undo_tool,
     web_limits,
 )
@@ -73,6 +82,20 @@ from teller.tools.runtime import CallMeta, idempotency_key
 from teller.tools.schemas import SEARCH_POLICY
 
 UNAVAILABLE_CODES = (ErrorCode.TIMEOUT, ErrorCode.UPSTREAM)
+# Tools that act on the conversation, not on the customer's accounts (decision 160's list).
+CONVERSATION_TOOLS = frozenset(
+    {
+        "log_verification",
+        "unlock_discoverable_agent_tool",
+        "give_discoverable_user_tool",
+        "list_discoverable_agent_tools",
+        "list_discoverable_user_tools",
+        "transfer_to_human_agents",
+        "initial_transfer_to_human_agent_0218",
+        "initial_transfer_to_human_agent_1822",
+        "request_human_agent_transfer",
+    }
+)
 SEARCH_TOOLS = (SEARCH_POLICY, "KB_search")
 Documents = Callable[[str], dict[str, str] | None]
 
@@ -83,6 +106,9 @@ class ChatIn(BaseModel):
     message_id: str | None = None
     autonomy: Literal["ask_first", "ask_important", "handle_it"] | None = None
     undo_of: int | None = None
+    # Withdraw (decline) the approval the thread waits on before this message, e.g. to reach a
+    # person while a request waits for the bank (decision 177). Never approves anything.
+    withdraw_pending: bool = False
 
 
 class ApprovalIn(BaseModel):
@@ -146,6 +172,11 @@ def progress_of(state: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def thread_token(key: bytes, thread_id: str) -> str:
+    """The customer's proof that a thread is theirs: an HMAC of its ID (decision 177)."""
+    return hmac.new(key, f"thread:{thread_id}".encode(), hashlib.sha256).hexdigest()[:40]
+
+
 def trace_url(trace_id: str) -> str:
     base = os.environ.get("TELLER_GRAFANA_URL", "http://localhost:3001").rstrip("/")
     return str(web_limits()["trace_url"]).format(grafana=base, trace_id=trace_id)
@@ -176,8 +207,7 @@ class WebHandler:
             res = anyio.from_thread.run(self.app.runtime.execute, call, meta)
             inner = c.get("inner") or {}
             tool = str(inner.get("tool") or c["tool"])
-            spec = self.app.catalogue.get(tool)
-            writes = spec.is_write if spec is not None else True
+            writes = self.app.writes(tool)
             undo = undo_tool(tool, self.app.rules_file)
             event: dict[str, Any] = {
                 "call_id": c["id"],
@@ -185,6 +215,9 @@ class WebHandler:
                 "ok": res.ok,
                 "attempt": res.attempt,
                 "writes": writes,
+                # Only a change to the customer's accounts is reported as "Done" (decision 177):
+                # reads and conversation tools (verification, unlocks, hand-overs) are not.
+                "account_change": writes and tool not in CONVERSATION_TOOLS,
                 "reversible": bool(res.ok and writes and undo),
                 "undo_tool": undo,
             }
@@ -241,7 +274,10 @@ class WebHandler:
             call = item.get("call") or {}
             tool = str((call.get("inner") or {}).get("tool") or call.get("tool") or "")
             reversible = undo_tool(tool, self.app.rules_file) is not None
-            row = self.hub.add_approval(self.thread.thread_id, item, reversible)
+            approver: Literal["operator", "customer"] = (
+                "customer" if tool in customer_confirms_only() else "operator"
+            )
+            row = self.hub.add_approval(self.thread.thread_id, item, reversible, approver)
             items.append({**item, **row.view()})
         with self.thread.lock:
             self.thread.batch = [i["approval_id"] for i in items]
@@ -299,8 +335,12 @@ class WebApp:
         rules_file: Path,
         catalogue: dict[str, ToolSpec],
         approvals: ApprovalStore | None,
+        thread_key: bytes | None = None,
     ) -> None:
         self.session, self.runtime, self.world_id = session, runtime, world_id
+        # Signs each thread's customer token; the default wiring passes the gate key, so a token
+        # still works after a restart. Without one, a key for this process only.
+        self.thread_key = thread_key or secrets.token_bytes(32)
         if approvals is None:
             # TELLER_APPROVAL_EXPIRY_S shortens the expiry for the browser test of an expired
             # request; otherwise the store reads gate.approval_expiry_s (5 minutes).
@@ -329,6 +369,33 @@ class WebApp:
 
     def score(self, state: dict[str, Any]) -> dict[str, str]:
         return confidence.score_state(state, self.calibrator)
+
+    def writes(self, tool: str) -> bool:
+        """Whether a tool can change anything: never for a policy search or a rule's `read`."""
+        if tool in SEARCH_TOOLS:
+            return False
+        rule = load_rules(self.rules_file).get(tool) if self.rules_file.is_file() else None
+        if rule is not None and rule.cls == "read":
+            return False
+        spec = self.catalogue.get(tool)
+        return spec.is_write if spec is not None else True
+
+    def token(self, thread_id: str) -> str:
+        return thread_token(self.thread_key, thread_id)
+
+    def new_thread_id(self) -> str:
+        """An ID no other conversation has. Random by default, so it can't be guessed or collide
+        with a thread the checkpointer kept from before a restart (decision 177). With
+        TELLER_THREAD_IDS=seeded (recording and replaying the browser flows), `web-<n>`, skipping
+        every ID this process or the checkpointer already has."""
+        if os.environ.get("TELLER_THREAD_IDS") != "seeded":
+            return f"web-{secrets.token_urlsafe(18)}"
+        while True:
+            candidate = f"web-{next(self.ids)}"
+            with self.hub.lock:
+                taken = candidate in self.hub.threads
+            if not taken and not self.has_thread(candidate):
+                return candidate
 
     def config(self, t: Thread) -> SessionConfig:
         return SessionConfig(
@@ -440,11 +507,15 @@ def create_app(
     rules_file: Path = RULES_FILE,
     approvals: ApprovalStore | None = None,
     defenses: bool = True,
+    thread_key: bytes | None = None,
+    sweep_interval_s: float | None = None,
 ) -> FastAPI:
     """The web host. Without a session and runtime it builds the agent (`Settings().pattern`)
     behind the rule gate, and runtimes against the bank server named by TELLER_BANK_URL (M6
     replaced the M1 allow-all gate and its TELLER_DEV_ALLOW_ALL guard). `approvals` is M6's
-    `ApprovalStore`; without one, an in-memory store on `clock`."""
+    `ApprovalStore`; without one, an in-memory store on `clock`. `thread_key` signs each thread's
+    customer token (decision 177). While the app runs (its lifespan), expired approvals are swept
+    every `sweep_interval_s`."""
     if session is None or runtime is None:
         session, runtime = _default_wiring(session, runtime)
         wired = _default_extras(world_id)
@@ -453,6 +524,7 @@ def create_app(
         documents = documents or wired["documents"]
         customers = customers or wired["customers"]
         operator_key = operator_key or wired["operator_key"]
+        thread_key = thread_key or wired["thread_key"]
         calibrator = calibrator or confidence.load_default()
     assert session is not None
     w = WebApp(
@@ -469,10 +541,34 @@ def create_app(
         rules_file=rules_file,
         catalogue=load_catalogue(),
         approvals=approvals,
+        thread_key=thread_key,
     )
     w.defenses = defenses
     hub = w.hub
-    app = FastAPI(title="Teller")
+    interval = float(
+        web_limits()["sweep_interval_s"] if sweep_interval_s is None else sweep_interval_s
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        """Find expired approvals without waiting for anyone to ask, so an approval nobody
+        decides escalates and the customer hears so (decision 177)."""
+
+        async def sweeper() -> None:
+            while True:
+                await asyncio.sleep(interval)
+                try:
+                    await run_in_threadpool(w.sweep)
+                except Exception:  # noqa: BLE001 - one failed sweep must not stop the next
+                    pass
+
+        task = asyncio.create_task(sweeper())
+        try:
+            yield
+        finally:
+            task.cancel()
+
+    app = FastAPI(title="Teller", lifespan=lifespan)
     app.state.web = w
     app.state.hub = hub
     # Approvals left waiting past their expiry escalate; returns the threads that moved on.
@@ -490,6 +586,27 @@ def create_app(
             raise HTTPException(status_code=404, detail="no such conversation")
         return t
 
+    def owned(thread_id: str, token: str | None) -> Thread:
+        """The thread, only for the customer holding its token (decision 177). A wrong or missing
+        token gets the same answer as a thread that doesn't exist, so IDs can't be probed."""
+        if not token or not hmac.compare_digest(token, w.token(thread_id)):
+            raise HTTPException(status_code=403, detail="this conversation isn't yours")
+        return known(thread_id)
+
+    def withdraw(t: Thread) -> None:
+        """The customer withdraws every open approval of the waiting step: each is declined, so
+        nothing runs, and the core hears so before the customer's next message."""
+        for aid in list(t.batch):
+            row = hub.approvals.get(aid)
+            if row is None or row.status in FINAL:
+                continue
+            try:
+                row.decide("customer", False, hub.store)
+            except ApprovalError:
+                continue
+            hub.publish(t.thread_id, "approval_update", {**row.view(), "withdrawn": True})
+        w.settle(t)
+
     def answer(t: Thread, step: HostStep | None) -> dict[str, Any]:
         return {"thread_id": t.thread_id, "status": step.kind if step else t.status}
 
@@ -500,9 +617,27 @@ def create_app(
         return {"status": "ok"}
 
     @app.post("/chat")
-    async def chat(body: ChatIn) -> dict[str, Any]:
-        thread_id = body.thread_id or f"web-{next(w.ids)}"
+    async def chat(
+        body: ChatIn, x_thread_token: str | None = Header(default=None)
+    ) -> dict[str, Any]:
+        created = False
+        if body.thread_id:
+            thread_id = body.thread_id
+            if w.known(thread_id) is not None:
+                owned(thread_id, x_thread_token)  # an existing thread only for its own customer
+            else:
+                created = True
+        else:
+            with hub.lock:
+                opened = hub.first_messages.get(body.message_id or "")
+            # A first message resent after a lost answer reaches the thread it opened, never a
+            # second one (its message ID is random, so only that customer holds it).
+            thread_id = opened or w.new_thread_id()
+            created = opened is None
         t = hub.thread(thread_id)
+        if created and body.message_id:
+            with hub.lock:
+                hub.first_messages[body.message_id] = thread_id
 
         def work() -> dict[str, Any]:
             with t.lock:
@@ -511,10 +646,23 @@ def create_app(
                 if not t.taken_over:
                     w.sweep(only=t)
                 if not t.taken_over and t.waiting_on_approval(hub.approvals):
-                    raise HTTPException(
-                        status_code=409,
-                        detail="approval_pending: answer the waiting request before writing again",
-                    )
+                    if body.withdraw_pending:
+                        withdraw(t)
+                    else:
+                        waiting_on_bank = any(
+                            hub.approvals[a].status == "awaiting_operator"
+                            for a in t.batch
+                            if a in hub.approvals
+                        )
+                        raise HTTPException(
+                            status_code=409,
+                            detail=(
+                                "approval_waiting_operator: a person at the bank is still to "
+                                "decide the request; cancel it or talk to a person"
+                                if waiting_on_bank
+                                else "approval_pending: answer the waiting request first"
+                            ),
+                        )
                 if body.undo_of is not None:
                     ev = t.tool_events.get(body.undo_of)
                     if ev is None or not ev.get("reversible"):
@@ -531,9 +679,10 @@ def create_app(
                     event["undo_of"] = body.undo_of
                 hub.publish(thread_id, "customer", event)
                 if t.taken_over:
-                    out = {"thread_id": thread_id, "status": "operator"}
+                    out: dict[str, Any] = {"thread_id": thread_id, "status": "operator"}
                 else:
                     out = answer(t, w.drive(t, body.message, body.message))
+                out["thread_token"] = w.token(thread_id)
                 if body.message_id:
                     t.messages[body.message_id] = out
                 return out
@@ -542,7 +691,10 @@ def create_app(
 
     @app.post("/approvals/{approval_id}")
     async def answer_approval(
-        approval_id: str, body: ApprovalIn, x_operator_key: str | None = Header(default=None)
+        approval_id: str,
+        body: ApprovalIn,
+        x_operator_key: str | None = Header(default=None),
+        x_thread_token: str | None = Header(default=None),
     ) -> dict[str, Any]:
         if body.actor == "operator":
             operator(x_operator_key)
@@ -550,6 +702,8 @@ def create_app(
             row = hub.approvals.get(approval_id)
         if row is None:
             raise HTTPException(status_code=404, detail="no approval request with that ID")
+        if body.actor == "customer":
+            owned(row.thread_id, x_thread_token)
         t = hub.thread(row.thread_id)
 
         def work() -> dict[str, Any]:
@@ -568,10 +722,10 @@ def create_app(
 
         return await run_in_threadpool(work)
 
-    @app.post("/threads/{thread_id}/resume")
+    @app.post("/threads/{thread_id}/resume", dependencies=[Depends(operator)])
     async def resume_thread(thread_id: str) -> dict[str, Any]:
         """Continue a thread whose pending step is `tools`, after a restart between a tool call
-        and its result (M5; decision 153)."""
+        and its result (M5; decision 153). A host operation: operator key when one is set."""
         t = w.known(thread_id)
         if t is None:
             raise HTTPException(status_code=404, detail="no such thread")
@@ -589,16 +743,20 @@ def create_app(
         return {"thread_id": thread_id, "status": step.kind}
 
     @app.post("/threads/{thread_id}/autonomy")
-    async def autonomy(thread_id: str, body: AutonomyIn) -> dict[str, Any]:
-        t = hub.thread(thread_id)
+    async def autonomy(
+        thread_id: str, body: AutonomyIn, x_thread_token: str | None = Header(default=None)
+    ) -> dict[str, Any]:
+        t = owned(thread_id, x_thread_token)
         with t.lock:
             t.autonomy = body.autonomy
         hub.publish(thread_id, "autonomy", {"autonomy": body.autonomy})
         return {"thread_id": thread_id, "autonomy": body.autonomy}
 
     @app.get("/threads/{thread_id}")
-    async def thread_view(thread_id: str) -> dict[str, Any]:
-        t = known(thread_id)
+    async def thread_view(
+        thread_id: str, x_thread_token: str | None = Header(default=None)
+    ) -> dict[str, Any]:
+        t = owned(thread_id, x_thread_token)
         return {
             "thread_id": thread_id,
             "status": t.status,
@@ -608,9 +766,11 @@ def create_app(
         }
 
     @app.post("/handover/{handover_id}")
-    async def handover(handover_id: str) -> dict[str, Any]:
+    async def handover(
+        handover_id: str, x_thread_token: str | None = Header(default=None)
+    ) -> dict[str, Any]:
         thread_id = handover_id.rsplit("-h", 1)[0]
-        t = known(thread_id)
+        t = owned(thread_id, x_thread_token)
 
         def work() -> dict[str, Any]:
             with t.lock:
@@ -671,21 +831,35 @@ def create_app(
         request: Request,
         wait: float = 0.0,
         after: int = 0,
+        token: str | None = None,
     ) -> StreamingResponse:
+        # EventSource can't send headers, so the token may come as `?token=`.
+        owned(thread_id, token or request.headers.get("x-thread-token"))
         last = request.headers.get("last-event-id")
         if last is not None and last.strip().lstrip("-").isdigit():
             after = max(after, int(last) + 1)
         limit = float(web_limits()["events_wait_max_s"])
 
+        keepalive = float(web_limits()["keepalive_s"])
+
         async def stream() -> Any:
             seq, deadline = after, time.monotonic() + max(0.0, min(wait, limit))
+            if wait > 0:
+                # Bytes at once, so the browser (and any proxy between) sees the stream open, and
+                # a quick reconnect when the host closes it after `wait` (decision 177).
+                yield "retry: 1000\n: open\n\n"
+            quiet_since = time.monotonic()
             while True:
                 for ev in hub.since(thread_id, seq):
                     seq = ev["seq"] + 1
+                    quiet_since = time.monotonic()
                     data = json.dumps(ev["data"], ensure_ascii=False)
                     yield f"id: {ev['seq']}\nevent: {ev['kind']}\ndata: {data}\n\n"
                 if time.monotonic() >= deadline or await request.is_disconnected():
                     return
+                if time.monotonic() - quiet_since >= keepalive:
+                    quiet_since = time.monotonic()
+                    yield ": ping\n\n"
                 await asyncio.sleep(0.2)
 
         return StreamingResponse(
@@ -934,6 +1108,7 @@ def _default_extras(world: str) -> dict[str, Any]:
         "documents": _tau_document,
         "customers": _tau_customers,
         "operator_key": op_key,
+        "thread_key": key,
     }
 
 

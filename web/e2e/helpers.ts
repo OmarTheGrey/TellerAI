@@ -30,3 +30,15 @@ export async function operatorSignIn(page: Page) {
 export async function threadId(page: Page): Promise<string> {
   return page.evaluate(() => JSON.parse(sessionStorage.getItem("teller.thread") || "{}").threadId);
 }
+
+/** The identity check is confirmed by the customer alone (decision 177); flows that verify say
+ * yes to it when asked. */
+export async function confirmIdentity(page: Page) {
+  const yes = page.getByRole("button", { name: "Yes, record that your identity was checked" });
+  try {
+    await yes.waitFor({ timeout: 45_000 });
+  } catch {
+    return; // not asked in this flow
+  }
+  await yes.click();
+}

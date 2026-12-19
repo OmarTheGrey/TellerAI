@@ -28,7 +28,9 @@ class FakeRuntime:
 
 
 def events(client: TestClient, thread: str) -> list[tuple[str, str]]:
-    body = client.get(f"/events/{thread}").text
+    # The customer's own token for the thread (decision 177), as their browser holds it.
+    token = client.app.state.web.token(thread)  # type: ignore[attr-defined]
+    body = client.get(f"/events/{thread}", params={"token": token}).text
     out = []
     for block in body.strip().split("\n\n"):
         lines = dict(line.split(": ", 1) for line in block.splitlines() if ": " in line)
@@ -54,7 +56,10 @@ def test_chat_then_events_stream() -> None:
     assert c.tool == "get_current_time" and meta.world_id == "w1"
     assert meta.gate_token == "token-for-get_current_time-None" and meta.idempotency_key
     assert "bank says ok" in [m for m in llm.last_messages() if m["role"] == "tool"][0]["content"]
-    r2 = client.post("/chat", json={"message": "thanks", "thread_id": r["thread_id"]}).json()
+    mine = {"x-thread-token": r["thread_token"]}
+    r2 = client.post(
+        "/chat", json={"message": "thanks", "thread_id": r["thread_id"]}, headers=mine
+    ).json()
     assert r2["status"] == "reply"
 
 
@@ -93,9 +98,11 @@ def test_approval_endpoint_continues_the_conversation() -> None:
 
     aid = json.loads(approval)["items"][0]["approval_id"]
     # Irreversible (rules.yaml names no undo): the customer confirms, then the operator approves.
-    assert client.post(f"/approvals/{aid}", json={"approve": True}).json()["status"] == "approval"
+    mine = {"x-thread-token": r["thread_token"]}
+    first = client.post(f"/approvals/{aid}", json={"approve": True}, headers=mine).json()
+    assert first["status"] == "approval"
     assert rt.calls == []
     done = client.post(f"/approvals/{aid}", json={"approve": True, "actor": "operator"})
     assert done.json()["status"] == "reply"
     assert rt.calls[0][0].tool == "change_user_email"
-    assert client.post(f"/approvals/{aid}", json={"approve": True}).status_code == 409
+    assert client.post(f"/approvals/{aid}", json={"approve": True}, headers=mine).status_code == 409

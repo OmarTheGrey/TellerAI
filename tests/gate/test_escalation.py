@@ -185,6 +185,6 @@ def test_approval_waiting_escalates_in_the_web_host() -> None:
     assert app.state.expire_approvals(1200.0) == []
     now[0] = 1301.0
     assert app.state.expire_approvals(1301.0) == [r["thread_id"]]
-    body = client.get(f"/events/{r['thread_id']}").text
+    body = client.get(f"/events/{r['thread_id']}", params={"token": r["thread_token"]}).text
     assert "event: escalate" in body and "approval_waiting" in body
     assert not rt.calls, "the call never ran"

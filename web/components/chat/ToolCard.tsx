@@ -24,13 +24,16 @@ export function ToolCard({
   onUndo: (seq: number, tool: string) => void;
 }) {
   const action = actionName(data.tool);
+  const changes = data.account_change ?? data.writes;
   if (!data.ok) {
     if (data.outcome_unknown) return <Alert variant="warning">{words.outcomeUnknown(data.tool)}</Alert>;
     if (data.unavailable) return <Alert variant="destructive">{words.toolDown(data.tool)}</Alert>;
-    if (data.writes) return <Alert variant="default">{words.toolRefused(data.tool)}</Alert>;
+    if (changes) return <Alert variant="default">{words.toolRefused(data.tool)}</Alert>;
     return null;
   }
-  if (!data.writes) return null;
+  // Only a change to the customer's accounts is reported. A search, a lookup or a conversation
+  // step (an identity record, an unlock) is never "Done ... can't be undone" (decision 177).
+  if (!changes) return null;
   const summary = autonomy === "handle_it";
   return (
     <div

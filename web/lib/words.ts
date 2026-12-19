@@ -3,8 +3,16 @@
 
 import type { Autonomy } from "./types";
 
+const NAMES: Record<string, string> = {
+  log_verification: "record that your identity was checked",
+  search_policy: "look up the bank's policy",
+  KB_search: "look up the bank's policy",
+};
+
 /** "freeze_debit_card_3892" -> "freeze debit card". */
-export function actionName(tool: string): string {
+export function actionName(tool: string | null | undefined): string {
+  if (!tool) return "this step";
+  if (NAMES[tool]) return NAMES[tool];
   return tool
     .replace(/_\d+$/, "")
     .replace(/_/g, " ")
@@ -31,6 +39,14 @@ export const words = {
   approvalExpired: "This request expired, so nothing was changed. Ask again if you still want it.",
   approvalDeclined: "You said no, so nothing was changed.",
   waitingOperator: "Thanks. A person at the bank must also approve this. Nothing happens until they do.",
+  waitingNext: (until: string) =>
+    `What happens next: a bank employee looks at this request. If nobody decides by ${until}, it is cancelled, nothing is changed, and a person at the bank is told. You can cancel it now, or talk to a person.`,
+  customerApproves: "This is recorded and can't be withdrawn. Your yes is all it needs.",
+  chatWhileOperator:
+    "We're waiting for a person at the bank to decide the request above. You can cancel it, or talk to a person.",
+  cancelled: "You cancelled the request, so nothing was changed.",
+  emptyMessage: "Type your message first.",
+  entryUnreadable: "Part of this conversation couldn't be shown. Nothing was changed.",
   escalated: "A person at the bank will pick this up. Your conversation is kept.",
   takeover: "A person from the bank has joined the conversation.",
   handback: "Teller is back. The person from the bank has left the conversation.",

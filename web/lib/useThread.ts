@@ -2,14 +2,15 @@
 
 // The customer's conversation: sends messages with a message ID, keeps unsent ones across a lost
 // connection or a reload, and resends them with the same ID, which the host answers only once
-// (decision 172). The thread ID and unsent messages live in sessionStorage, so a reload keeps the
-// customer's place.
+// (decision 172). The thread ID, its token and unsent messages live in sessionStorage, so a reload
+// keeps the customer's place. The token is the only way to read or act on the thread (decision
+// 177); a new conversation drops it.
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
 import { type CustomerApi, NetworkError } from "./api";
 import { newId } from "./text";
-import { initialThread, type Pending, reduce } from "./thread";
+import { initialThread, openApprovals, type Pending, reduce } from "./thread";
 import { ApiError, type Autonomy } from "./types";
 import { words } from "./words";
 
@@ -17,6 +18,7 @@ const STORE = "teller.thread";
 
 interface Saved {
   threadId: string | null;
+  token: string | null;
   pending: Pending[];
   autonomy: Autonomy;
 }
@@ -48,14 +50,25 @@ export function useThread(api: CustomerApi, retry: RetryPolicy = DEFAULT_RETRY) 
   const [state, dispatch] = useReducer(reduce, undefined, () => {
     const saved = typeof window !== "undefined" ? load() : null;
     const s = initialThread(saved?.autonomy);
-    return saved ? { ...s, threadId: saved.threadId, pending: saved.pending } : s;
+    // A thread is only resumed with its token; a stored ID without one is dropped.
+    return saved?.token
+      ? { ...s, threadId: saved.threadId, pending: saved.pending }
+      : { ...s, pending: saved?.pending ?? [] };
   });
   const ref = useRef(state);
   ref.current = state;
+  const token = useRef<string | null>(
+    typeof window !== "undefined" ? (load()?.token ?? null) : null,
+  );
   const delivering = useRef(false);
 
   useEffect(() => {
-    save({ threadId: state.threadId, pending: state.pending, autonomy: state.autonomy });
+    save({
+      threadId: state.threadId,
+      token: token.current,
+      pending: state.pending,
+      autonomy: state.autonomy,
+    });
   }, [state.threadId, state.pending, state.autonomy]);
 
   // Follow the thread's events once it exists.
@@ -64,6 +77,7 @@ export function useThread(api: CustomerApi, retry: RetryPolicy = DEFAULT_RETRY) 
     return api.subscribe(
       state.threadId,
       ref.current.lastSeq + 1,
+      token.current,
       (event) => dispatch({ type: "event", event }),
       (s) => dispatch({ type: "connection", state: s === "open" ? "open" : "lost" }),
     );
@@ -79,13 +93,18 @@ export function useThread(api: CustomerApi, retry: RetryPolicy = DEFAULT_RETRY) 
         let attempt = 0;
         for (;;) {
           try {
-            const r = await api.chat({
-              message: p.text,
-              message_id: p.messageId,
-              thread_id: ref.current.threadId ?? undefined,
-              autonomy: ref.current.autonomy,
-              undo_of: p.undoOf,
-            });
+            const r = await api.chat(
+              {
+                message: p.text,
+                message_id: p.messageId,
+                thread_id: ref.current.threadId ?? undefined,
+                autonomy: ref.current.autonomy,
+                undo_of: p.undoOf,
+                withdraw_pending: p.withdraw || undefined,
+              },
+              token.current,
+            );
+            if (r.thread_token && !token.current) token.current = r.thread_token;
             dispatch({ type: "sent", messageId: p.messageId, threadId: r.thread_id });
             ref.current = { ...ref.current, threadId: ref.current.threadId ?? r.thread_id };
             if (ref.current.connection === "lost") dispatch({ type: "connection", state: "open" });
@@ -98,6 +117,14 @@ export function useThread(api: CustomerApi, retry: RetryPolicy = DEFAULT_RETRY) 
             };
             break;
           } catch (e) {
+            if (e instanceof ApiError && e.status === 403 && ref.current.threadId) {
+              // Not this browser's conversation (any more): never show it; start a new one and
+              // send the message there.
+              token.current = null;
+              dispatch({ type: "forget" });
+              ref.current = { ...ref.current, threadId: null, entries: [], lastSeq: -1 };
+              continue;
+            }
             if (e instanceof NetworkError) {
               dispatch({ type: "connection", state: "lost" });
               const wait = retry.delays[Math.min(attempt, retry.delays.length - 1)];
@@ -108,9 +135,11 @@ export function useThread(api: CustomerApi, retry: RetryPolicy = DEFAULT_RETRY) 
             const msg =
               e instanceof ApiError && e.status === 409 && e.detail.startsWith("approval_pending")
                 ? words.chatWhileApproval
-                : e instanceof ApiError && e.status === 409
-                  ? e.detail
-                  : words.somethingWrong;
+                : e instanceof ApiError && e.detail.startsWith("approval_waiting_operator")
+                  ? words.chatWhileOperator
+                  : e instanceof ApiError && e.status === 409
+                    ? e.detail
+                    : words.somethingWrong;
             dispatch({ type: "dropped", messageId: p.messageId, error: msg });
             ref.current = {
               ...ref.current,
@@ -132,10 +161,10 @@ export function useThread(api: CustomerApi, retry: RetryPolicy = DEFAULT_RETRY) 
   }, [deliver]);
 
   const send = useCallback(
-    (text: string, undoOf?: number) => {
+    (text: string, undoOf?: number, withdraw?: boolean) => {
       const t = text.trim();
       if (!t) return;
-      const pending = { messageId: newId(), text: t, undoOf };
+      const pending: Pending = { messageId: newId(), text: t, undoOf, withdraw };
       dispatch({ type: "queued", pending });
       ref.current = { ...ref.current, pending: [...ref.current.pending, pending] };
       void deliver();
@@ -149,7 +178,7 @@ export function useThread(api: CustomerApi, retry: RetryPolicy = DEFAULT_RETRY) 
       try {
         for (let attempt = 0; ; attempt++) {
           try {
-            await api.decide(approvalId, approve);
+            await api.decide(approvalId, approve, token.current);
             break;
           } catch (e) {
             if (e instanceof NetworkError) {
@@ -176,7 +205,7 @@ export function useThread(api: CustomerApi, retry: RetryPolicy = DEFAULT_RETRY) 
       dispatch({ type: "autonomy", autonomy });
       if (ref.current.threadId) {
         try {
-          await api.setAutonomy(ref.current.threadId, autonomy);
+          await api.setAutonomy(ref.current.threadId, autonomy, token.current);
         } catch {
           dispatch({ type: "error", error: words.somethingWrong });
         }
@@ -189,7 +218,7 @@ export function useThread(api: CustomerApi, retry: RetryPolicy = DEFAULT_RETRY) 
     async (id: string) => {
       dispatch({ type: "busy", busy: true });
       try {
-        await api.runHandover(id);
+        await api.runHandover(id, token.current);
       } catch (e) {
         dispatch({
           type: "error",
@@ -211,5 +240,10 @@ export function useThread(api: CustomerApi, retry: RetryPolicy = DEFAULT_RETRY) 
     window.location.reload();
   }, []);
 
-  return { state, send, decide, setAutonomy, runHandover, reset };
+  /** Reach a person: a request still waiting for an answer is withdrawn first (nothing runs). */
+  const askPerson = useCallback(() => {
+    send(words.askPerson, undefined, openApprovals(ref.current).length > 0);
+  }, [send]);
+
+  return { state, send, decide, setAutonomy, runHandover, reset, askPerson };
 }

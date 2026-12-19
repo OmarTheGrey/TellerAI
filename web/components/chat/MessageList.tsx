@@ -2,6 +2,8 @@
 
 // The conversation: messages, cards and states, in order. Every entry reads in its own direction,
 // so Arabic, English and mixed messages each lay out correctly.
+import * as React from "react";
+
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { direction } from "@/lib/text";
@@ -80,7 +82,7 @@ function EntryView({
           {e.data.no_policy ? (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm" dir="ltr">
               <span>{words.noPolicy}</span>
-              <Button size="sm" variant="secondary" onClick={actions.askPerson} disabled={state.busy}>
+              <Button size="sm" variant="secondary" onClick={actions.askPerson}>
                 Talk to a person
               </Button>
             </div>
@@ -108,7 +110,13 @@ function EntryView({
       return (
         <div className="space-y-2">
           {e.rows.map((r) => (
-            <ApprovalCard key={r.approval_id} row={r} busy={state.busy} onDecide={actions.decide} />
+            <ApprovalCard
+              key={r.approval_id}
+              row={r}
+              busy={state.busy}
+              onDecide={actions.decide}
+              onAskPerson={actions.askPerson}
+            />
           ))}
         </div>
       );
@@ -136,6 +144,27 @@ function EntryView({
   }
 }
 
+/** One entry that fails to draw shows a plain line instead of blanking the whole page (a persona
+ * saw a blank page after "Talk to a person"; decision 177). */
+export class EntryBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    /* shown below; nothing is lost from the conversation */
+  }
+  render() {
+    if (this.state.failed)
+      return (
+        <p role="status" className="text-sm text-muted-foreground">
+          {words.entryUnreadable}
+        </p>
+      );
+    return this.props.children;
+  }
+}
+
 export function MessageList({ state, actions }: { state: ThreadState; actions: ListActions }) {
   const empty = state.entries.length === 0 && state.pending.length === 0;
   return (
@@ -146,7 +175,9 @@ export function MessageList({ state, actions }: { state: ThreadState; actions: L
         </p>
       ) : null}
       {state.entries.map((e) => (
-        <EntryView key={e.key} e={e} state={state} actions={actions} />
+        <EntryBoundary key={e.key}>
+          <EntryView e={e} state={state} actions={actions} />
+        </EntryBoundary>
       ))}
       {state.pending.map((p) => (
         <Bubble key={p.messageId} who="You" text={p.text} mine testId="pending-message">
