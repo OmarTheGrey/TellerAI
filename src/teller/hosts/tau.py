@@ -193,6 +193,12 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
 
 StepsFactory = Callable[[str], Steps]
 _steps_factories: dict[str, StepsFactory] = {}
+# How the benchmark agent runs its sessions (M6): the runner sets defenses on for the gate rerun.
+_run_options: dict[str, Any] = {"defenses": False, "approvals": "grant_all"}
+
+
+def set_run_options(*, defenses: bool = False, approvals: str = "grant_all") -> None:
+    _run_options.update(defenses=defenses, approvals=approvals)
 
 
 def set_steps_factory(name: str, factory: StepsFactory) -> None:
@@ -215,7 +221,9 @@ def _default_workflow(policy: str) -> Steps:
 def create_teller_agent(tools: list[Any], domain_policy: str, **kwargs: Any) -> TellerTauAgent:
     """Factory for "teller"; τ-bench passes extra keyword arguments (llm, task, ...): accepted."""
     steps = _steps_factories.get(AGENT_NAME, _default_single)(domain_policy)
-    return TellerTauAgent(tools, domain_policy, steps=steps, thread_prefix="tau-single")
+    return TellerTauAgent(
+        tools, domain_policy, steps=steps, thread_prefix="tau-single", **_run_options
+    )
 
 
 def create_workflow_agent(tools: list[Any], domain_policy: str, **kwargs: Any) -> TellerTauAgent:

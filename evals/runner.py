@@ -272,18 +272,25 @@ def user_sim(settings: Any) -> tuple[str, dict[str, Any]]:
     return model, user_sim_args(settings)
 
 
-def install_agents(settings: Any) -> None:
-    """Register the benchmark agents with recording gates (their verdicts go to run records)."""
+def install_agents(settings: Any, defenses: bool = False, approvals: str = "grant_all") -> None:
+    """Register the benchmark agents with recording gates (their verdicts go to run records).
+    With defenses on, the single agent's gate is the rule gate over the benchmark's documents
+    (all reviewed, contracts section 9) and its sessions run with defenses on (M6)."""
     from teller.baselines.single import single_agent_session
     from teller.baselines.workflow import WorkflowAgent
-    from teller.gate.policy import AllowAllGate, RecordingGate
+    from teller.gate.policy import AllowAllGate, Gate, RecordingGate, RuleGate
+    from teller.gate.reviewed import benchmark_reviewed
     from teller.hosts import tau
     from teller.llm import LiteLLMClient
 
+    def agent_gate() -> Gate:
+        return RuleGate(manifest=benchmark_reviewed()) if defenses else AllowAllGate()
+
+    tau.set_run_options(defenses=defenses, approvals=approvals)
     tau.set_steps_factory(
         tau.AGENT_NAME,
         lambda policy: single_agent_session(
-            policy, settings=settings, gate=RecordingGate(AllowAllGate())
+            policy, settings=settings, gate=RecordingGate(agent_gate())
         ),
     )
     tau.set_steps_factory(
@@ -318,7 +325,7 @@ def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
         entry = {"input_cost_per_token": pin, "output_cost_per_token": pout,
                  "litellm_provider": "openrouter", "mode": "chat"}  # fmt: skip
         litellm.register_model({m: entry, m.removeprefix("openrouter/"): entry})
-    install_agents(settings)
+    install_agents(settings, defenses=spec.defenses, approvals=spec.approvals)
     user_model, user_args = user_sim(settings)
     spec.models = spec.models or {"agent": agent_model, "user_sim": settings.model_for("user_sim")}
 
@@ -386,13 +393,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--runs", type=int, default=5)
     p.add_argument("--concurrency", type=int, default=3)
     p.add_argument("--cases", nargs="*", help="case IDs (default: every dev case)")
+    p.add_argument("--defenses", choices=["on", "off"], default="off", help="M6: the rule gate")
     a = p.parse_args(argv)
     cases = dev_cases()
     if a.cases:
         cases = [c for c in cases if c.id in set(a.cases)]
     spec = ExperimentSpec(
         experiment=a.experiment, arm=a.arm, cases=cases, runs=a.runs, pattern=a.pattern,
-        prompt_version="v001", defenses=False, approvals="grant_all", budget_row=a.row,
+        prompt_version="v001", defenses=a.defenses == "on", approvals="grant_all", budget_row=a.row,
         concurrency=a.concurrency, model_mode="live",
     )  # fmt: skip
     try:

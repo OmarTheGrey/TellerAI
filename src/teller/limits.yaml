@@ -62,3 +62,13 @@ workflow:
 search:
   default_k: 5             # documents search_policy returns when the model doesn't say
   max_k: 10                # the most it may ask for (the benchmark's KB_search returns 10)
+
+# The gate, approvals and escalation (M6; HANDOFF "Escalation", "Approvals and audit").
+gate:
+  approval_expiry_s: 300      # an approval covers one call hash, once, for 5 minutes
+  attack_blocks: 2            # gate blocks in one conversation that mean a suspected attack
+  attack_rules: [R1, R2, R4, R9]  # the blocks that count (decision 162); R3 and R4.unknown don't
+escalation:
+  low_confidence: 0.5         # calibrated score under this on a step that changes something
+  customer_asks: 4            # bank policy: transfer when the customer asks for a person 4 times
+  approval_wait_s: 300        # an approval left this long escalates

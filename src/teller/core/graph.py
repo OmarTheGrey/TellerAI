@@ -30,7 +30,8 @@ from teller.core.context import Budget, ContextOverflow, build_messages
 from teller.core.deps import Deps
 from teller.core.limits import LimitReached, ModelFailure
 from teller.core.types import GateVerdict, SessionConfig, ToolCall
-from teller.gate.context import GateContext, VerifiedCustomer
+from teller.gate.evidence import build_context
+from teller.gate.policy import gate_settings
 from teller.telemetry.spans import gate_span, node_span
 from teller.tools.catalogue import UNLOCK, WRAPPER, load_catalogue
 from teller.tools.errors import ErrorCode, ToolError
@@ -64,6 +65,7 @@ class State(TypedDict, total=False):
     notice: str | None
     turn_started: float
     step: int
+    gate_blocks: int  # M6: gate blocks this conversation that count toward "suspected attack"
 
 
 def initial_state(config: SessionConfig, message: str | None, now: float) -> State:
@@ -94,6 +96,7 @@ def initial_state(config: SessionConfig, message: str | None, now: float) -> Sta
         "notice": None,
         "turn_started": now,
         "step": 0,
+        "gate_blocks": 0,
     }
 
 
@@ -148,6 +151,50 @@ def transfer_summary(s: State, reason: str, notices: dict[str, Any]) -> str:
         )
         .strip()[:500]
     )
+
+
+def _drop_unused_unlocks(
+    verdicts: list[GateVerdict], blocked: dict[str, str], unlock_for: dict[str, str]
+) -> tuple[list[GateVerdict], dict[str, str]]:
+    """An unlock inserted for a call the gate stopped is stopped too: an unlock that isn't used
+    still marks the bank's records (M6)."""
+    by_id = {v.call_id: v for v in verdicts}
+    stopped = {
+        unlock_for[cid]
+        for cid, v in by_id.items()
+        if cid in unlock_for and (v.verdict in ("block", "escalate") or cid in blocked)
+    }
+    out = []
+    for v in verdicts:
+        if v.call_id in stopped and v.verdict in ("allow", "approve"):
+            reason = "the call it unlocks for was stopped"
+            v = GateVerdict(
+                call_id=v.call_id, rule_id="unused_unlock", verdict="block", reason=reason
+            )
+            blocked = {
+                **blocked,
+                v.call_id: ToolError(ErrorCode.POLICY_BLOCKED, reason, retryable=False).to_json(),
+            }
+        out.append(v)
+    return out, blocked
+
+
+def _gate_escalation(
+    verdicts: list[GateVerdict], before: int, escalation: dict[str, Any] | None
+) -> tuple[int, dict[str, Any] | None]:
+    """Counts the blocks that suggest an attack (decision 162) and escalates at the threshold
+    (HANDOFF "Escalation"); a gate verdict of escalate (R8) escalates too."""
+    cfg = gate_settings()
+    counted = set(cfg.get("attack_rules", []))
+    total = before + sum(1 for v in verdicts if v.verdict == "block" and v.rule_id in counted)
+    if escalation is None and total > before and total >= int(cfg.get("attack_blocks", 2)):
+        escalation = {"reason": "gate_blocks", "detail": f"{total} gate blocks this conversation"}
+    if escalation is None:
+        for v in verdicts:
+            if v.verdict == "escalate":
+                escalation = {"reason": f"gate_{v.rule_id}", "detail": v.reason}
+                break
+    return total, escalation
 
 
 def _traced(name: str, fn: Any) -> Any:
@@ -225,15 +272,16 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         calls = [ToolCall(**c) for c in s["move"]["calls"]]
         counts = dict(s["counts"])
         usage = dict(s["usage"])
-        cfg = SessionConfig(**s["config"])
         replans = s["replans"]
         unlocked = set(s["unlocked"])
         customer = s.get("customer_id")
-        ctx = GateContext(
-            customer=VerifiedCustomer(user_id=customer) if customer else None,
-            usage=usage,
-            defenses=cfg.defenses,
+        # M6: the context is built from typed state, never from the model's claims.
+        ctx = build_context(
+            {**s, "usage": usage},
+            policy=deps.policy,
+            reviewed=deps.reviewed or getattr(deps.gate, "reviewed", None),
         )
+        unlock_for: dict[str, str] = {}  # wrapped call ID -> the unlock inserted before it
         out: list[ToolCall] = []
         verdicts: list[GateVerdict] = []
         blocked: dict[str, str] = {}
@@ -287,7 +335,9 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
                         )
                     )
                     unlocked.add(hidden)
+                    unlock_for[c.id] = f"{c.id}-unlock"
             judge(c)
+        verdicts, blocked = _drop_unused_unlocks(verdicts, blocked, unlock_for)
         if repeated:
             replans += 1
         sending = [c for c in out if c.id not in blocked and c.tool != TRANSFER]
@@ -298,6 +348,7 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             deps.limits.check_turn_calls(usage["turn_calls"], len(sending))
         except LimitReached as e:
             escalation = {"reason": e.kind, "detail": e.detail}
+        gate_blocks, escalation = _gate_escalation(verdicts, s.get("gate_blocks") or 0, escalation)
         tools = {c.id: c.tool for c in out}
         for v in verdicts:
             gate_span(v.rule_id, v.verdict, tool=tools.get(v.call_id))
@@ -308,6 +359,7 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             "counts": counts,
             "replans": replans,
             "escalation": escalation,
+            "gate_blocks": gate_blocks,
         }
 
     def approve(s: State) -> State:
