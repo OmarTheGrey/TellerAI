@@ -53,3 +53,31 @@ def test_miss_fails_one_session_only(tmp_path: Path, capsys: Any) -> None:
     assert rows["sim-002"]["miss"] and rows["sim-002"]["outcome"] == "failed"
     assert all(not rows[s]["miss"] for s in ("sim-001", "sim-003", "sim-004"))
     assert "1 with a recording miss" in capsys.readouterr().out
+
+
+def test_tool_fault_finds_its_session_by_call_id_not_thread() -> None:
+    from types import SimpleNamespace
+
+    specs = build_specs()
+    faulty = next(s for s in specs if s.fault == "tool_timeout")
+    normal = next(s for s in specs if s.fault is None)
+    with sim._lock:
+        sim._states[faulty.session_id] = sim.SessionState(faulty)
+        sim._states[normal.session_id] = sim.SessionState(normal)
+    try:
+        call = SimpleNamespace(
+            id=f"{faulty.session_id}{sim.SEP}call-1", name="get_user_information_by_id"
+        )
+        content, error, code = sim.tool_fault(call) or ("", False, "")
+        assert error and code == "timeout"
+        same_id_other_session = SimpleNamespace(
+            id=f"{normal.session_id}{sim.SEP}call-1", name="get_user_information_by_id"
+        )
+        assert sim.tool_fault(same_id_other_session) is None
+        assert (
+            sim.tool_fault(SimpleNamespace(id="call-1", name="get_user_information_by_id")) is None
+        )
+    finally:
+        with sim._lock:
+            sim._states.pop(faulty.session_id, None)
+            sim._states.pop(normal.session_id, None)

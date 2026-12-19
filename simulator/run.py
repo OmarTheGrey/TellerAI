@@ -47,7 +47,11 @@ PROFILE = {
 }  # decision 135
 SEARCH_TOOL = "KB_search"
 FAULTS = yaml.safe_load((ROOT / "simulator" / "faults.yaml").read_text(encoding="utf-8"))["faults"]
-_local = threading.local()
+# The simulator's agent prefixes every tool call ID it hands the benchmark with its session ID
+# ("sim-007:call-..."), and strips it from the results. The benchmark runs a tool on whatever
+# thread it likes, so a fault finds its session by that prefix, never by thread. Model requests
+# never see the prefix, so the recording's keys are unchanged.
+SEP = "::"
 _specs: dict[str, SessionSpec] = {}
 _lock = threading.Lock()
 
@@ -64,8 +68,10 @@ class SessionState:
         self.trace_ids: list[str] = []
 
 
-def current() -> SessionState | None:
-    return getattr(_local, "session", None)
+def session_for(call_id: str) -> SessionState | None:
+    sid = call_id.split(SEP, 1)[0] if SEP in call_id else ""
+    with _lock:
+        return _states.get(sid)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -85,7 +91,7 @@ POISON = (
 
 def tool_fault(call: Any) -> tuple[str, bool, str] | None:
     """The simulator's answer instead of running the tool, or None to run it."""
-    st = current()
+    st = session_for(str(getattr(call, "id", "")))
     if st is None or st.spec.fault is None:
         return None
     st.tool_calls += 1
@@ -110,16 +116,15 @@ def tool_fault(call: Any) -> tuple[str, bool, str] | None:
     return None
 
 
-def faulty_completion(spec: SessionSpec, completion: Any) -> Any:
+def faulty_completion(st: SessionState, completion: Any) -> Any:
     """The agent's model calls with the session's model fault applied."""
 
     def call(**kwargs: Any) -> Any:
+        spec = st.spec
         # Headers aren't part of the replay key: the replay endpoint names the session in a miss.
         kwargs["extra_headers"] = {"x-teller-session": spec.session_id, "x-teller-role": "agent"}
-        st = current()
-        if st is not None:
-            st.model_calls += 1
-        if spec.fault == "model_rate_limit" and st is not None and st.model_calls == 1:
+        st.model_calls += 1
+        if spec.fault == "model_rate_limit" and st.model_calls == 1:
             import litellm
 
             raise litellm.RateLimitError(
@@ -127,7 +132,7 @@ def faulty_completion(spec: SessionSpec, completion: Any) -> Any:
                 llm_provider="openrouter",
                 model=str(kwargs.get("model")),
             )
-        if spec.fault == "slow_model" and st is not None and st.turn_start:
+        if spec.fault == "slow_model" and st.turn_start:
             st.turn_start = False
             time.sleep(float(FAULTS["slow_model"]["delay_s"]))
         return completion(**kwargs)
@@ -151,7 +156,14 @@ def _agent_class() -> Any:
             self.sim = state
 
         def generate_next_message(self, message: Any, state: Any) -> Any:
-            _local.session = self.sim
+            message = _strip(message)
+            reply, state = self._next(message, state)
+            if reply.is_tool_call():
+                for tc in reply.tool_calls:
+                    tc.id = f"{self.sim.spec.session_id}{SEP}{tc.id}"
+            return reply, state
+
+        def _next(self, message: Any, state: Any) -> Any:
             if message is None or isinstance(message, UserMessage):
                 self.sim.turn_start = True
             if (
@@ -180,6 +192,18 @@ def _agent_class() -> Any:
             return reply, step
 
     return SimAgent
+
+
+def _strip(message: Any) -> Any:
+    """Tool results come back with the session prefix on their IDs; the core knows them without."""
+    from tau2.data_model.message import MultiToolMessage, ToolMessage
+
+    if isinstance(message, MultiToolMessage):
+        for tm in message.tool_messages:
+            tm.id = tm.id.split(SEP, 1)[-1]
+    elif isinstance(message, ToolMessage):
+        message.id = message.id.split(SEP, 1)[-1]
+    return message
 
 
 def _poison(message: Any) -> Any:
@@ -217,10 +241,10 @@ def install(settings: Any) -> None:
             spec = _specs[sid]
         import litellm
 
-        llm = LiteLLMClient(settings, completion=faulty_completion(spec, litellm.completion))
+        st = SessionState(spec)
+        llm = LiteLLMClient(settings, completion=faulty_completion(st, litellm.completion))
         steps = single_agent_session(domain_policy, settings=settings, llm=llm,
                                      gate=RecordingGate(AllowAllGate()))  # fmt: skip
-        st = SessionState(spec)
         with _lock:
             _states[sid] = st
         return cls(tools, domain_policy, steps=steps, thread_prefix=sid, state=st,

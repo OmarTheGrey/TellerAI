@@ -9,7 +9,7 @@ import zlib
 from pathlib import Path
 from typing import Any
 
-from teller.recorded.keys import KEY_FIELDS
+from teller.recorded.keys import KEY_FIELDS, request_key
 
 
 class RecordingError(Exception):
@@ -38,6 +38,8 @@ class RecordingSet:
         self.name = self.path.name.split(".", 1)[0]
         self.entries: dict[str, dict[str, Any]] = {}
         self.profile: dict[str, Any] = {}
+        self._seedless: dict[str, list[str]] | None = None
+        self.seedless_hits = 0
         if self.path.exists():
             self._load()
 
@@ -68,6 +70,32 @@ class RecordingSet:
     def get(self, key: str) -> dict[str, Any] | None:
         entry = self.entries.get(key)
         return None if entry is None else entry["reply"]
+
+    def get_seedless(self, request: dict[str, Any]) -> dict[str, Any] | None:
+        """The reply for a request that matches a recorded request in every key field but `seed`
+        (decision 137). τ-bench draws the simulated customer's per-request seed from shared random
+        state, so concurrent sessions can record a different seed than a replay sends."""
+        if "seed" not in request:
+            return None
+        if self._seedless is None:
+            index: dict[str, list[str]] = {}
+            for k, e in self.entries.items():
+                req = e.get("request")
+                if req:
+                    index.setdefault(
+                        request_key({f: v for f, v in req.items() if f != "seed"}), []
+                    ).append(k)
+            self._seedless = index
+        hits = self._seedless.get(
+            request_key({f: v for f, v in request.items() if f != "seed"}), []
+        )
+        if not hits:
+            return None
+        # Several sessions with the same script record the same request under different seeds.
+        # Every one is a recorded reply to this exact conversation; take the first by key.
+        self.seedless_hits += 1
+        reply: dict[str, Any] = self.entries[sorted(hits)[0]]["reply"]
+        return reply
 
     def put(
         self,
@@ -112,7 +140,17 @@ class RecordingSet:
             {k: request[k] for k in KEY_FIELDS if k in request}, sort_keys=True, ensure_ascii=False
         )
         best_key, best_score, best_text = "", (-1.0, -1.0), ""
-        for key in sorted(self.entries):
+        # Only requests to the same model with the same number of messages are compared, at most
+        # 200, so a miss stays cheap and never stalls the replay endpoint for other sessions.
+        n = len(request.get("messages") or [])
+
+        def same_shape(k: str) -> bool:
+            r = self.entries[k].get("request") or {}
+            same_model = r.get("model") == request.get("model")
+            return bool(same_model and len(r.get("messages") or []) == n)
+
+        pool = [k for k in sorted(self.entries) if same_shape(k)][:200]
+        for key in pool or sorted(self.entries)[:200]:
             rec = self.entries[key].get("request") or {}
             have = _summary(rec)
             have_full = json.dumps(rec, sort_keys=True, ensure_ascii=False)

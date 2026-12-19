@@ -60,6 +60,8 @@ def make_app(
         key = request_key(body)
         with lock:
             hit = rec.get(key)
+            if hit is None and forward is None:
+                hit = rec.get_seedless(body)
         if hit is not None:
             return JSONResponse(hit)
         if forward is None:
