@@ -94,3 +94,9 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 - `docs/decisions/108-core-and-hosts.md`: choices inside the core, hosts and baselines.
 - `docs/decisions/109-pilot-and-spend-cap.md`: pilot costs, spend cap kept at $0.05, the projection ($715.70 against $17.00 reservable).
 - `docs/decisions/110-replay-key-fields.md`: replay key fields (M0 review M6); the benchmark's KB_search timing line.
+
+### M1 review fixes (build/reviews/M1.md)
+
+- I1, I2, M3, M13 (model client): `a599bbc`. I3 to I8, M9 to M11: `b560134`. M1, M2, M4, M5, M6, M12, M13 (plan note): `99e68f9`. M7 and M8 deferred to M6, where the api service is wired.
+- Re-measured pilot (row `pilot`, reserved $0.343016, spent $0.138514, released): workflow $0.0100, single $0.0177 a conversation; largest billed prompt 10,979 tokens. Projection $238.11, $168.92 after drops, against $17.00 reservable: does not fit (decision 116).
+- Decision records 112 to 116.

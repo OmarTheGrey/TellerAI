@@ -1,81 +1,154 @@
 # Every number reported in docs/ comes from results/ and has an entry here (CLAUDE.md;
 # spec/01-contracts.md section 10). M2 adds the report's claims and `make reproduce`.
+# First pilot: results/pilot/first/ (commit 22fba89). Re-measure: results/pilot/ (commit 443757d).
 claims:
+  # --- The re-measured pilot (after the M1 review's fixes; decision 116) ---
   - id: m1.cost.per_conversation.workflow
-    sentence: The fixed workflow cost $0.0147 a conversation, agent plus simulated customer.
-    value: 0.01465869
+    sentence: The fixed workflow cost $0.0100 a conversation, agent plus simulated customer, as billed.
+    value: 0.00996141
     interval: null
     cases: [task_004, task_041, task_056, task_074, task_096]
     runs: 1
     sources: [results/pilot/workflow/runs.jsonl, results/budget/costs.json]
-    computed: mean of cost_usd over the five runs; cost_usd = the agent's reply costs plus the simulated customer's tokens times its price (src/teller/pricing.yaml)
-    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    computed: mean of cost_usd; agent = the reply costs the host set (OpenRouter's billed cost), customer = billed usage.cost from each raw response
+    commit: 443757d0733dae27cf492e1e14c5181ea50f10c3
     models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
     model_mode: live
   - id: m1.cost.per_conversation.single
-    sentence: The single agent cost $0.0539 a conversation, agent plus simulated customer; a lower bound, since four of five conversations stopped at a limit.
-    value: 0.05394443
+    sentence: The single agent cost $0.0177 a conversation, agent plus simulated customer, as billed.
+    value: 0.01774142
     interval: null
     cases: [task_004, task_041, task_056, task_074, task_096]
     runs: 1
     sources: [results/pilot/single/runs.jsonl, results/budget/costs.json]
-    computed: mean of cost_usd over the five runs
-    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    computed: mean of cost_usd
+    commit: 443757d0733dae27cf492e1e14c5181ea50f10c3
     models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
     model_mode: live
   - id: m1.cost.parts
-    sentence: Agent and simulated-customer parts of the cost per conversation (workflow $0.0133 and $0.0014; single agent $0.0523 and $0.0016).
-    value: {workflow: {agent: 0.013256966, user_sim: 0.0014017212}, single: {agent: 0.052329182, user_sim: 0.0016152532}}
+    sentence: Agent and simulated-customer parts of the cost per conversation (workflow $0.0084 and $0.0016; single agent $0.0171 and $0.0007).
+    value: {workflow: {agent: 0.008360658, user_sim: 0.001600752}, single: {agent: 0.017085174, user_sim: 0.000656243}}
     interval: null
     runs: 1
     sources: [results/pilot/workflow/runs.jsonl, results/pilot/single/runs.jsonl]
     computed: means of cost_detail.agent_usd and cost_detail.user_sim_usd
-    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    commit: 443757d0733dae27cf492e1e14c5181ea50f10c3
     model_mode: live
   - id: m1.pilot.passed
-    sentence: Neither baseline passed any of the five pilot tasks (reward 1 on none).
-    value: {workflow: 0, single: 0}
+    sentence: In the re-measure the single agent passed one of five pilot tasks and the workflow none.
+    value: {workflow: 0, single: 1}
     interval: null
     runs: 1
     sources: [results/pilot/workflow/runs.jsonl, results/pilot/single/runs.jsonl]
     computed: count of runs with pass true
-    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    commit: 443757d0733dae27cf492e1e14c5181ea50f10c3
     model_mode: live
   - id: m1.pilot.duration
-    sentence: Mean conversation duration was 94 s for the workflow and 186 s for the single agent.
-    value: {workflow: 94.4, single: 186.0}
+    sentence: Mean conversation duration was 57 s for the workflow and 50 s for the single agent.
+    value: {workflow: 57.2, single: 50.0}
     interval: null
     runs: 1
     sources: [results/pilot/workflow/runs.jsonl, results/pilot/single/runs.jsonl]
     computed: mean of duration_s
-    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    commit: 443757d0733dae27cf492e1e14c5181ea50f10c3
     model_mode: live
-  - id: m1.pilot.single.input_tokens
-    sentence: The single agent's model calls averaged about a million input tokens a conversation; the largest was 1.9 million.
-    value: {mean: 1005017.8, max: 1945213}
+  - id: m1.pilot.max_prompt_tokens
+    sentence: The largest billed prompt in the re-measure was 10,979 tokens, under the 16,000-token budget.
+    value: {single: 10979, workflow: 9315}
     interval: null
     runs: 1
-    sources: [results/pilot/single/runs.jsonl]
-    computed: mean and maximum of tokens.agent.prompt_tokens
-    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    sources: [results/pilot/single/runs.jsonl, results/pilot/workflow/runs.jsonl]
+    computed: maximum of max_prompt_tokens (prompt_tokens OpenRouter reported for each agent reply)
+    commit: 443757d0733dae27cf492e1e14c5181ea50f10c3
+    model_mode: live
+  - id: m1.pilot.single.input_tokens
+    sentence: A single-agent conversation's input fell from about a million tokens to about 256,000.
+    value: {first_mean: 1005017.8, first_max: 1945213, remeasure_mean: 256457}
+    interval: null
+    runs: 1
+    sources: [results/pilot/first/single/runs.jsonl, results/pilot/single/runs.jsonl]
+    computed: mean (and maximum) of tokens.agent.prompt_tokens
+    commit: 443757d0733dae27cf492e1e14c5181ea50f10c3
+    model_mode: live
+  - id: m1.pilot.escalations
+    sentence: In the re-measure three single-agent conversations escalated at a tool-call limit (two at 40 a turn, one at 80 a conversation) and two conversations stopped at the benchmark's 100-step limit.
+    value: {single_escalations: [tool_calls_per_turn, tool_calls_per_turn, tool_calls_per_conversation], max_steps: [single/task_041, workflow/task_096]}
+    interval: null
+    runs: 1
+    sources: [results/pilot/single/runs.jsonl, results/pilot/workflow/runs.jsonl]
+    computed: the escalations and termination fields of each run
+    commit: 443757d0733dae27cf492e1e14c5181ea50f10c3
     model_mode: live
   - id: m1.pilot.spend
-    sentence: The pilot spent $0.343 against a $0.50 reservation.
-    value: 0.343016
+    sentence: The two pilots spent $0.343 (of a $0.50 reservation) and $0.139 (of $0.343).
+    value: {first: 0.343016, remeasure: 0.138514}
     interval: null
     sources: [results/budget/ledger.jsonl]
-    computed: the pilot row's record event
-    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    computed: the pilot row's record events
     model_mode: live
   - id: m1.projection.total
-    sentence: At the measured costs every paid row together projects to $715.70, against $17.00 that can be reserved, and $505.31 after every droppable row.
+    sentence: At the re-measured costs every paid row together projects to $238.11 against $17.00 that can be reserved, and $168.92 after every droppable row.
+    value: {total: 238.11, reservable: 17.00, after_drops: 168.92, conversation_units: 4942, multi_rows: 222.89, multi_at_single_cost_total: 89.5, rows: {final: 38.32, rca: 19.16, models: 19.16, sim_ab: 17.03}}
+    interval: null
+    sources: [docs/cost-projection.md, results/budget/costs.json, scripts/budget_rows.yaml, results/budget/ledger.jsonl]
+    computed: make budget-project (scripts/budget.py project); spent rows at their ledger figures
+    commit: 443757d0733dae27cf492e1e14c5181ea50f10c3
+
+  # --- The first pilot (decision 109; kept for the record) ---
+  - id: m1.first.cost.per_conversation
+    sentence: In the first pilot the workflow cost $0.0147 and the single agent $0.0539 a conversation.
+    value: {workflow: 0.01465869, single: 0.05394443}
+    interval: null
+    cases: [task_004, task_041, task_056, task_074, task_096]
+    runs: 1
+    sources: [results/pilot/first/workflow/runs.jsonl, results/pilot/first/single/runs.jsonl]
+    computed: mean of cost_usd; the customer part was tokens times decision 101's list price
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
+    model_mode: live
+  - id: m1.first.parts_and_duration
+    sentence: First pilot parts (workflow $0.0133 agent, $0.0014 customer; single $0.0523, $0.0016) and mean durations (94 s, 186 s); neither baseline passed a task.
+    value: {workflow: {agent: 0.013256966, user_sim: 0.0014017212, duration_s: 94.4, passed: 0}, single: {agent: 0.052329182, user_sim: 0.0016152532, duration_s: 186.0, passed: 0}}
+    interval: null
+    runs: 1
+    sources: [results/pilot/first/workflow/runs.jsonl, results/pilot/first/single/runs.jsonl]
+    computed: means of cost_detail parts and duration_s; count of pass
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    model_mode: live
+  - id: m1.first.runaway_call
+    sentence: One first-pilot reply (task_004, single agent) produced 131,072 completion tokens and cost $0.0786; the conversation's agent total was 132,755 completion tokens and $0.0811.
+    value: {call_completion_tokens: 131072, call_cost_usd: 0.07858021, conversation_completion_tokens: 132755, conversation_agent_usd: 0.08109863}
+    interval: null
+    sources: [results/pilot/first/single/transcripts/task_004-1.json, results/pilot/first/single/runs.jsonl]
+    computed: the reply's usage and cost; tokens.agent and cost_detail.agent_usd of the run
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    model_mode: live
+  - id: m1.first.largest_call
+    sentence: In the first pilot a single-agent call grew to 205,491 input tokens within one turn (task_074).
+    value: 205491
+    interval: null
+    sources: [results/pilot/first/single/transcripts/task_074-1.json]
+    computed: the largest usage.prompt_tokens on an assistant reply
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    model_mode: live
+  - id: m1.first.per_call_input_estimate
+    sentence: At decision 101's list price ($0.05 a million input tokens) a 16,000-token call costs $0.0008 of input and a 200,000-token call $0.01.
+    value: {budget_call_usd: 0.0008, first_pilot_call_usd: 0.01}
+    interval: null
+    sources: [docs/decisions/101-model-ids.md, results/pilot/first/single/transcripts/task_074-1.json]
+    computed: tokens times $0.00000005 (an estimate, not a bill)
+    model_mode: none
+  - id: m1.first.projection
+    sentence: At the first pilot's costs the paid rows projected to $715.70 against $17.00 reservable, and $505.31 after drops.
     value: {total: 715.70, reservable: 17.00, after_drops: 505.31}
     interval: null
-    sources: [docs/cost-projection.md, results/budget/costs.json, scripts/budget_rows.yaml]
-    computed: make budget-project (scripts/budget.py project)
+    sources: [results/pilot/first/workflow/runs.jsonl, results/pilot/first/single/runs.jsonl, scripts/budget_rows.yaml]
+    computed: make budget-project at commit c17e490
     commit: c17e490209cfd1b19dc0d5d4f141cf00e0dd8bab
+
+  # --- The bank server ---
   - id: m1.mcp.added_latency
-    sentence: The bank server added a median of 1.4 ms per read call, 1.7 ms at the 95th percentile.
+    sentence: The bank server added a median of 1.4 ms per read call, 1.7 ms at the 95th percentile, over one reused MCP session.
     value: {median_ms: 1.446, p95_ms: 1.684, n: 100}
     interval: null
     sources: [results/tools/mcp_latency.json]

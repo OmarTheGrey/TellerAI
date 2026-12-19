@@ -28,32 +28,39 @@ the evaluation reports where it wins. Simple, common requests may well belong in
 
 Both run through the same benchmark host (`src/teller/hosts/tau.py`) and the same tool catalogue.
 
-## What the M1 pilot measured
+## What the M1 pilots measured
 
-The pilot ran five τ-bench dev tasks (task_004, task_041, task_056, task_074, task_096, a seeded
-sample of the dev split) once with each baseline, live, on commit `22fba89`: the agent's roles on
-DeepSeek V4.1 Flash, the simulated customer on GLM 5.3 Flash, through OpenRouter. Results:
-[`results/pilot/`](../results/pilot/) (`workflow/` and `single/`, each with `runs.jsonl`,
-transcripts and `meta.json`).
+Two pilots ran the same five τ-bench dev tasks (task_004, task_041, task_056, task_074, task_096, a
+seeded sample of the dev split) once with each baseline, live: the agent's roles on DeepSeek V4.1
+Flash, the simulated customer on GLM 5.3 Flash, through OpenRouter. The first measured M1 as first
+built; the second re-measured after the review's fixes: model-call deadlines and output limits, a
+spend cap that bounds each call, the 16,000-token context budget, and providers tried cheapest first
+(decisions 112 to 114). Results: [`results/pilot/`](../results/pilot/) (the re-measure, in
+`workflow/` and `single/`) and [`results/pilot/first/`](../results/pilot/first/) (the first run), each
+with `runs.jsonl`, transcripts and `meta.json`.
 
-| Baseline | Conversations | Passed (reward 1) | Cost per conversation | Agent part | Simulated customer part | Mean duration |
-| --- | --- | --- | --- | --- | --- | --- |
-| Fixed workflow | 5 | 0 | $0.0147 | $0.0133 | $0.0014 | 94 s |
-| Single agent | 5 | 0 | $0.0539 | $0.0523 | $0.0016 | 186 s |
+| Pilot | Baseline | Conversations | Passed (reward 1) | Cost per conversation | Agent part | Simulated customer part | Mean duration |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| First (commit `22fba89`) | Fixed workflow | 5 | 0 | $0.0147 | $0.0133 | $0.0014 | 94 s |
+| First (commit `22fba89`) | Single agent | 5 | 0 | $0.0539 | $0.0523 | $0.0016 | 186 s |
+| Re-measure (commit `443757d`) | Fixed workflow | 5 | 0 | $0.0100 | $0.0084 | $0.0016 | 57 s |
+| Re-measure (commit `443757d`) | Single agent | 5 | 1 | $0.0177 | $0.0171 | $0.0007 | 50 s |
 
-What the pilot shows, and what it doesn't:
+What the pilots show, and what they don't:
 
-- **It measures cost, not quality.** Five tasks are too few to compare pass rates; M2 runs the
-  baselines on the dev cases with five runs each. Neither baseline passed a pilot task.
-- **The single agent's cost is a lower bound.** Four of its five conversations were ended by an
-  orchestration limit (the placeholder $0.05 spend cap or the 40-calls-a-turn limit) and escalated,
-  as designed (decision 109). Without the cap they would have cost more.
-- **What drives the cost is context, not the number of calls.** Each `KB_search` returns ten whole
-  policy documents and the single agent keeps every result in its history, so its model calls
-  averaged about a million input tokens a conversation (the largest, 1.9 million). The 16,000-token
-  context budget arrives in M5.
-- **The workflow handed off task_004** (an email change, outside its five intents) as designed, and
-  ran its flows on the other four without reaching the reference end state.
+- **They measure cost, not quality.** Five tasks are too few to compare pass rates; M2 runs the
+  baselines on the dev cases with five runs each.
+- **The context budget did most of the work.** The single agent's model calls used to grow to
+  about 205,000 input tokens; in the re-measure the largest billed prompt was 10,979 tokens, under
+  the 16,000 budget, and a conversation's input fell from about a million tokens to about 256,000.
+- **Cost figures are what OpenRouter billed.** In the re-measure the simulated customer's cost is the
+  billed cost from each reply; in the first pilot it was tokens times the catalogue price, which ran
+  above or below the bill by conversation.
+- **Limits still end some conversations.** In the re-measure three of the single agent's
+  conversations escalated at a tool-call limit (two at 40 calls in a turn, one at 80 in a
+  conversation), and two conversations stopped at the benchmark's 100-step limit, so those costs are
+  lower bounds too. Run records now say which limit each escalation met.
+- **The workflow handed off task_004** (an email change, outside its five intents) as designed.
 
 The full projection of every paid run at these costs is in [`docs/cost-projection.md`](cost-projection.md).
 
