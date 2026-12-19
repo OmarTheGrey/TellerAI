@@ -2,7 +2,8 @@
 # A secret made now is caught when staged, by the commit hook, and once committed by the history
 # scan (the CI step), under the teller-canary rule; a clean history passes.
 set -euo pipefail
-d=$(mktemp -d); bash scripts/clean_copy.sh "$d"; cd "$d"
+d=$(mktemp -d); chmod 755 "$d"  # mktemp makes it 0700; the worker (uid 10002) mounts it whole
+bash scripts/clean_copy.sh "$d"; cd "$d"
 trap 'cd /; rm -rf "$d"' EXIT
 git init -q; git add -A
 git -c user.name=t -c user.email=t@example.invalid commit -qm base --no-verify

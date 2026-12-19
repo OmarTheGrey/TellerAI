@@ -2,7 +2,8 @@
 # A clean copy (no .env, no key) starts with docker compose up and every service turns healthy.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1                                            # Git Bash: keep container paths
-d=$(mktemp -d); bash scripts/clean_copy.sh "$d"; cd "$d"
+d=$(mktemp -d); chmod 755 "$d"  # mktemp makes it 0700; the worker (uid 10002) mounts it whole
+bash scripts/clean_copy.sh "$d"; cd "$d"
 if [ -f .env ]; then echo "FAIL: a clean copy has .env"; exit 1; fi    # a clean copy has no key
 export COMPOSE_PROJECT_NAME=teller-uptest WEB_PORT=13000 API_PORT=18000 GRAFANA_PORT=13001
 trap 'docker compose down -v > /dev/null 2>&1; cd /; rm -rf "$d"' EXIT
