@@ -5,6 +5,7 @@ import type { Autonomy } from "./types";
 
 const NAMES: Record<string, string> = {
   log_verification: "record that your identity was checked",
+  unlock_discoverable_agent_tool: "open the bank tool needed for your request",
   search_policy: "look up the bank's policy",
   KB_search: "look up the bank's policy",
 };

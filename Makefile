@@ -224,6 +224,9 @@ browse-stop: ; docker compose stop browse
 personas: dev-image ; $(DEV) uv run python -m evals.personas plan --round "$(ROUND)" $(if $(ONLY),--only $(ONLY))
 personas-collect: dev-image ; $(DEV) uv run python -m evals.personas collect --round "$(ROUND)"
 personas-findings: dev-image ; $(DEV) uv run python -m evals.personas findings
+# Mark a ranked finding fixed: make personas-fixed RANK=2 COMMIT=abc1234 AFTER="round2/x.json ..."
+.PHONY: personas-fixed
+personas-fixed: dev-image ; $(DEV) uv run python -m evals.personas fixed --rank "$(RANK)" --commit "$(COMMIT)" --after $(AFTER)
 
 # M3: monitoring and traffic (plan 04).
 # make traffic replays the recorded traffic set (N= limits it, FAULT= keeps one fault's sessions);

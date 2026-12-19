@@ -677,7 +677,7 @@ def test_only_conversation_records_skip_the_operator() -> None:
     from teller.hosts.web_store import customer_confirms_only
 
     rules = load_rules()
-    assert customer_confirms_only() == {"log_verification"}
+    assert customer_confirms_only() == {"log_verification", "unlock_discoverable_agent_tool"}
     for tool in customer_confirms_only():
         assert effective_class(rules[tool]) == "irreversible"  # still approved, by the customer
         assert rules[tool].owner_args == () and rules[tool].sensitive_args == ()

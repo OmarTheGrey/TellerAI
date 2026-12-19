@@ -118,7 +118,7 @@ def test_rows_total_matches_the_sizing_file(rows: dict[str, Any]) -> None:
     ]
     assert (
         sum(rows[r]["conversations"] for r in handoff)
-        == 120 + 48 + 96 + 56 + 30 + 88 + 100 + 160 + 144 + 0
+        == 120 + 48 + 96 + 56 + 50 + 88 + 100 + 160 + 144 + 0  # rca: decision 197
     )
 
 

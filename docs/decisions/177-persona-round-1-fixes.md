@@ -150,3 +150,12 @@ thread without its token is refused (403); with the token, the thread resumes as
   session for each fix, so `python -m evals.personas fixed` runs after the round 2 sessions exist.
 - The page chrome is still English only. That was the Arabic persona's major item, and I kept it
   below the five above.
+
+## Round 2 follow-up (decision 198)
+
+The screen-reader persona's round 2 session stuck at the approval to unlock a hidden tool
+(`unlock_discoverable_agent_tool`). It waited for a bank employee and expired. An unlock changes no
+account: rule R9 still requires a reviewed document naming the tool, and the unlocked tool's own call
+goes through the gate again, with the operator step if it changes an account. So
+`web.customer_confirms_only` now also holds `unlock_discoverable_agent_tool`, and the card reads
+"open the bank tool needed for your request".
