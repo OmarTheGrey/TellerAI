@@ -69,10 +69,10 @@ def load(version: str) -> PromptSet:
     )
 
 
-def folder_hash(version: str) -> str:
+def folder_hash(version: str, root: Path | None = None) -> str:
     """SHA-256 over every file in the folder but the manifest: names and bytes, in name order.
     Line endings are normalized so a checkout's settings can't change it."""
-    folder = PROMPTS_DIR / version
+    folder = (root or PROMPTS_DIR) / version
     h = hashlib.sha256()
     for p in sorted(folder.iterdir()):
         if p.name == MANIFEST or not p.is_file():

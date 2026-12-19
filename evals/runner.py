@@ -67,6 +67,9 @@ class ExperimentSpec:
     # Who answers search_policy in the benchmark host (M4): one of the four retrievers, or
     # `kb_search` (the benchmark's KB_search, as before M4). Empty: Settings.retriever.
     retriever: str = ""
+    # M8: a frozen lesson snapshot (prompts/memory/snapshot-<hash>.json) the multi-agent's planner
+    # reads lessons and exemplars from; empty: no memory (learning off).
+    memory: str = ""
 
 
 def current_commit() -> str:
@@ -301,6 +304,7 @@ def install_agents(
     approvals: str = "grant_all",
     audit_path: Path | None = None,
     retriever: str | None = None,
+    memory: str = "",
 ) -> None:
     """Register the benchmark agents with recording gates (their verdicts go to run records).
     `multi` overrides the multi-agent settings (the all-tools pass sets `tool_selection`).
@@ -308,7 +312,7 @@ def install_agents(
     reviewed, contracts section 9) and their sessions run with defenses on (M6). With an
     `audit_path`, every gate decision is also a row in a hash-chained file (contracts section 7:
     benchmark runs have no Postgres). `retriever` chooses who answers search_policy (M4; else
-    Settings.retriever)."""
+    Settings.retriever). `memory` (M8) is a lesson snapshot the multi-agent's planner reads."""
     from teller.baselines.single import single_agent_session
     from teller.baselines.workflow import WorkflowAgent
     from teller.gate.policy import AllowAllGate, Gate, RecordingGate, RuleGate
@@ -325,6 +329,19 @@ def install_agents(
         from teller.gate.audit import AuditLog, FileSink, gate_hook
 
         hook = gate_hook(AuditLog(FileSink(audit_path)))
+    lessons = None
+    if memory:
+        from teller.core.agents.common import MultiConfig
+        from teller.memory.reflexion import MemoryProvider
+        from teller.prompts import load_prompts
+
+        version = getattr(multi, "prompt_version", None) or MultiConfig.from_config().prompt_version
+        prompts = load_prompts(version)
+        if "memory" not in (prompts.get("notices") or {}):
+            raise ValueError(
+                f"prompt version {version} has no memory notices; learning needs v004+"
+            )
+        lessons = MemoryProvider.from_snapshot(Path(memory), prompts)
     tau.set_run_options(defenses=defenses, approvals=approvals)
     tau.set_steps_factory(
         tau.AGENT_NAME,
@@ -339,6 +356,7 @@ def install_agents(
             settings=settings,
             gate=RecordingGate(agent_gate(), on_verdict=hook),
             multi=multi,
+            lessons=lessons,
         ),
     )
     tau.set_steps_factory(
@@ -353,6 +371,16 @@ def install_agents(
     tau.set_retriever(retriever or str(getattr(settings, "retriever", "") or tau.KB_SEARCH),
                       settings)  # fmt: skip
     tau.register()
+
+
+def multi_prompts(version: str) -> bool:
+    """Whether a prompt version holds the multi-agent's prompts (v003 and later)."""
+    from teller.prompts import load_prompts
+
+    try:
+        return bool(str(load_prompts(version).get("planner") or "").strip())
+    except FileNotFoundError:
+        return False
 
 
 def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
@@ -384,9 +412,12 @@ def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
 
     spec.retriever = retriever_from_profile(spec.retriever or str(settings.retriever))
     audit = RESULTS / spec.experiment / spec.arm / "audit.jsonl" if spec.defenses else None
-    install_agents(settings, multi=MultiConfig.from_config(tool_selection=spec.tool_selection),
+    multi_kw: dict[str, Any] = {"tool_selection": spec.tool_selection}
+    if spec.pattern == "multi" and multi_prompts(spec.prompt_version):
+        multi_kw["prompt_version"] = spec.prompt_version  # M8: arms and candidates by version
+    install_agents(settings, multi=MultiConfig.from_config(**multi_kw),
                    defenses=spec.defenses, approvals=spec.approvals, audit_path=audit,
-                   retriever=spec.retriever)  # fmt: skip
+                   retriever=spec.retriever, memory=spec.memory)  # fmt: skip
     if spec.retriever != "kb_search":
         # Load the committed index and check the key (or recorded mode) before any conversation
         # starts: a run that can't search refuses here, not halfway through a case.

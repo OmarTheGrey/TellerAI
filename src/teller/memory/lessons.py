@@ -35,6 +35,23 @@ class Lesson(BaseModel):
     def text(self) -> str:
         return f"{self.applies_when}\n{self.went_wrong}\n{self.do_instead}"
 
+    # The names plan 09 gives these fields (decision 191); read-only views of the stored ones.
+    @property
+    def what_went_wrong(self) -> str:
+        return self.went_wrong
+
+    @property
+    def what_to_do(self) -> str:
+        return self.do_instead
+
+    @property
+    def policy_doc_id(self) -> str:
+        return self.doc_ids[0] if self.doc_ids else ""
+
+    @property
+    def source_case(self) -> str:
+        return self.case_id
+
 
 def _norm(text: str) -> str:
     return _SPACE.sub(" ", text.lower()).strip()

@@ -27,7 +27,9 @@ def multi_agent_session(
     signer: Any = None,
     multi: MultiConfig | None = None,
     checkpointer: Any = None,
+    lessons: Any = None,
 ) -> Session:
+    """`lessons` (M8): the planner's lessons and exemplars for a request (`MemoryProvider`)."""
     settings = settings or Settings()
     multi = multi or MultiConfig.from_config()
     if llm is None:
@@ -43,6 +45,7 @@ def multi_agent_session(
         policy=policy,
         signer=signer,
         multi=multi,
+        lessons=lessons,
     )
     return Session(deps, checkpointer=checkpointer, pattern="multi")
 

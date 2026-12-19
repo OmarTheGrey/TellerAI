@@ -30,6 +30,7 @@ class MemoryRules:
     lessons_per_plan: int = 3
     exemplars_per_plan: int = 2
     copy_chars: int = 40
+    match_min_words: int = 2
 
     @classmethod
     def from_config(cls, path: Path = LIMITS_FILE) -> MemoryRules:
