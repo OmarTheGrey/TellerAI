@@ -32,8 +32,14 @@ chosen there and baked into the image, nothing fetched at run time, no paid call
   when any key document is in the top k, and the reciprocal rank uses the first one found.
   Intervals: 10,000 resamples of the queries, seed 300, 2.5th and 97.5th percentiles. Latency: wall
   time of one `search` after a warm-up. Money cost: $0 for all four, as no call is paid; compute is
-  reported as wall-clock seconds per 1,000 queries and breaks ties in cost. Arabic and mixed queries
-  are also reported on their own.
+  reported as wall-clock seconds per 1,000 queries. Arabic and mixed queries are also reported on
+  their own.
+- **Ties in cost.** The first version broke a tie in dollars on measured wall time. Two runs of the
+  same code chose differently (dense, then hybrid), because their times are within noise of each
+  other. The tie now goes to the retriever that does the least work per search, an order that
+  holds by construction (each does the previous one's work and more: BM25, dense, hybrid,
+  reranked hybrid), then to measured time. Recall at 5 was identical in both runs, so the change
+  touches only the tie.
 - **Tests** never load the 1 GB model by accident: `tests/conftest.py` sets `TELLER_RETRIEVER=bm25`
   unless a test sets it; the retriever tests use stand-in models, and one test loads the baked
   models offline when the image has them.

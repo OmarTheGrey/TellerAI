@@ -327,6 +327,12 @@ def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
 
     spec.retriever = retriever_from_profile(spec.retriever or str(settings.retriever))
     install_agents(settings, spec.retriever)
+    if spec.retriever != "kb_search":
+        # Load the model and the dense index before any conversation starts, so building them
+        # (minutes the first time) never counts against a customer turn's time limit.
+        from teller.knowledge.retrievers import get_retriever
+
+        get_retriever(spec.retriever)  # type: ignore[arg-type]
     user_model, user_args = user_sim(settings)
     spec.models = spec.models or {"agent": agent_model, "user_sim": settings.model_for("user_sim")}
 

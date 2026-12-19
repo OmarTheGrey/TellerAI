@@ -60,3 +60,17 @@ def test_result_files_have_the_contract_shape() -> None:
         assert body["arabic_or_mixed"]["n_queries"] >= 8
     choice = json.loads((RESULTS / "choice.json").read_text(encoding="utf-8"))
     assert choice["choice"] in choice["within"]
+
+
+def test_equal_cost_tie_goes_to_less_work_not_to_timing_noise() -> None:
+    """Both cost $0; hybrid happened to time a little faster, but does dense's work plus BM25."""
+    m = {"value": 0.0, "low": 0.0, "high": 0.0}
+
+    def s(r5: float, wall: float) -> dict[str, dict[str, float]]:
+        return {"recall_at_5": {"value": r5, "low": r5 - 0.1, "high": min(1.0, r5 + 0.1)},
+                "mrr": m, "cost_per_1000": m,
+                "compute_seconds_per_1000": {"value": wall, "low": wall, "high": wall}}  # fmt: skip
+
+    c = run.choose({"dense": s(0.91, 50.2), "hybrid": s(0.83, 49.1),
+                    "hybrid_rerank": s(0.91, 1934.0)})  # fmt: skip
+    assert c["within"] == ["dense", "hybrid", "hybrid_rerank"] and c["choice"] == "dense"

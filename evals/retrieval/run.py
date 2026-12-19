@@ -107,15 +107,22 @@ def evaluate(
     return rows
 
 
+# The work one search does: dense embeds the query and scans the passages; hybrid does that plus
+# BM25; the reranked hybrid does all that plus a cross-encoder pass per candidate. Measured wall
+# time for dense and hybrid is within noise of each other, so it can't order them (decision 141).
+WORK = {"bm25": 0, "dense": 1, "hybrid": 2, "hybrid_rerank": 3}
+
+
 def choose(summaries: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """The cheapest retriever whose recall at 5 is within the interval of the best."""
 
     def quality(n: str) -> tuple[float, float]:
         return (summaries[n]["recall_at_5"]["value"], summaries[n]["mrr"]["value"])
 
-    def cost(n: str) -> tuple[float, float]:
+    def cost(n: str) -> tuple[float, int, float]:
         s = summaries[n]
-        return (s["cost_per_1000"]["value"], s["compute_seconds_per_1000"]["value"])
+        return (s["cost_per_1000"]["value"], WORK.get(n, len(WORK)),
+                s["compute_seconds_per_1000"]["value"])  # fmt: skip
 
     best = max(summaries, key=quality)
     floor = summaries[best]["recall_at_5"]["low"]
@@ -123,7 +130,9 @@ def choose(summaries: dict[str, dict[str, Any]]) -> dict[str, Any]:
     cheapest = min(within, key=cost)
     return {
         "rule": "cheapest retriever whose recall_at_5 is within the 95% interval of the best "
-        "(cost_per_1000 in dollars; ties broken by compute_seconds_per_1000)",
+        "(cost_per_1000 in dollars; ties broken by the work a search does, each retriever doing "
+        "the previous one's work and more: bm25 < dense < hybrid < hybrid_rerank; then by "
+        "compute_seconds_per_1000)",
         "best": best,
         "best_recall_at_5_interval": [floor, summaries[best]["recall_at_5"]["high"]],
         "within": sorted(within),

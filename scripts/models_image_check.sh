@@ -12,10 +12,10 @@ mkdir -p results/retrieval
 {
   echo "make models-image-check at commit $(git rev-parse --short HEAD), retriever $retriever"
   docker build -q -t teller-dev-models-check -f docker/dev.Dockerfile docker
-  docker run --rm --network none teller-dev-models-check sh -c 'du -sh /opt/models/models--*'
+  docker run --rm --network none teller-dev-models-check sh -c 'du -sh /opt/models; ls /opt/models'
 
   docker build -q -t teller-mcp-bank-models-check -f mcp_server/Dockerfile .
-  docker run --rm --network none --memory 2g --read-only --tmpfs /tmp \
+  docker run --rm --network none --memory 3g --read-only --tmpfs /tmp \
     -e TELLER_RETRIEVER="$retriever" teller-mcp-bank-models-check /app/.venv/bin/python -c '
 import resource, time
 from mcp_server.server import search_policy
