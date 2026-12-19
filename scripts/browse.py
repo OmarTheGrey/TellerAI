@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 import re
 import shlex
 import sys
@@ -70,6 +71,8 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     session = argv[0] if argv else os.environ.get("BROWSE_S", "")
     do = argv[1] if len(argv) > 1 else os.environ.get("BROWSE_DO", "")
+    if len(argv) <= 1 and os.environ.get("BROWSE_DO_FILE"):
+        do = Path(os.environ["BROWSE_DO_FILE"]).read_text(encoding="utf-8")
     try:
         out = send(session, parse(do))
     except BrowseError as e:

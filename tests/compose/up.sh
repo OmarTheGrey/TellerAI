@@ -6,7 +6,13 @@ d=$(mktemp -d); bash scripts/clean_copy.sh "$d"; cd "$d"
 if [ -f .env ]; then echo "FAIL: a clean copy has .env"; exit 1; fi    # a clean copy has no key
 export COMPOSE_PROJECT_NAME=teller-uptest WEB_PORT=13000 API_PORT=18000 GRAFANA_PORT=13001
 trap 'docker compose down -v > /dev/null 2>&1; cd /; rm -rf "$d"' EXIT
-docker compose up -d --wait --wait-timeout 900
+if ! docker compose up -d --wait --wait-timeout 900; then
+  docker compose ps -a
+  for s in $(docker compose ps -a --format '{{.Service}} {{.Health}}' | awk '$2 != "healthy" {print $1}'); do
+    echo "== logs: $s"; docker compose logs --tail 60 "$s"
+  done
+  exit 1
+fi
 for s in web api worker mcp-bank postgres lgtm simulator; do
   [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q $s)")" = healthy ]
 done

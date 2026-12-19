@@ -206,7 +206,10 @@ a11y: dev-image ; SPEC=a11y bash scripts/check_e2e.sh
 .PHONY: browse browse-stop
 browse: export BROWSE_S = $(value S)
 browse: export BROWSE_DO = $(value DO)
-browse: dev-image ; @docker compose up -d --wait browse > /dev/null 2>&1 && docker compose run --rm -T -e BROWSE_S -e BROWSE_DO -e BROWSE_URL=http://browse:9333 dev uv run python scripts/browse.py
+# The command goes through a UTF-8 file: on Windows an environment variable passed to docker.exe
+# loses non-Latin text (Arabic arrived as question marks).
+# DOFILE=path: a command file written by the caller (UTF-8), for text the command line can't carry.
+browse: dev-image ; @mkdir -p build/logs/browse && { if [ -n "$(DOFILE)" ]; then cp "$(DOFILE)" "build/logs/browse/do-$$BROWSE_S.txt"; else printf '%s' "$$BROWSE_DO" > "build/logs/browse/do-$$BROWSE_S.txt"; fi; } && docker compose up -d --wait browse > /dev/null 2>&1 && docker compose run --rm -T -e BROWSE_S -e BROWSE_DO_FILE="build/logs/browse/do-$$BROWSE_S.txt" -e BROWSE_URL=http://browse:9333 dev uv run python scripts/browse.py
 browse-stop: ; docker compose stop browse
 # Persona walkthroughs (evals/personas.py). make personas ROUND=round1 writes the session briefs
 # (round 2: ONLY="persona-task ..."); the persona agents then run them through make browse (paid,
