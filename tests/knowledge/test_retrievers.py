@@ -164,9 +164,10 @@ def test_no_network_at_run_time(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen["local_files_only"] is True
 
     cfg = RetrievalConfig.from_config()
-    dockerfile = (ROOT / "docker" / "dev.Dockerfile").read_text(encoding="utf-8")
-    for name in (cfg.dense_model, cfg.rerank_model):
-        assert name in dockerfile, f"{name} is configured but not baked into the image"
+    for image in ("docker/dev.Dockerfile", "mcp_server/Dockerfile"):
+        dockerfile = (ROOT / image).read_text(encoding="utf-8")
+        for name in (cfg.dense_model, cfg.rerank_model):
+            assert name in dockerfile, f"{name} is configured but not baked into {image}"
 
 
 def test_baked_models_run_offline() -> None:
@@ -185,3 +186,18 @@ def test_missing_model_says_how_to_get_it(tmp_path: Path) -> None:
     with pytest.raises(models.ModelMissing, match="make setup"):
         models.FastEmbedder("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
                             folder=tmp_path)  # fmt: skip
+
+
+def test_default_is_the_measured_choice(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Settings.retriever defaults to the retriever results/retrieval/choice.json chose."""
+    import json
+
+    from teller.config import Settings
+
+    choice = ROOT / "results" / "retrieval" / "choice.json"
+    if not choice.exists():
+        pytest.skip("make retrieval-eval has not run")
+    chosen = json.loads(choice.read_text(encoding="utf-8"))["choice"]
+    assert RetrievalConfig.from_config().default == chosen
+    monkeypatch.delenv("TELLER_RETRIEVER", raising=False)
+    assert Settings().retriever == chosen

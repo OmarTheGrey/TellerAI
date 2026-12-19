@@ -35,7 +35,7 @@ def test_choice_takes_the_cheapest_within_the_best_interval() -> None:
         m = {"value": 0.0, "low": 0.0, "high": 0.0}
         c = {"value": cpu, "low": cpu, "high": cpu}
         return {"recall_at_5": {"value": r5, "low": lo, "high": hi}, "mrr": m,
-                "cost_per_1000": m, "cpu_seconds_per_1000": c}  # fmt: skip
+                "cost_per_1000": m, "compute_seconds_per_1000": c}  # fmt: skip
 
     summaries = {
         "bm25": s(0.60, 0.43, 0.77, 1.0),

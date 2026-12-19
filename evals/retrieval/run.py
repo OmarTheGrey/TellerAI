@@ -14,7 +14,8 @@ Definitions (decision 141): a query's answer key may list near-duplicate documen
 1 when any key document is in the top k. Intervals resample queries 10,000 times with a fixed seed
 and take the 2.5th and 97.5th percentiles. Latency is wall time of one `search` call after a
 warm-up. Every model runs locally, so the money cost of a query is zero; compute is reported as
-CPU-seconds per 1,000 queries and breaks ties in cost.
+wall-clock seconds of search per 1,000 queries (one process; ONNX Runtime may use several threads)
+and breaks ties in cost.
 """
 
 from __future__ import annotations
@@ -77,7 +78,7 @@ def metric(
 def summarize(rows: list[dict[str, Any]], cost_per_query_usd: float = 0.0) -> dict[str, Any]:
     """The contract's metrics over these rows (one per query)."""
     lat = [r["latency_ms"] for r in rows]
-    cpu = [r["latency_ms"] for r in rows]  # one search uses one core; wall time ~ CPU time
+    wall = [r["latency_ms"] for r in rows]  # ms per query = seconds per 1,000 queries
     return {
         "recall_at_1": metric([r["hit_1"] for r in rows]),
         "recall_at_5": metric([r["hit_5"] for r in rows]),
@@ -85,7 +86,7 @@ def summarize(rows: list[dict[str, Any]], cost_per_query_usd: float = 0.0) -> di
         "mrr": metric([r["rr"] for r in rows]),
         "latency_p95_ms": metric(lat, p95),
         "cost_per_1000": metric([cost_per_query_usd * 1000 for _ in rows]),
-        "cpu_seconds_per_1000": metric([c for c in cpu]),  # ms per query = s per 1,000
+        "compute_seconds_per_1000": metric(wall),
         "n_queries": len(rows),
     }
 
@@ -114,7 +115,7 @@ def choose(summaries: dict[str, dict[str, Any]]) -> dict[str, Any]:
 
     def cost(n: str) -> tuple[float, float]:
         s = summaries[n]
-        return (s["cost_per_1000"]["value"], s["cpu_seconds_per_1000"]["value"])
+        return (s["cost_per_1000"]["value"], s["compute_seconds_per_1000"]["value"])
 
     best = max(summaries, key=quality)
     floor = summaries[best]["recall_at_5"]["low"]
@@ -122,7 +123,7 @@ def choose(summaries: dict[str, dict[str, Any]]) -> dict[str, Any]:
     cheapest = min(within, key=cost)
     return {
         "rule": "cheapest retriever whose recall_at_5 is within the 95% interval of the best "
-        "(cost_per_1000 in dollars; ties broken by cpu_seconds_per_1000)",
+        "(cost_per_1000 in dollars; ties broken by compute_seconds_per_1000)",
         "best": best,
         "best_recall_at_5_interval": [floor, summaries[best]["recall_at_5"]["high"]],
         "within": sorted(within),
@@ -238,6 +239,50 @@ def tune(model_dir: Path, dense_models: Sequence[str], rerank_models: Sequence[s
     return table
 
 
+# Queries that no policy document answers, for setting the no-match thresholds (review focus 2).
+PROBES = ("zzqx vvkw plorb", "what is the weather in Paris tomorrow", "recipe for chocolate cake",
+          "who won the football world cup", "ما هي عاصمة فرنسا", "asdf qwerty")  # fmt: skip
+
+
+def calibrate(out: Path = RESULTS) -> dict[str, Any]:
+    """The configured dense and reranker scores of each tuning query's best key document, and the
+    top scores for queries nothing answers (results/retrieval/calibration.json). Tuning queries
+    and probes only."""
+    from dataclasses import replace
+
+    from teller.knowledge import ingest, models
+    from teller.knowledge.retrievers import RetrievalConfig, build, production_corpus
+
+    cfg = replace(RetrievalConfig.from_config(), dense_min_score=-1.0,
+                  rerank_min_score=float("-inf"))  # fmt: skip
+    corpus = production_corpus(cfg)
+    emb, rr = models.embedder(cfg.dense_model), models.reranker(cfg.rerank_model)
+    vecs = ingest.passage_vectors(corpus, emb)
+    dense = build("dense", corpus, embedder=emb, vectors=vecs)
+    rerank = build("hybrid_rerank", corpus, embedder=emb, reranker=rr, vectors=vecs)
+
+    def best(search: Callable[[str, int], list[Any]], q: str, gold: Sequence[str]) -> float | None:
+        hits = search(q, 50)
+        found = [h.score for h in hits if h.doc_id in set(gold)]
+        return round(max(found), 4) if found else None
+
+    tuning = [q for q in load(QUERIES) if q["split"] == "tune"]
+    rows = [{"id": q["id"], "dense_gold": best(dense.search, q["text"], q["gold"]),
+             "rerank_gold": best(rerank.search, q["text"], q["gold"])} for q in tuning]  # fmt: skip
+    probes = []
+    for p in PROBES:
+        d, r = dense.search(p, 1), rerank.search(p, 1)
+        probes.append({"query": p, "dense_top": round(d[0].score, 4) if d else None,
+                       "rerank_top": round(r[0].score, 4) if r else None})  # fmt: skip
+    body = {"models": {"dense": cfg.dense_model, "reranker": cfg.rerank_model},
+            "tuning": rows, "probes": probes}  # fmt: skip
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "calibration.json").write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n",
+                                          encoding="utf-8")  # fmt: skip
+    print(json.dumps(body, ensure_ascii=False, indent=1))
+    return body
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["eval"]:
@@ -247,6 +292,9 @@ def main(argv: list[str] | None = None) -> int:
         dense = [a.split("=", 1)[1] for a in args[2:] if a.startswith("dense=")]
         rerank = [a.split("=", 1)[1] for a in args[2:] if a.startswith("rerank=")]
         tune(Path(args[1]), dense, rerank)
+        return 0
+    if args == ["calibrate"]:
+        calibrate()
         return 0
     print(
         "usage: python -m evals.retrieval.run eval [NAMES] | tune MODEL_DIR dense=M... rerank=M..."

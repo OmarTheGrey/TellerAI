@@ -148,11 +148,16 @@ class BankServer(MCPServer[Any]):
         except ToolError as e:
             _raise(e)
         if name == SEARCH_POLICY:
-            found = await anyio.to_thread.run_sync(
-                lambda: search_policy(
-                    arguments["query"], int(arguments.get("k") or SEARCH["default_k"])
+            from teller.knowledge.models import ModelMissing
+
+            try:
+                found = await anyio.to_thread.run_sync(
+                    lambda: search_policy(
+                        arguments["query"], int(arguments.get("k") or SEARCH["default_k"])
+                    )
                 )
-            )
+            except ModelMissing as e:  # an image without the baked models: say so, don't hang
+                _raise(ToolError(ErrorCode.UPSTREAM, f"search_policy: {e}", retryable=False))
             return _ok(json.dumps(found, ensure_ascii=False))
         self._authorize(name, arguments, world, meta)
         inner = inner_call(name, arguments)

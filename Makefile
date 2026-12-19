@@ -183,7 +183,7 @@ query-agree: dev-image ; $(DEV) uv run python -m evals.retrieval.build agree
 kb-index: dev-image ; $(DEV) uv run python -m teller.knowledge.ingest build
 kb-add: dev-image ; @test -n "$(FILE)" || { echo "usage: make kb-add FILE=path"; exit 2; }; $(DEV) uv run python -m teller.knowledge.ingest add "$(FILE)"
 kb-review: dev-image ; @test -n "$(DOC)" && test -n "$(ACTOR)" || { echo "usage: make kb-review DOC=id ACTOR=name"; exit 2; }; $(DEV) uv run python -m teller.knowledge.ingest review "$(DOC)" "$(ACTOR)"
-retrieval-eval: dev-image ; $(DEV) env TELLER_COMMIT=$(COMMIT) uv run python -m evals.retrieval.run eval $(NAMES)
+retrieval-eval: dev-image ; $(DEV) env TELLER_COMMIT=$(COMMIT) $(if $(MODEL_DIR),TELLER_MODEL_DIR=/work/$(MODEL_DIR)) uv run python -m evals.retrieval.run eval $(NAMES)
 retrieval-tune: dev-image ; $(DEV) uv run python -m evals.retrieval.run tune /work/.cache/models $(MODELS)
 models-fetch: dev-image ; $(DEV) uv run python -m teller.knowledge.models fetch --dir /work/.cache/models $(MODELS)
 # Rewrite src/teller/knowledge/manifest.json's 698 benchmark entries (added documents are kept).
@@ -195,4 +195,9 @@ memory-test: dev-image ; bash scripts/memory_test.sh
 # Build the dev image under a throwaway tag and load the baked models offline, without replacing
 # the shared teller-dev image other worktrees use (decision 144).
 .PHONY: models-image-check
-models-image-check: ; docker build -q -t teller-dev-models-check -f docker/dev.Dockerfile docker && docker run --rm --network none -v "$(CURDIR)/src:/check/src:ro" -e PYTHONPATH=/check/src teller-dev-models-check sh -c 'ls /opt/models && du -sh /opt/models'
+models-image-check: ; bash scripts/models_image_check.sh
+# The no-match thresholds: key-document scores on the 15 tuning queries against queries nothing
+# answers (results/retrieval/calibration.json). MODEL_DIR (relative to the repo, e.g. .cache/models)
+# replaces the image's /opt/models.
+.PHONY: retrieval-calibrate
+retrieval-calibrate: dev-image ; $(DEV) env $(if $(MODEL_DIR),TELLER_MODEL_DIR=/work/$(MODEL_DIR)) uv run python -m evals.retrieval.run calibrate

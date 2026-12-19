@@ -65,8 +65,8 @@ WORKDIR /work
 # (uv.lock) loads the files with local_files_only. The names must match limits.yaml `retrieval`
 # (tests/knowledge/test_retrievers.py checks it).
 ARG FASTEMBED_VERSION=0.10.0
-ARG TELLER_MODELS="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 BAAI/bge-reranker-v2-m3-int8"
-RUN set -eu; uv venv -q /tmp/fe; VIRTUAL_ENV=/tmp/fe uv pip install -q "fastembed==${FASTEMBED_VERSION}"; \
+ARG TELLER_MODELS="sentence-transformers/paraphrase-multilingual-mpnet-base-v2 BAAI/bge-reranker-v2-m3-int8"
+RUN set -eu; uv venv -q /tmp/fe; uv pip install -q --python /tmp/fe/bin/python "fastembed==${FASTEMBED_VERSION}"; \
     /tmp/fe/bin/python -c "import sys; from fastembed import TextEmbedding; from fastembed.rerank.cross_encoder import TextCrossEncoder; r = {m['model'] for m in TextCrossEncoder.list_supported_models()}; [(TextCrossEncoder if n in r else TextEmbedding)(n, cache_dir='/opt/models') for n in sys.argv[1:]]" ${TELLER_MODELS}; \
     rm -rf /tmp/fe /root/.cache/uv; chmod -R a+rX /opt/models
 ENV TELLER_MODEL_DIR=/opt/models

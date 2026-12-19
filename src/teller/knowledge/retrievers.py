@@ -193,7 +193,12 @@ class HybridRetriever:
         cfg = self.corpus.cfg
         fused: dict[str, float] = {}
         passage: dict[str, Passage | None] = {}
-        for rank, (d, _s, i) in enumerate(self.dense.ranked(query, cfg.hybrid_depth)):
+        dense = self.dense.ranked(query, cfg.hybrid_depth)
+        if not dense:
+            # Nothing is close in meaning: an off-topic query. BM25 alone would still match its
+            # common words ("is", "the"), so the dense threshold decides "no match" (decision 141).
+            return []
+        for rank, (d, _s, i) in enumerate(dense):
             fused[d] = fused.get(d, 0.0) + 1.0 / (cfg.rrf_k + rank + 1)
             passage[d] = self.corpus.passages[i]
         for rank, (d, _s) in enumerate(self.bm25.ranked(query, cfg.hybrid_depth)):
