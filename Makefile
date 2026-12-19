@@ -379,6 +379,10 @@ lessons-freeze: dev-image ; $(DEV) uv run python -m evals.m8 freeze
 m8-summary: dev-image ; $(DEV) uv run python -m evals.m8 summary $(WHICH) $(N)
 
 # M10 task 6 (WP 10.7): the submission's housekeeping.
-.PHONY: licenses
+.PHONY: licenses fix
 # THIRD_PARTY.md from the lock files and the installed packages' own license metadata (offline).
 licenses: dev-image ; $(DEV) uv run python -m scripts.licenses
+# Start a Claude Code session on a reported problem, on its own branch, then rerun the checks.
+# NOTE reaches the script through the environment, so quotes in it can't break the recipe.
+fix: export FIX_NOTE = $(value NOTE)
+fix: ; @bash scripts/fix.sh
