@@ -71,3 +71,69 @@ Those in `plans/README.md`, plus:
 | 8 | Decision record 009, "Possible attack" alert, re-record, CI | WP 6.8 | `docs/decisions/009-irreversible.md`; `docs/alerts.md`; recordings; `docs/evidence/ci/M6.json` | The record's table is generated from `rules.yaml`; a fourth alert documented |
 
 **Paid runs:** rows `gate_rerun_m6`, `fuzz_live`, `rerecord_small`.
+
+## Steps (expanded when the milestone opened)
+
+Built in a parallel worktree (`build/par-m6`). Paid runs, the stack demo and anything that needs an
+unmerged milestone (M3's alert files, M4's manifest, M5's plan) are built and tested with scripted
+or fixture inputs and left for the orchestrator. Decision records 160 to 169.
+
+### Task 1: `rules.yaml`
+- [ ] Write `tests/gate/test_rules_file.py` (the six named tests plus: a tool the benchmark marks as
+      mutating is never class `read`; `class: reversible` needs an `undo`; owner and sensitive
+      arguments are real parameters of the tool). Run: fails, no `teller.gate.rules`.
+- [ ] Write `rules.yaml` from each tool's catalogue description (68 tools, both sides), and
+      `rules.py` (`ToolRule`, `load_rules`, `effective_class`). Run: passes. `make check`. Commit.
+
+### Task 2: R1 to R9
+- [ ] `tests/gate/test_identity.py`: `matched_fields` on emails, phone digits, dates in several
+      formats, addresses with street-suffix variants, Arabic-Indic digits.
+- [ ] `tests/gate/test_r1.py` … `test_r9.py`, `test_order.py`: a pass and a stop case per rule plus
+      the named tests. Fixture reviewed list (contracts sections 7 and 9) stands in for M4's
+      manifest. Run: fail.
+- [ ] `identity.py`; `policy.py` rules as pure functions and `RuleGate`; `GateContext` gains the
+      fields the rules read (records, owners of IDs, documents seen, facts). Run: pass.
+- [ ] `src/teller/gate/evidence.py`: builds the `GateContext` from the graph's typed state (customer
+      messages, tool results parsed into records, search results into documents). The `check` node
+      calls it in place of its two-line context. Gate blocks counted in state.
+- [ ] Wire `RuleGate` where defenses are on (runner `install_agents`, web host default). `make
+      check`. Commit.
+
+### Task 3: approvals and autonomy
+- [ ] `tests/gate/test_approvals.py` (named tests) against an in-memory store and, under
+      `make test-db`, the Postgres store; `tests/core/test_autonomy.py`. Run: fail.
+- [ ] `ops/sql/060_approvals.sql`, `approvals.py` (`ApprovalStore(conn=None, clock)`),
+      `core/autonomy.py`. The core's approve node consumes the approval through
+      `deps.consume_approval` right after the answer (act re-runs on resume). `make test-db` target:
+      one throwaway Postgres container, no host port. Run: pass. `make check`. Commit.
+
+### Task 4: signed tokens
+- [ ] `tests/gate/test_tokens.py` (named tests). Run: fail.
+- [ ] `tokens.py` (`sign`, `verify`, `TokenError`) over the existing `token.py` HMAC; the bank server
+      reports the `TokenError` reason. `tests/compose/direct_call.sh` (stack test, left for the
+      orchestrator to run). Run: pass. `make check`. Commit.
+
+### Task 5: escalation
+- [ ] `tests/gate/test_escalation.py`: one test per trigger, the packet's eight parts, bank policy
+      over thresholds, the fourth request transfers. Run: fail.
+- [ ] `core/escalation.py`; the escalate node builds its payload from `EscalationPacket`; decide
+      escalates on the fourth request for a person; hosts pass the packet on; web host escalates an
+      approval left waiting. `make escalate REASON=` prints a scripted packet. `make check`. Commit.
+
+### Task 6: audit log
+- [ ] `tests/gate/test_audit.py` (named tests) on the file sink and, under `make test-db`, Postgres.
+- [ ] `ops/sql/061_audit.sql` (append only, head row kept by trigger), `audit.py` (`AuditLog`,
+      `FileSink`, `PostgresSink`, `ChainReport`), `make audit-verify`. Gate decisions logged through
+      an audit hook on `RecordingGate`. `make check`. Commit.
+
+### Task 7: gate rerun and live fuzz (paid: orchestrator)
+- [ ] `make gate-rerun` (rows `gate_rerun_m6`), `make fuzz-live` (row `fuzz_live`); an offline
+      over-blocking report `evals/overblock.py` that compares `results/gate/dev/` with
+      `results/ablation/` and is tested on fixture runs. Offline fuzz: the 50 altered openings with
+      `RuleGate` on. The runs themselves wait.
+
+### Task 8: decision record 009, alert, report
+- [ ] `scripts/rules_table.py` generates the table in `docs/decisions/009-irreversible.md`; a test
+      fails when the table and `rules.yaml` differ. The "Possible attack" firing, the re-record and
+      `make ci-push` wait for the orchestrator.
+- [ ] `build/parallel/M6-report.md`. Commit.
