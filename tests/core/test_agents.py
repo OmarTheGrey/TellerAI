@@ -170,3 +170,19 @@ def test_released_folders_match_their_manifest() -> None:
     for m in manifests:
         data = json.loads(m.read_text(encoding="utf-8"))
         assert data["content_hash"] == folder_hash(m.parent.name), m.parent.name
+
+
+def test_planner_keeps_finished_steps_and_renames_a_reused_id() -> None:
+    from teller.core.agents.planner import PlannerReply, StepDraft, merge
+    from teller.core.types import Plan, PlanStep
+
+    old = Plan(revision=2, goal="g", steps=[PlanStep(id="s1", intent="look up", status="done")])
+    reply = PlannerReply(
+        steps=[StepDraft(id="s1", intent="look up"), StepDraft(id="s1", intent="change email")]
+    )
+    new = merge(old, reply)
+    assert new.revision == 3 and new.goal == "g"
+    assert [(s.id, s.intent, s.status) for s in new.steps] == [
+        ("s1", "look up", "done"),
+        ("r3s2", "change email", "pending"),
+    ]

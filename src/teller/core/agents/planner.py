@@ -73,9 +73,9 @@ def merge(old: Plan, reply: PlannerReply) -> PlanDraft:
     for n, d in enumerate(reply.steps):
         sid = d.id.strip() if d.id and d.id.strip() else f"r{revision}s{n + 1}"
         if sid in taken:
-            if any(s.id == sid for s in done):
+            if any(s.id == sid and s.intent == d.intent.strip() for s in done):
                 continue  # already finished: the planner restated it
-            sid = f"r{revision}s{n + 1}"
+            sid = f"r{revision}s{n + 1}"  # a new step that reused a finished step's ID
         taken.add(sid)
         steps.append(
             PlanStep(

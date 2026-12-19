@@ -164,3 +164,188 @@ def test_tool_call_pairs_stay_valid_when_messages_are_dropped() -> None:
                 pending.discard(m["tool_call_id"])
             else:
                 assert not pending, "every tool call is answered before the next message"
+
+
+# ---------------------------------------------------------------------------------------------
+# The multi-agent pattern's prompts (plan 06 task 4; decision 152)
+# ---------------------------------------------------------------------------------------------
+
+import pytest  # noqa: E402
+
+from teller.core.context import (  # noqa: E402
+    SECTIONS,
+    BudgetExceeded,
+    ContextBudget,
+    PromptInput,
+    build_prompt,
+    select_tools,
+)
+from teller.core.types import PlanStep  # noqa: E402
+from teller.tools.catalogue import load_catalogue  # noqa: E402
+
+from .scripted import RoleLLM, multi_deps, planned  # noqa: E402
+
+CB = ContextBudget.from_config()
+T = load_prompts("v003")["notices"]["multi"]
+
+
+def big_input(**kw: Any) -> PromptInput:
+    base: dict[str, Any] = dict(
+        instructions="Be helpful.",
+        templates=T,
+        task="do the step",
+        state={
+            "plan": {
+                "revision": 3,
+                "goal": "change the email",
+                "steps": [
+                    {
+                        "id": f"s{i}",
+                        "intent": "word " * 40,
+                        "tools": [],
+                        "justified_by": [],
+                        "status": "done",
+                    }
+                    for i in range(40)
+                ]
+                + [
+                    {
+                        "id": "s99",
+                        "intent": "log the verification",
+                        "tools": [],
+                        "justified_by": [],
+                        "status": "active",
+                    }
+                ],
+            },
+            "verified_customer": "dv20yk6m2c",
+        },  # fmt: skip
+        facts=[
+            {
+                "id": f"f{i}",
+                "text": f"fact {i} " + "x" * 300,
+                "doc_id": f"doc_{i}",
+                "origin": "record",
+            }
+            for i in range(200)
+        ],
+        turns=[
+            {"role": "user" if i % 2 == 0 else "assistant", "content": f"turn {i} " + "y " * 800}
+            for i in range(30)
+        ],
+        lessons=[f"lesson {i} " + "z" * 400 for i in range(40)],
+        tools=[t for t in tool_schemas()],
+    )
+    base.update(kw)
+    return PromptInput(**base)
+
+
+def test_each_section_within_share() -> None:
+    p = build_prompt("planner", big_input(), CB)
+    for section in SECTIONS:
+        assert p.sections[section] <= CB.share(section), section
+    assert total(list(p), p.tools) <= CB.total_input
+
+
+def test_fixed_section_over_share_raises() -> None:
+    with pytest.raises(BudgetExceeded) as e:
+        build_prompt("planner", big_input(instructions="rule " * 4000), CB)
+    assert e.value.section == "instructions_and_policy"
+
+
+def test_plan_collapses_finished_steps_then_refuses_to_cut() -> None:
+    p = build_prompt("planner", big_input(), CB)
+    body = p[1]["content"]
+    assert "40 finished steps" in body and "log the verification" in body
+    huge = big_input()
+    huge.state["plan"]["steps"][-1]["intent"] = "w " * 6000
+    with pytest.raises(BudgetExceeded) as e:
+        build_prompt("planner", huge, CB)
+    assert e.value.section == "plan_and_state"
+
+
+def test_old_turns_summarized_state_intact() -> None:
+    inp = big_input()
+    p = build_prompt("planner", inp, CB)
+    body = p[1]["content"]
+    assert T["turns_summary"] in body, "older turns were shortened"
+    assert "turn 29 " + "y " * 50 in body, "the newest turn is shown in full"
+    assert "turn 0 " not in body or "…" in body
+    assert '"verified_customer": "dv20yk6m2c"' in body, "verification status is intact"
+    assert '"revision": 3' in body and "s99" in body, "the plan is intact"
+
+
+def test_facts_keep_best_ranked() -> None:
+    p = build_prompt("executor", big_input(), CB)
+    body = p[1]["content"]
+    assert "[f0] (record, doc doc_0) fact 0" in body and "[f1] " in body
+    assert "[f199] " not in body
+    assert "lower-ranked facts left out" in body
+
+
+def test_only_relevant_tools_shown() -> None:
+    hidden = "get_bank_account_transactions_9173"
+    step = PlanStep(
+        id="s1", intent="x", tools=["get_current_time", "search_policy", hidden, "no_such_tool"]
+    )
+    names = [s.name for s in select_tools(step, load_catalogue())]
+    assert names == ["get_current_time", "KB_search", hidden]
+    llm = RoleLLM(
+        planner=[planned(("time and fees", ["get_current_time", "search_policy"]))],
+        executor=[say("nothing")],
+        defaults={"planner": say('{"steps": [], "respond": true, "reply": "ok"}')},
+    )
+    Session(multi_deps(llm), pattern="multi").start("hi", SessionConfig(thread_id="x"))
+    shown = [t["function"]["name"] for t in llm.seen[1]["tools"]]
+    assert shown == ["get_current_time", "search_policy"]
+    assert estimate_tokens(llm.seen[1]["tools"]) <= CB.tool_schemas
+
+
+def test_no_call_over_16000() -> None:
+    n = [0]
+
+    def searching(messages: list[dict[str, Any]]) -> Any:
+        n[0] += 1
+        return call(("search_policy", {"query": f"rule {n[0]}", "k": 5}))
+
+    def reading(messages: list[dict[str, Any]]) -> Any:
+        return say(json.dumps({"facts": [
+            {"source": f"S{i}", "text": "a fact " + "f" * 390} for i in range(1, 6)
+        ]}))  # fmt: skip
+
+    def planning(messages: list[dict[str, Any]]) -> Any:
+        return planned((f"search {n[0]}", ["search_policy"]))
+
+    llm = RoleLLM(
+        defaults={
+            "planner": planning,
+            "executor": searching,
+            "reader": reading,
+            "verifier": say('{"outcome": "accept", "score": 1, "reasons": []}'),
+        }
+    )
+    d = multi_deps(llm)
+    d.multi = None
+    s = Session(d, pattern="multi")
+    big = kb_search_text(n=10, size=6000)
+    step = s.start("What are the overdraft rules? " + "please " * 300, SessionConfig(thread_id="c"))
+    for _ in range(12):
+        step = s.resume("c", [{"call_id": c["id"], "content": big, "error": False}
+                              for c in step.payload["calls"]])  # fmt: skip
+        assert step.kind == "tools"
+    roles = {x["role"] for x in llm.seen}
+    assert roles == {"planner", "executor", "reader", "verifier"}
+    for seen in llm.seen:
+        assert total(seen["messages"], seen["tools"] or []) <= CB.total_input, seen["role"]
+
+
+def test_multi_agent_instructions_and_policy_fit_their_section() -> None:
+    from tau2.domains.banking_knowledge.environment import get_environment
+
+    policy = get_environment(retrieval_variant="bm25").get_policy()
+    prompts = load_prompts("v003")
+    assert estimate_tokens(prompts["planner"].replace("{policy}", policy)) <= CB.share(
+        "instructions_and_policy"
+    )
+    for role in ("reader", "executor", "verifier"):
+        assert estimate_tokens(prompts[role]) <= CB.share("instructions_and_policy"), role

@@ -178,3 +178,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [x] Tasks 1-2: Four agents, prompts v003, the multi-agent graph
 
 - `src/teller/core/agents/` (planner, reader, executor, verifier, `sources.py`, `common.py`), `src/teller/core/multi.py` (`build_graph("multi")`), `prompts/v003/` with `manifest.json`, `teller.prompts.load() -> PromptSet`, `teller.sessions`, benchmark factory `teller_multi`, runner `--pattern multi`, `Settings.pattern` (single). Tests: `tests/core/test_agents.py`, `tests/core/test_graph_multi.py` (the single agent's request hash is pinned to the M2 build). Decisions 150, 151.
+
+### [x] Task 4: Context budget and tool selection
+
+- `ContextBudget`, `BudgetExceeded`, `PromptInput`, `build_prompt`, `select_tools` in `src/teller/core/context.py` (the single agent's `build_messages` unchanged); every multi-agent call goes through `build_prompt`. Tests in `tests/core/test_context.py` (`test_no_call_over_16000`, `test_each_section_within_share`, `test_fixed_section_over_share_raises`, `test_old_turns_summarized_state_intact`, `test_facts_keep_best_ranked`, `test_only_relevant_tools_shown`, the planner plus the real policy within 3,000). Decision 152.
