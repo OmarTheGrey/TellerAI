@@ -15,7 +15,7 @@ from teller.gate.policy import AllowAllGate
 from teller.prompts import load_prompts
 from teller.tools.schemas import model_tool_schemas
 
-PROMPT_VERSION = "v001"
+PROMPT_VERSION = "v003"
 
 
 def single_agent_session(
