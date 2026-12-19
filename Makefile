@@ -27,8 +27,10 @@ dev-image:
 	}
 
 # Secret scans (gitleaks from a pinned image; the repo path lives in docker-compose.yml).
-secrets-staged: ; docker compose run --rm -T gitleaks git --pre-commit --staged --redact --no-banner
-secrets-history: ; docker compose run --rm -T gitleaks git --redact --no-banner $(GITLEAKS_ARGS)
+secrets-staged: ; bash scripts/secrets_scan.sh --pre-commit --staged
+secrets-history: ; bash scripts/secrets_scan.sh $(GITLEAKS_ARGS)
+# Scan a commit range before it is pushed (RANGE=base..head).
+secrets-range: ; bash scripts/secrets_scan.sh --log-opts="$(RANGE)"
 
 # Lint every workflow in .github/workflows with a pinned actionlint image.
 ci-lint: ; docker compose run --rm -T actionlint -color=false $(sort $(wildcard .github/workflows/*.yml))

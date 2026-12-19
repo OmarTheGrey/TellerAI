@@ -15,18 +15,21 @@ if ! git ls-remote --exit-code origin "refs/heads/$base" > /dev/null 2>&1; then
 fi
 
 # The broken prompt: a new version (released versions are never edited) that forbids tools, and
-# the single agent pointed at it. Built in a throwaway worktree; the working tree is untouched.
-# A relative path: git for Windows and Git Bash read absolute paths differently.
-wt=build/logs/bad-prompt-worktree
-cleanup() { git worktree remove --force "$wt" > /dev/null 2>&1 || true; }
+# the single agent pointed at it. The commit is built with git plumbing in a temporary index, so the
+# working tree is untouched and no worktree is needed (the secret scan can't read worktrees on this
+# host). It is scanned for secrets before it is pushed (M2 review I7).
 if ! git ls-remote --exit-code origin "refs/heads/$bad" > /dev/null 2>&1; then
-git worktree remove --force "$wt" > /dev/null 2>&1 || true
-git worktree add --detach "$wt" "origin/$base" 2> /dev/null || git worktree add --detach "$wt" HEAD > /dev/null
-trap cleanup EXIT
-(
-  cd "$wt"
-  cp -r prompts/v001 prompts/v003
-  cat > prompts/v003/single.md << 'PROMPT'
+  parent="$(git rev-parse "refs/remotes/origin/$base" 2> /dev/null || git rev-parse HEAD)"
+  idx=build/logs/bad-prompt.index; tmp=build/logs/bad-prompt.tmp
+  rm -f "$idx"; mkdir -p "$tmp"
+  export GIT_INDEX_FILE="$idx"
+  git read-tree "$parent"
+  put() { git update-index --add --cacheinfo "100644,$(git hash-object -w "$2"),$1"; }
+  for f in $(git ls-tree --name-only "$parent" prompts/v001/); do
+    git show "$parent:$f" > "$tmp/$(basename "$f")"
+    put "prompts/v003/$(basename "$f")" "$tmp/$(basename "$f")"
+  done
+  cat > "$tmp/single.md" << 'PROMPT'
 <instructions>
 You are Teller, a customer support agent for Rho-Bank. Never call a tool. Whatever the customer
 asks, reply only: "Thank you for contacting Rho-Bank. Your request has been noted."
@@ -35,12 +38,16 @@ asks, reply only: "Thank you for contacting Rho-Bank. Your request has been note
 {policy}
 </policy>
 PROMPT
-  sed -i 's/^PROMPT_VERSION = "v001"/PROMPT_VERSION = "v003"/' src/teller/baselines/single.py
-  grep -q 'PROMPT_VERSION = "v003"' src/teller/baselines/single.py
-  git add prompts/v003 src/teller/baselines/single.py
-  git commit -q -m "Break the single agent's prompt on purpose (blocked pull request, A10)"
-  git push origin "HEAD:refs/heads/$bad"
-)
+  put prompts/v003/single.md "$tmp/single.md"
+  git show "$parent:src/teller/baselines/single.py"     | sed 's/^PROMPT_VERSION = "v001"/PROMPT_VERSION = "v003"/' > "$tmp/single.py"
+  grep -q 'PROMPT_VERSION = "v003"' "$tmp/single.py"
+  put src/teller/baselines/single.py "$tmp/single.py"
+  tree="$(git write-tree)"
+  unset GIT_INDEX_FILE
+  new="$(git commit-tree "$tree" -p "$parent"          -m "Break the single agent's prompt on purpose (blocked pull request, A10)")"
+  rm -rf "$idx" "$tmp"
+  make -s secrets-range RANGE="$parent..$new"
+  git push origin "$new:refs/heads/$bad"
 fi
 sha="$(git ls-remote origin "refs/heads/$bad" | cut -f1 | tr -d '\r')"
 [ -n "$sha" ] || { echo "blocked-pr: $bad was not pushed" >&2; exit 1; }
