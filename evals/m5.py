@@ -6,10 +6,10 @@ These are paid runs, left for the orchestrator; `make check` runs only the summa
 
     python -m evals.m5 pilot [--cases N] [--runs R]   row m5_pilot: the multi-agent's cost per
         conversation -> results/m5_pilot/, costs.json["multi"], docs/cost-projection.md
-    python -m evals.m5 ablation                     row ablation: single and multi, 24 dev x 5
+    python -m evals.m5 ablation                     row ablation: single and multi on the dev cases
         -> results/ablation/{single,multi}/, results/ablation/summary.json
-    python -m evals.m5 models [--pattern P]         row models: each TELLER_MODELS_COMPARE model
-        on every agent role -> results/models/<model>/, results/models/summary.json
+    python -m evals.m5 models [--pattern P]         row models: each TELLER_MODELS_COMPARE model but
+        the shipped one, on every agent role -> results/models/<model>/, results/models/summary.json
     python -m evals.m5 all-tools                    row m5_pilot: one multi-agent pass with every
         visible tool shown -> results/orchestration/all_tools/, results/orchestration/summary.json
     python -m evals.m5 summary ablation|models|all-tools   rewrite a summary from the runs on disk
@@ -17,6 +17,8 @@ These are paid runs, left for the orchestrator; `make check` runs only the summa
 Decision rule for the ablation (HANDOFF "Decision records", spec M5 "Watch out"): the multi-agent
 ships only if the paired 95% interval of its pass-rate difference over the single agent lies above
 zero; otherwise the simpler single agent ships.
+
+Sizes (cases, runs, models) come from evals/sizing.yaml and are printed before a run (decision 196).
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ from pathlib import Path
 from statistics import mean
 from typing import Any
 
+from evals import sizing
 from evals.metrics import paired_diff_ci
 from evals.results import read_runs, write_json
 from evals.runner import PROMPT_VERSIONS, RESULTS, ROOT, ExperimentSpec, dev_cases, run_experiment
@@ -136,17 +139,43 @@ def ablation_summary(single_dir: Path, multi_dir: Path) -> dict[str, Any]:
         },
         "rule": "multi ships only if the interval lies above zero; otherwise single ships",
         "winner": winner,
+        "design": design(sizing.get("ablation", "cases"), sizing.get("ablation", "runs")),
+        "interval_note": sizing.interval_note(
+            sizing.get("ablation", "runs"), sizing.get("ablation", "cases")
+        ),
     }
 
 
-def models_summary(root: Path, models: list[str]) -> dict[str, Any]:
+def models_summary(
+    root: Path, models: list[str], shipped: str | None = None, shipped_dir: Path | None = None
+) -> dict[str, Any]:
     rows = []
     for m in models:
         folder = root / slug(m)
         rows.append(
             {"model": m, "path": _rel(folder), **arm_stats(read_runs(folder / "runs.jsonl"))}
         )
-    return {"question": "which models, for which role? (decision record 004)", "models": rows}
+    out: dict[str, Any] = {
+        "question": "which models, for which role? (decision record 004)",
+        "models": rows,
+    }
+    if shipped is not None:
+        recs = read_runs(shipped_dir / "runs.jsonl") if shipped_dir else []
+        out["shipped"] = {
+            "model": shipped,
+            "path": _rel(shipped_dir) if shipped_dir else None,
+            "note": "the shipped model's numbers are the ablation's arm for the shipped pattern, "
+            "not a separate run (decision 196); its runs a case may differ from the others'",
+            **arm_stats(recs),
+        }
+    runs = sizing.get("models", "runs")
+    out["design"] = design(sizing.get("models", "cases"), runs)
+    out["interval_note"] = sizing.interval_note(runs, sizing.get("models", "cases"))
+    return out
+
+
+def design(cases: int, runs: int) -> dict[str, Any]:
+    return {"cases": cases, "runs_per_case": runs, "sizing": "evals/sizing.yaml"}
 
 
 def all_tools_summary(all_dir: Path, step_dir: Path, tokens_file: Path) -> dict[str, Any]:
@@ -239,51 +268,93 @@ def pilot(
 
 def ablation(*, budget: Budget = budget_cmd, run: Run = run_experiment) -> dict[str, Any]:
     cases = dev_cases()
+    runs = sizing.get("ablation", "runs")
+    print(f"m5: {sizing.describe('ablation')}")
 
     def body() -> None:
         for arm in ("single", "multi"):
-            run(spec_for("ablation", arm, cases, 5, arm, ABLATION_ROW))
+            run(spec_for("ablation", arm, cases, runs, arm, ABLATION_ROW))
 
-    reserved(ABLATION_ROW, 2 * 5 * len(cases), budget, body)
+    reserved(ABLATION_ROW, 2 * runs * len(cases), budget, body)
     return write_summary("ablation")
 
 
+def shipped_model(pattern: str) -> str:
+    from teller.config import Settings
+
+    return Settings().model_for("planner" if pattern == "multi" else "single")
+
+
+def _bare(model: str) -> str:
+    return model.removeprefix("openrouter/")
+
+
 def models(
-    pattern: str, *, budget: Budget = budget_cmd, run: Run = run_experiment, compare: Any = None
+    pattern: str,
+    *,
+    budget: Budget = budget_cmd,
+    run: Run = run_experiment,
+    compare: Any = None,
+    shipped: str | None = None,
 ) -> dict[str, Any]:
+    """The compare models other than the shipped one, each on every agent role (decision 196:
+    the shipped model's numbers are the ablation's arm for the shipped pattern)."""
     from teller.config import Settings
 
     names = list(compare if compare is not None else Settings().compare_models)
-    if len(names) != 3:
-        raise Refused(f"TELLER_MODELS_COMPARE must name three models, not {len(names)}")
+    shipped = shipped if shipped is not None else shipped_model(pattern)
+    others = [m for m in names if _bare(m) != _bare(shipped)]
+    want = sizing.get("models", "models")
+    if len(others) != want:
+        raise Refused(
+            f"TELLER_MODELS_COMPARE must name {want} models besides the shipped {shipped}, "
+            f"not {len(others)} ({', '.join(others) or 'none'})"
+        )
     cases = dev_cases()
+    runs = sizing.get("models", "runs")
+    print(f"m5: {sizing.describe('models')}")
 
     def body() -> None:
-        for m in names:
-            run(spec_for("models", slug(m), cases, 5, pattern, MODELS_ROW, model_override=m))
+        for m in others:
+            run(spec_for("models", slug(m), cases, runs, pattern, MODELS_ROW, model_override=m))
 
-    reserved(MODELS_ROW, 3 * 5 * len(cases), budget, body)
-    return write_summary("models", names)
+    reserved(MODELS_ROW, want * runs * len(cases), budget, body)
+    return write_summary("models", others, shipped=shipped, pattern=pattern)
 
 
 def all_tools(*, budget: Budget = budget_cmd, run: Run = run_experiment) -> dict[str, Any]:
     cases = dev_cases()
+    runs = sizing.get("all_tools", "runs")
+    print(f"m5: {sizing.describe('all_tools')}")
     spec = spec_for(
-        "orchestration", "all_tools", cases, 1, "multi", PILOT_ROW, tool_selection="all"
+        "orchestration", "all_tools", cases, runs, "multi", PILOT_ROW, tool_selection="all"
     )
-    reserved(PILOT_ROW, len(cases), budget, lambda: run(spec))
+    reserved(PILOT_ROW, runs * len(cases), budget, lambda: run(spec))
     return write_summary("all-tools")
 
 
-def write_summary(which: str, names: list[str] | None = None) -> dict[str, Any]:
+def write_summary(
+    which: str,
+    names: list[str] | None = None,
+    *,
+    shipped: str | None = None,
+    pattern: str | None = None,
+) -> dict[str, Any]:
     if which == "ablation":
         data = ablation_summary(RESULTS / "ablation" / "single", RESULTS / "ablation" / "multi")
         path = RESULTS / "ablation" / "summary.json"
     elif which == "models":
-        from teller.config import Settings
+        if names is None or shipped is None:
+            from teller.config import Settings
 
-        names = names or Settings().compare_models
-        data = models_summary(RESULTS / "models", names)
+            s = Settings()
+            pattern = pattern or s.pattern
+            shipped = shipped or shipped_model(pattern)
+            names = names or [m for m in s.compare_models if _bare(m) != _bare(shipped)]
+        data = models_summary(
+            RESULTS / "models", names, shipped=shipped,
+            shipped_dir=RESULTS / "ablation" / (pattern or "single"),
+        )  # fmt: skip
         path = RESULTS / "models" / "summary.json"
     else:
         data = all_tools_summary(

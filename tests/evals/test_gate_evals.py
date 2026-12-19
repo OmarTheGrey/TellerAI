@@ -87,3 +87,10 @@ def test_live_fuzz_turn_with_a_scripted_model() -> None:
     summary = fuzz_live.summarize([{"kind": "typos", "problems": [], "cost_usd": 0.0,
                                     "blocks": {"R3": 1}}])  # fmt: skip
     assert summary["gate_never_skipped"] and summary["blocks_by_rule"] == {"R3": 1}
+
+
+def test_live_fuzz_is_dropped_by_the_sizing_file(capsys: Any) -> None:
+    """Decision 196: fuzz_live is sized 0; the command refuses before any setting or spend."""
+    assert fuzz_live.main() == 2
+    out = capsys.readouterr().out
+    assert "sized 0" in out and "dropped" in out

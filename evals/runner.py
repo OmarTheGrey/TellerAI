@@ -484,7 +484,8 @@ def dev_cases() -> list[Case]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`make baselines ARM=workflow|single`: the dev cases, 5 runs each, on a reserved row."""
+    """`make baselines`, `make gate-rerun`: the dev cases on a reserved row, runs from --runs or
+    the row's entry in evals/sizing.yaml (decision 196)."""
     import argparse
 
     p = argparse.ArgumentParser(prog="python -m evals.runner")
@@ -492,18 +493,30 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--arm", required=True)
     p.add_argument("--pattern", required=True, choices=sorted(AGENTS))
     p.add_argument("--row", required=True)
-    p.add_argument("--runs", type=int, default=5)
+    p.add_argument("--runs", type=int, default=None,
+                   help="runs a case (default: the row's entry in evals/sizing.yaml, else 5)")  # fmt: skip  # noqa: E501
     p.add_argument("--concurrency", type=int, default=3)
     p.add_argument("--cases", nargs="*", help="case IDs (default: every dev case)")
     p.add_argument("--tool-selection", choices=("step", "all"), default="step")
     p.add_argument("--model", default="", help="one model for every agent role")
     p.add_argument("--defenses", choices=["on", "off"], default="off", help="M6: the rule gate")
     a = p.parse_args(argv)
+    from evals import sizing
+
     cases = dev_cases()
     if a.cases:
         cases = [c for c in cases if c.id in set(a.cases)]
+    name = sizing.for_row(a.row)
+    runs = a.runs
+    if runs is None and name is not None:
+        print(f"runner: {sizing.describe(name)}")
+        runs = sizing.get(name, "runs")
+    elif runs is None:
+        runs = 5
+        print(f"runner: row {a.row} has no entry in evals/sizing.yaml; 5 runs a case")
+    print(f"runner: {len(cases)} cases x {runs} runs = {len(cases) * runs} conversations")
     spec = ExperimentSpec(
-        experiment=a.experiment, arm=a.arm, cases=cases, runs=a.runs, pattern=a.pattern,
+        experiment=a.experiment, arm=a.arm, cases=cases, runs=runs, pattern=a.pattern,
         prompt_version=PROMPT_VERSIONS[a.pattern], defenses=a.defenses == "on",
         approvals="grant_all",
         budget_row=a.row, concurrency=a.concurrency, model_mode="live",

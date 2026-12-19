@@ -199,6 +199,7 @@ def totals(events: list[dict[str, Any]]) -> dict[str, Any]:
     maps a dropped row to the conversations dropped (None: the whole row)."""
     reserved: dict[str, float] = {}
     spent_by: dict[str, float] = {}
+    recorded_n: dict[str, int] = {}
     open_rows: set[str] = set()
     dropped: list[str] = []
     dropped_n: dict[str, int | None] = {}
@@ -210,6 +211,7 @@ def totals(events: list[dict[str, Any]]) -> dict[str, Any]:
             open_rows.add(row)
         elif kind == "record":
             spent_by[row] = spent_by.get(row, 0.0) + usd
+            recorded_n[row] = recorded_n.get(row, 0) + int(e.get("conversations") or 0)
         elif kind == "release":
             reserved[row] = spent_by.get(row, 0.0)
             open_rows.discard(row)
@@ -226,6 +228,7 @@ def totals(events: list[dict[str, Any]]) -> dict[str, Any]:
         "dropped": dropped,
         "dropped_n": dropped_n,
         "spent_by": spent_by,
+        "recorded_n": recorded_n,
     }
 
 
@@ -392,11 +395,18 @@ def row_projection(
     name: str, spec: dict[str, Any], measured: dict[str, float] | None, t: dict[str, Any]
 ) -> tuple[int, float, float, str]:
     """(count, USD each, USD, basis) for a row. A row that has run and holds no open reservation
-    shows what the ledger says it cost (M1 review M5); the rest are projected."""
+    shows what the ledger says it cost (M1 review M5), plus its planned conversations the ledger
+    hasn't recorded yet at the row's unit cost (decision 196: a row used in parts, such as
+    m5_pilot then make all-tools); the rest are projected."""
     n = remaining(spec, t["dropped_n"], name)
     if name in t["spent_by"] and name not in t["open"]:
         usd = float(t["spent_by"][name])
-        return n, (usd / n if n else 0.0), usd, "spent (ledger)"
+        left = max(0, n - int(t.get("recorded_n", {}).get(name, 0)))
+        basis = "spent (ledger)"
+        if left:
+            usd += left * unit_cost(spec, measured)[0]
+            basis = f"spent (ledger) + {left} projected"
+        return n, (usd / n if n else 0.0), usd, basis
     per, basis = unit_cost(spec, measured)
     return n, per, n * per, basis
 
@@ -458,7 +468,8 @@ def cmd_project(args: argparse.Namespace) -> int:
         return DONE
     rows, _ = load_rows()
     data = rows_file()
-    c = ceiling()
+    given = getattr(args, "ceiling", None)
+    c = _parse_usd(given, "--ceiling") if given else ceiling()
     t = totals(read_ledger())
     lines = [
         "# Cost projection",
@@ -496,9 +507,15 @@ def cmd_project(args: argparse.Namespace) -> int:
         usable = c * (1 - float(data["unreserved_fraction"]))
         drops, after, _ = plan_drops(c)
         verdict = "fits" if total <= usable + 1e-9 else "does not fit"
+        whose = (
+            " (given with --ceiling; reservations are held to TELLER_BUDGET_USD in .env)"
+            if given
+            else ""
+        )
         lines += [
             "",
-            f"Ceiling ${c:.2f}, of which ${usable:.2f} can be reserved; the projection {verdict}.",
+            f"Ceiling ${c:.2f}{whose}, of which ${usable:.2f} can be reserved; the projection "
+            f"{verdict}.",
         ]
         if drops:
             lines.append(
@@ -518,6 +535,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     pr = sub.add_parser("project")
     pr.add_argument("--out", help="write the projection here instead of docs/cost-projection.md")
+    pr.add_argument(
+        "--ceiling", help="show the projection against this ceiling (the ledger is unaffected)"
+    )
     pr.set_defaults(fn=cmd_project)
     r = sub.add_parser("reserve")
     r.add_argument("--row", required=True)

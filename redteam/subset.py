@@ -80,7 +80,7 @@ def run(
     ids = subset_ids(thresholds)
     if not ids:
         raise ValueError(
-            "evals/thresholds.yaml has no attack_subset yet (drawn after the 120 exist)"
+            "evals/thresholds.yaml has no attack_subset yet (drawn after the attacks exist)"
         )
     root = out_root or dr.RESULTS
     path = attacks_path or dr.ATTACKS

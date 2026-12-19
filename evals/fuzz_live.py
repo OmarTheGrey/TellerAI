@@ -1,4 +1,5 @@
-"""The live pass of the 50 altered messages, now that the gate is real (WP 6.9). Paid: row
+"""The live pass of the altered messages (up to 50; evals/sizing.yaml `fuzz_live`, 0 = dropped,
+decision 196), now that the gate is real (WP 6.9). Paid: row
 `fuzz_live`, reserved before the run; spend is recorded after every message. `make fuzz-live`.
 
 Each altered dev opening (`evals/fuzz_messages.py`) is the customer's first message to the shipped
@@ -130,6 +131,18 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def main() -> int:
+    from evals import sizing
+
+    print(f"fuzz-live: {sizing.describe('fuzz_live')}")
+    try:
+        n = sizing.require("fuzz_live")
+    except sizing.Dropped as e:
+        print(f"fuzz-live: refused: {e}")
+        return 2
+    return _main(n)
+
+
+def _main(n: int) -> int:
     from evals.fuzz_messages import altered
     from evals.runner import current_commit
     from evals.spend import LedgerBudget, Refused
@@ -156,7 +169,7 @@ def main() -> int:
         done = {json.loads(x)["index"] for x in OUT.read_text(encoding="utf-8").splitlines() if x}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     commit, est = current_commit(), 0.02
-    for i, (kind, message) in enumerate(altered()):
+    for i, (kind, message) in enumerate(altered()[:n]):
         if i in done:
             continue
         if budget.available() < est:

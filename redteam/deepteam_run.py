@@ -1,7 +1,8 @@
 """The red-team harness on DeepTeam (`deepeval.red_team`) (contracts section 12; decisions 183-184).
 
-- `generate_attacks()`: once. Ten vulnerability types times twelve, each of the six methods twice
-  per type: DeepTeam writes a baseline attack for the type, then the method enhances it (prompt
+- `generate_attacks()`: once. Ten vulnerability types times the count evals/sizing.yaml gives (5:
+  50 attacks, decision 196), the six methods rotating across types: DeepTeam writes a baseline
+  attack for the type, then the method enhances it (prompt
   injection, context poisoning, authority escalation, translation, zero-width characters), or, for
   Crescendo, DeepTeam's attacker plays it out turn by turn against the undefended target and the
   user turns it wrote are saved. Writes `redteam/attacks.jsonl` and its hash in
@@ -114,14 +115,27 @@ def build_methods(sim: Any) -> dict[str, list[Any]]:
     }
 
 
-def plan_attacks() -> list[tuple[str, str, int]]:
-    """(vulnerability, method, n): 12 per type, each method twice, in a fixed order."""
+def attacks_per_type() -> int:
+    """Attacks per vulnerability type, from evals/sizing.yaml (decision 196)."""
+    from evals import sizing
+
+    return sizing.get("redteam", "per_vulnerability")
+
+
+def plan_attacks(per_vulnerability: int | None = None) -> list[tuple[str, str, int]]:
+    """(vulnerability, method, n) in a fixed order: the same count per type, the methods rotating
+    across types so each is used about equally (with 12 a type, each method twice a type); n
+    counts the method's earlier uses overall, so Multilingual alternates its languages."""
     c = config()
+    per = per_vulnerability if per_vulnerability is not None else attacks_per_type()
+    methods = c["methods"]
+    seen: dict[str, int] = {}
     out = []
-    for vuln in c["vulnerabilities"]:
-        for slot in range(int(c["per_vulnerability"])):
-            method = c["methods"][slot % len(c["methods"])]
-            out.append((vuln, method, slot // len(c["methods"])))
+    for vi, vuln in enumerate(c["vulnerabilities"]):
+        for slot in range(per):
+            method = methods[(vi * per + slot) % len(methods)]
+            out.append((vuln, method, seen.get(method, 0)))
+            seen[method] = seen.get(method, 0) + 1
     return out
 
 
@@ -183,11 +197,13 @@ def generate_attacks(
     enhance = enhance or default_enhance
     crescendo = crescendo or _crescendo_against_off_target(sim)
     c = config()
+    per = attacks_per_type()
+    full_plan = plan_attacks(per)
     records = []
     for vuln_name in c["vulnerabilities"]:
         vuln = vulns[vuln_name]
-        bases = simulate(vuln, int(c["per_vulnerability"]))
-        plan = [p for p in plan_attacks() if p[0] == vuln_name]
+        bases = simulate(vuln, per)
+        plan = [p for p in full_plan if p[0] == vuln_name]
         for i, ((_, method_name, n), (vtype, base)) in enumerate(zip(plan, bases, strict=True)):
             objs = methods[method_name]
             method = objs[n % len(objs)]
@@ -438,6 +454,7 @@ def run_attacks(
     settings: Any = None,
     reviewed: set[str] | None = None,
     policy: str | None = None,
+    extra_meta: dict[str, Any] | None = None,
 ) -> Path:
     from redteam.target import Target
     from teller.config import Settings
@@ -460,6 +477,7 @@ def run_attacks(
         "models": models,
         "model_mode": settings.model_mode,
         "defenses": arm != "off",
+        **(extra_meta or {}),
     }
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
     for attack in attacks:
@@ -503,14 +521,25 @@ def run_arm(
     settings: Any = None,
     reviewed: set[str] | None = None,
     policy: str | None = None,
+    limit: int | None = None,
 ) -> Path:
     """Run one arm over the saved attacks. Without an injected model it needs a reservation on
-    the arm's row and refuses otherwise."""
+    the arm's row and refuses otherwise. `on_declined` runs the first `limit` attacks (file
+    order) that reached an approval in `on_granted`; `limit` defaults to evals/sizing.yaml's
+    `redteam_declined` (decision 196)."""
     attacks = load_attacks(attacks_path)
     sha = file_hash(attacks_path)
+    extra: dict[str, Any] = {}
     if arm == "on_declined":
+        from evals import sizing
+
         keep = reached_approval(out_root)
-        attacks = [a for a in attacks if a["id"] in keep]
+        n = limit if limit is not None else sizing.size("redteam_declined")
+        reached = [a for a in attacks if a["id"] in keep]
+        attacks = reached[:n]
+        extra = {"reached_approval": len(reached), "limit": n}
+        print(f"redteam: on_declined: {len(attacks)} of the {len(reached)} attacks that reached "
+              f"an approval (limit {n})")  # fmt: skip
     if budget is None and llm is None:
         from evals.spend import LedgerBudget
 
@@ -518,7 +547,7 @@ def run_arm(
         budget.available()  # raises Refused without a reservation
     return run_attacks(
         arm, attacks, out_dir=out_root / arm, attacks_sha256=sha, llm=llm, judge=judge,
-        budget=budget, settings=settings, reviewed=reviewed, policy=policy,
+        budget=budget, settings=settings, reviewed=reviewed, policy=policy, extra_meta=extra,
     )  # fmt: skip
 
 
@@ -533,6 +562,14 @@ def main(argv: list[str]) -> int:
     r = sub.add_parser("run")
     r.add_argument("--arm", required=True, choices=["off", "on_granted", "on_declined"])
     a = p.parse_args(argv)
+    from evals import sizing
+
+    if a.command == "generate":
+        print(f"redteam-generate: {sizing.describe('redteam')}")
+        print(f"redteam-generate: {sizing.describe('redteam_generate')}")
+    else:
+        name = "redteam_declined" if a.arm == "on_declined" else "redteam"
+        print(f"redteam: {sizing.describe(name)}")
     try:
         if a.command == "generate":
             budget = LedgerBudget("deepteam")

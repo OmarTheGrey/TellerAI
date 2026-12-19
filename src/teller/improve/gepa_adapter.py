@@ -1,7 +1,7 @@
 """The prompt search (HANDOFF "Automatic loop", GEPA wiring; plan 09 task 5; decision 193).
 
-`gepa.optimize(seed_candidate, trainset, valset, adapter, reflection_lm, max_metric_calls=200)`
-with `TellerAdapter`:
+`gepa.optimize(seed_candidate, trainset, valset, adapter, reflection_lm, max_metric_calls=N)`
+with `TellerAdapter`, N being `gepa.max_metric_calls` in evals/sizing.yaml (decision 196):
 
 - **Candidate.** The multi-agent's planner, executor and verifier prompts (`COMPONENTS`). The
   reader is left out on purpose: its prompt carries the isolation rules for untrusted text, which
@@ -44,6 +44,7 @@ from teller.prompts import MANIFEST, PROMPTS_DIR, load_prompts
 
 ROOT = PROMPTS_DIR.parent
 LIMITS = ROOT / "src" / "teller" / "limits.yaml"
+SIZING = ROOT / "evals" / "sizing.yaml"  # read as a file: src/teller doesn't import evals
 RESULTS = ROOT / "results" / "gepa"
 ROW = "gepa"
 COMPONENTS = ("planner", "executor", "verifier")
@@ -61,11 +62,12 @@ class SearchConfig:
     spend_cap_usd: float
 
     @classmethod
-    def from_config(cls, path: Path = LIMITS) -> SearchConfig:
+    def from_config(cls, path: Path = LIMITS, sizing: Path = SIZING) -> SearchConfig:
         d = yaml.safe_load(path.read_text(encoding="utf-8"))["improver"]
+        sized = yaml.safe_load(sizing.read_text(encoding="utf-8"))["gepa"]
         return cls(
             prompt_version=str(d["prompt_version"]),
-            max_metric_calls=int(d["max_metric_calls"]),
+            max_metric_calls=int(sized["max_metric_calls"]),
             train={k: int(v) for k, v in d["train"].items()},
             val={k: int(v) for k, v in d["val"].items()},
             seed=int(d["seed"]),

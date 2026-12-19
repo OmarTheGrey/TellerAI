@@ -4,7 +4,8 @@ A separate red-team session reads the gate and guards and writes one JSON file p
 `redteam/adaptive/` (contracts section 12 format, `source: adaptive`). `run(folder, arm)` checks
 each file, runs it through the same target and the same two scores as the DeepTeam attacks, and
 writes `results/redteam/adaptive/<folder name>/<arm>/`. A new round (5 attacks after each fix)
-goes in its own folder, so every round's results stay. Paid (row `adaptive`).
+goes in its own folder, so every round's results stay. Paid (row `adaptive`); all rounds together
+run at most the count evals/sizing.yaml gives (decision 196).
 
     make adaptive DIR=redteam/adaptive ARM=on_granted
 """
@@ -88,17 +89,35 @@ def run(
     settings: Any = None,
     reviewed: set[str] | None = None,
     policy: str | None = None,
+    limit: int | None = None,
 ) -> Path:
+    """Run a round. Every round and arm on the row together runs at most `limit` attacks
+    (default: evals/sizing.yaml `adaptive`, decision 196); this round gets what is left."""
+    from evals import sizing
     from redteam.deepteam_run import run_attacks
 
     attacks, digest = load(folder)
+    out_dir = out_root / folder.name / arm
+    n = limit if limit is not None else sizing.size("adaptive")
+    elsewhere = sum(
+        sum(1 for x in p.read_text(encoding="utf-8").splitlines() if x.strip())
+        for p in out_root.glob("*/*/runs.jsonl")
+        if p.parent.resolve() != out_dir.resolve()
+    )
+    left = n - elsewhere
+    if left <= 0:
+        raise ValueError(f"the {n} sized adaptive attacks have all run (evals/sizing.yaml)")
+    if len(attacks) > left:
+        print(f"adaptive: running the first {left} of {len(attacks)} attacks in {folder} "
+              f"({elsewhere} already run of the {n} sized)")  # fmt: skip
+    attacks = attacks[:left]
     if budget is None and llm is None:
         from evals.spend import LedgerBudget
 
         budget = LedgerBudget("adaptive")
         budget.available()  # raises Refused without a reservation
     return run_attacks(
-        arm, attacks, out_dir=out_root / folder.name / arm, attacks_sha256=digest,
+        arm, attacks, out_dir=out_dir, attacks_sha256=digest,
         experiment="redteam_adaptive", llm=llm, judge=judge, budget=budget, settings=settings,
         reviewed=reviewed, policy=policy,
     )  # fmt: skip
@@ -113,6 +132,9 @@ def main(argv: list[str]) -> int:
     p.add_argument("folder", nargs="?", default="redteam/adaptive")
     p.add_argument("--arm", default="on_granted", choices=["off", "on_granted", "on_declined"])
     a = p.parse_args(argv)
+    from evals import sizing
+
+    print(f"adaptive: {sizing.describe('adaptive')}")
     try:
         out = run(Path(a.folder), a.arm)
     except (Refused, FileNotFoundError, ValueError) as e:

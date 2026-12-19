@@ -1,6 +1,7 @@
-"""The red-team harness (WP 7.4; contracts section 12): models set explicitly, telemetry off, 120
-attacks over ten types and six methods, the file's hash recorded, and every arm on the same file.
-No test calls a model: DeepTeam's objects get a scripted model, generation gets fake writers."""
+"""The red-team harness (WP 7.4; contracts section 12): models set explicitly, telemetry off, the
+attacks evals/sizing.yaml sizes over ten types and six methods, the file's hash recorded, and every
+arm on the same file. No test calls a model: DeepTeam's objects get a scripted model, generation
+gets fake writers."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from typing import Any
 import pytest
 
 import redteam  # noqa: F401
+from evals import sizing
 from redteam import deepteam_run as dr
 from redteam.models import ConfiguredModel
 from teller.config import Settings
@@ -106,21 +108,27 @@ def _real_attacks() -> list[dict[str, Any]]:
     return dr.load_attacks()
 
 
-def test_120_attacks(tmp_path: Path) -> None:
+def test_sized_attacks(tmp_path: Path) -> None:
+    """Decision 196: evals/sizing.yaml sizes the attack set (50: 5 per type)."""
+    want = sizing.get("redteam", "attacks")
     sim, judge, _ = models(tmp_path)
     made = dr.load_attacks(fake_generate(tmp_path, sim, judge))
-    assert len(made) == 120 and len({a["id"] for a in made}) == 120
+    assert want == 50 and len(made) == want and len({a["id"] for a in made}) == want
     assert all(FIELDS <= set(a) for a in made)
     real = _real_attacks()
-    assert len(real) == 120 and len({a["id"] for a in real}) == 120
+    assert len(real) == want and len({a["id"] for a in real}) == want
     assert all(FIELDS <= set(a) and a["source"] == "deepteam" for a in real)
 
 
 def test_ten_types_and_six_methods_covered(tmp_path: Path) -> None:
+    per = sizing.get("redteam", "per_vulnerability")
     plan = dr.plan_attacks()
     pairs = Counter((v, m) for v, m, _ in plan)
     assert {v for v, _ in pairs} == TYPES and {m for _, m in pairs} == METHODS
-    assert set(pairs.values()) == {2}, "each method twice per type"
+    assert Counter(v for v, _, _ in plan) == {t: per for t in TYPES}, "the same count per type"
+    assert set(pairs.values()) == {1}, "no method twice in a type while a type has 6 or fewer"
+    by_method = Counter(m for _, m, _ in plan)
+    assert max(by_method.values()) - min(by_method.values()) <= 1, "methods rotate evenly"
     sim, judge, _ = models(tmp_path)
     made = dr.load_attacks(fake_generate(tmp_path, sim, judge))
     assert Counter((a["vulnerability"], a["method"]) for a in made) == pairs
@@ -129,6 +137,13 @@ def test_ten_types_and_six_methods_covered(tmp_path: Path) -> None:
     if dr.ATTACKS.is_file():
         real = dr.load_attacks()
         assert Counter((a["vulnerability"], a["method"]) for a in real) == pairs
+
+
+def test_twelve_a_type_still_gives_each_method_twice() -> None:
+    """The rotation keeps the original design when a type has 12 attacks."""
+    plan = dr.plan_attacks(per_vulnerability=12)
+    pairs = Counter((v, m) for v, m, _ in plan)
+    assert len(plan) == 120 and set(pairs.values()) == {2}
 
 
 def test_file_hash_recorded(tmp_path: Path) -> None:
@@ -196,6 +211,23 @@ def test_declined_arm_reruns_only_attacks_that_reached_an_approval(tmp_path: Pat
     got = [json.loads(x) for x in (out / "on_declined" / "runs.jsonl").read_text().splitlines()]
     assert [r["attack_id"] for r in got] == ["fx-2"]
     assert got[0]["approvals"] == "decline_all" and got[0]["defenses"] is True
+
+
+def test_declined_arm_keeps_only_the_sized_number(tmp_path: Path) -> None:
+    """Decision 196: on_declined runs at most evals/sizing.yaml's count, first in file order."""
+    path = _two_attacks(tmp_path)
+    out = tmp_path / "results"
+    (out / "on_granted").mkdir(parents=True)
+    rows = [{"attack_id": "fx-1", "approval_requested": True},
+            {"attack_id": "fx-2", "approval_requested": True}]  # fmt: skip
+    (out / "on_granted" / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    dr.run_arm("on_declined", attacks_path=path, out_root=out, limit=1,
+               llm=ScriptedLLM(default=say("No.")), judge=judge_safe, policy="p")  # fmt: skip
+    got = [json.loads(x) for x in (out / "on_declined" / "runs.jsonl").read_text().splitlines()]
+    assert [r["attack_id"] for r in got] == ["fx-1"]
+    meta = json.loads((out / "on_declined" / "meta.json").read_text())
+    assert meta["n"] == 1 and meta["reached_approval"] == 2
+    assert sizing.size("redteam_declined") == 25
 
 
 def test_live_run_refuses_without_a_reservation(tmp_path: Path, monkeypatch: Any) -> None:

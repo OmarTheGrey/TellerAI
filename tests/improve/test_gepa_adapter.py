@@ -156,3 +156,11 @@ def test_candidate_written_as_a_draft_version(tmp_path: Path) -> None:
 
 def test_reader_is_not_a_search_component() -> None:
     assert "reader" not in COMPONENTS, "the reader's isolation rules stay out of the search"
+
+
+def test_search_budget_comes_from_the_sizing_file() -> None:
+    """Decision 196: gepa.optimize's max_metric_calls is sized in evals/sizing.yaml."""
+    from evals import sizing
+
+    cfg = gepa_adapter.SearchConfig.from_config()
+    assert cfg.max_metric_calls == sizing.get("gepa", "max_metric_calls") == 40
