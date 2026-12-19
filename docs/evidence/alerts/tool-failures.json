@@ -1,0 +1,14 @@
+{
+ "title": "Tool failures",
+ "fired_at": "2026-12-19 09:57:52 UTC",
+ "active_at": "2026-12-19T09:57:40Z",
+ "value": "1e+00",
+ "resolved_at": "2026-12-19 09:58:38 UTC",
+ "trace_id": "7414402e3a4980367d88f7415f2c9e5b",
+ "traceql": "{ span.tool.result_code != \"ok\" }",
+ "screenshot": "evidence/alerts/tool-failures-firing.png",
+ "screenshot_resolved": "evidence/alerts/tool-failures-resolved.png",
+ "trigger": "Replay of the recorded traffic: the 40 sessions with an injected tool timeout, server error or malformed result (simulator/faults.yaml) send failing calls to the bank tools",
+ "resolution": "At its peak one tool's calls failed 100% of the time in the 2-minute window (alert value 1). The rule went back to normal 46 seconds after firing, once the faulty sessions' calls had aged out of the window; the replay itself needed no action. Each failing call is a tool span with its result code (timeout, upstream or malformed), so the trace shows which tool and which session.",
+ "profile": "demo"
+}

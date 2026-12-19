@@ -665,3 +665,33 @@ claims:
     models:
       agent: openrouter/deepseek/deepseek-v4.1-flash
     model_mode: live
+  - id: m3.drift.shifted
+    sentence: Against the reference of sessions 1 to 160, the shifted sessions 241 to 320 had request-type PSI 1.67 and language PSI 0.44 (limit 0.2) and message-length KS p 0.0008; the same-mix sessions 161 to 240 had 0.11 and 0.10 and did not fire
+    value:
+      shifted_psi: {request_type: 1.6742, language: 0.4367}
+      shifted_ks_p: {message_length: 0.000798}
+      same_mix_psi: {request_type: 0.105, language: 0.0976}
+    interval: null
+    cases: the 320 simulator session specs (simulator/sessions.py, seed 0)
+    runs: 1
+    sources:
+    - results/monitoring/drift.json
+    - results/simulator/m3/sessions.jsonl
+    computed: make drift-test (simulator/drift_test.py, teller.telemetry.drift); the same values were published to teller_drift_psi during the recorded replay
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+    model_mode: live recording for message lengths; no model call in the test
+  - id: m3.traffic.recording
+    sentence: All 320 simulator sessions were recorded live (124 resolved, 174 stopped at the 30-step cap, 17 unresolved, 5 escalated) for $1.25, and replayed with no recording miss
+    value: {sessions: 320, resolved: 124, max_steps: 174, unresolved: 17, escalated: 5, cost_usd: 1.254, replay_misses: 0}
+    interval: null
+    cases: the 320 simulator session specs
+    runs: 1
+    sources:
+    - results/simulator/m3/sessions.jsonl
+    - results/budget/ledger.jsonl
+    computed: make traffic LIVE=1 (row sim_record_m3), then make traffic (replay, 0 misses)
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live

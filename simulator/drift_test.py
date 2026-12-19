@@ -42,6 +42,16 @@ def main() -> int:
         f"  shifted (241-320):  fired={fires.fired} psi={fires.psi} ks_p={fires.ks_p} {fires.reasons}"
     )
     ok = quiet.enough_data and fires.enough_data and not quiet.fired and fires.fired
+    out = ROOT / "results" / "monitoring" / "drift.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    report = {
+        "reference": "sessions 1-160",
+        "same_mix": {"sessions": "161-240", **quiet.to_dict()},
+        "shifted": {"sessions": "241-320", **fires.to_dict()},
+        "message_length_source": src,
+        "pass": ok,
+    }
+    out.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
     print("drift-test: " + ("pass" if ok else "FAIL"))
     return 0 if ok else 1
 

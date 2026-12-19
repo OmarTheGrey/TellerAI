@@ -1,0 +1,14 @@
+{
+ "title": "Slow turns",
+ "fired_at": "2026-12-19 10:07:15 UTC",
+ "active_at": "2026-12-19T10:06:40Z",
+ "value": "1e+00",
+ "resolved_at": "2026-12-19 10:09:08 UTC",
+ "trace_id": "8b7bcdea688a5117c80f89db46513e97",
+ "traceql": "{ span.teller.span = \"turn\" && duration > 30s }",
+ "screenshot": "evidence/alerts/slow-turns-firing.png",
+ "screenshot_resolved": "evidence/alerts/slow-turns-resolved.png",
+ "trigger": "Replay of the recorded traffic: the 10 sessions with the slow-model fault add 32 seconds to the first model call of every customer turn (simulator/faults.yaml)",
+ "resolution": "The rule went back to normal 1 minute 53 seconds after firing: as the other sessions kept finishing, the slow turns fell under 5% of the turns in the 5-minute window, so the 95th percentile dropped back under 30 seconds. The delay was injected, so no action was needed; with a real slow model the fix is the fallback model or a lower turn-time limit.",
+ "profile": "demo"
+}
