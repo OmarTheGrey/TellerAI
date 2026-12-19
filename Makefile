@@ -122,3 +122,6 @@ unseal: dev-image
 	@test -n "$(DIR)" || { echo "usage: make unseal DIR=<vault>"; exit 2; }
 	VAULT_MOUNT="$(call hostpath,$(call strip_slash,$(DIR)))" $(VAULT_RUN) unseal --vault /vault
 heldout: dev-image ; docker compose run --rm -T -e TELLER_ALLOW_HELDOUT -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.vault heldout
+# Hash the dev cases, the τ-bench splits and the judge split into evals/splits/SPLITS.sha256.
+.PHONY: freeze
+freeze: dev-image ; $(DEV) uv run python -m evals.freeze
