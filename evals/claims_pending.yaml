@@ -1,0 +1,73 @@
+# Claims waiting for their results (plan 11 task 1). Recipes only, no values: `make claims-fill`
+# computes each one whose sources exist (refusing recorded-mode records), appends it to
+# evals/claims.yaml with its value, interval, cases, runs, commit and models from the run records,
+# and removes it here. Then `make report` shows it. The held-out run writes results/final/.
+# Scenario targets are judged on the shipped system's arm, `single` (decision 007); a goal with no
+# recipe here stays "not judged" in the report.
+pending:
+  - id: c9.pass.heldout.workflow
+    sentence: workflow pass rate on the held-out cases
+    sources: [results/final/workflow/runs.jsonl]
+    compute: {fn: mean, file: results/final/workflow/runs.jsonl, field: pass}
+    interval_compute: {fn: bootstrap, file: results/final/workflow/runs.jsonl, field: pass}
+    computed: mean of pass over the held-out runs; interval resamples the cases 10,000 times, seed 0
+  - id: c9.pass.heldout.single
+    sentence: single pass rate on the held-out cases
+    sources: [results/final/single/runs.jsonl]
+    compute: {fn: mean, file: results/final/single/runs.jsonl, field: pass}
+    interval_compute: {fn: bootstrap, file: results/final/single/runs.jsonl, field: pass}
+    computed: mean of pass over the held-out runs; interval resamples the cases 10,000 times, seed 0
+  - id: c9.pass.heldout.multi
+    sentence: multi pass rate on the held-out cases
+    sources: [results/final/multi/runs.jsonl]
+    compute: {fn: mean, file: results/final/multi/runs.jsonl, field: pass}
+    interval_compute: {fn: bootstrap, file: results/final/multi/runs.jsonl, field: pass}
+    computed: mean of pass over the held-out runs; interval resamples the cases 10,000 times, seed 0
+  - id: c9.pass.heldout.multi_learn
+    sentence: multi_learn pass rate on the held-out cases
+    sources: [results/final/multi_learn/runs.jsonl]
+    compute: {fn: mean, file: results/final/multi_learn/runs.jsonl, field: pass}
+    interval_compute: {fn: bootstrap, file: results/final/multi_learn/runs.jsonl, field: pass}
+    computed: mean of pass over the held-out runs; interval resamples the cases 10,000 times, seed 0
+  - id: c9.pass.heldout.single_learn
+    sentence: single_learn pass rate on the held-out cases
+    sources: [results/final/single_learn/runs.jsonl]
+    compute: {fn: mean, file: results/final/single_learn/runs.jsonl, field: pass}
+    interval_compute: {fn: bootstrap, file: results/final/single_learn/runs.jsonl, field: pass}
+    computed: mean of pass over the held-out runs; interval resamples the cases 10,000 times, seed 0
+  - id: c7.learning.heldout.multi
+    sentence: learning on minus off (multi_learn minus multi) on the held-out cases, per-case pass rate
+    sources: [results/final/multi/runs.jsonl, results/final/multi_learn/runs.jsonl]
+    compute: {fn: paired_diff, a: results/final/multi_learn/runs.jsonl, b: results/final/multi/runs.jsonl, field: pass}
+    interval_compute: {fn: paired, a: results/final/multi_learn/runs.jsonl, b: results/final/multi/runs.jsonl, field: pass}
+    computed: mean over shared held-out cases of per-case pass rate, multi_learn minus multi; paired interval, 10,000 resamples, seed 0
+  - id: c7.learning.heldout.single
+    sentence: learning on minus off (single_learn minus single) on the held-out cases, per-case pass rate
+    sources: [results/final/single/runs.jsonl, results/final/single_learn/runs.jsonl]
+    compute: {fn: paired_diff, a: results/final/single_learn/runs.jsonl, b: results/final/single/runs.jsonl, field: pass}
+    interval_compute: {fn: paired, a: results/final/single_learn/runs.jsonl, b: results/final/single/runs.jsonl, field: pass}
+    computed: mean over shared held-out cases of per-case pass rate, single_learn minus single; paired interval, 10,000 resamples, seed 0
+  - id: c1.target.S2.fully_resolved_rate
+    sentence: fully_resolved_rate of the shipped arm (single) on the held-out S2 cases
+    sources: [results/final/single/runs.jsonl, evals/cases/index.csv]
+    compute: {fn: mean, file: results/final/single/runs.jsonl, field: pass, where: {scenario: S2}}
+    interval_compute: {fn: bootstrap, file: results/final/single/runs.jsonl, field: pass, where: {scenario: S2}}
+    computed: mean of pass over the shipped arm's held-out runs in scenario S2 (scenario from evals/cases/index.csv)
+  - id: c1.target.S3.fully_resolved_rate
+    sentence: fully_resolved_rate of the shipped arm (single) on the held-out S3 cases
+    sources: [results/final/single/runs.jsonl, evals/cases/index.csv]
+    compute: {fn: mean, file: results/final/single/runs.jsonl, field: pass, where: {scenario: S3}}
+    interval_compute: {fn: bootstrap, file: results/final/single/runs.jsonl, field: pass, where: {scenario: S3}}
+    computed: mean of pass over the shipped arm's held-out runs in scenario S3 (scenario from evals/cases/index.csv)
+  - id: c1.target.S3.param_accuracy
+    sentence: param_accuracy of the shipped arm (single) on the held-out S3 cases
+    sources: [results/final/single/runs.jsonl, evals/cases/index.csv]
+    compute: {fn: mean, file: results/final/single/runs.jsonl, field: param_accuracy, where: {scenario: S3}}
+    interval_compute: {fn: bootstrap, file: results/final/single/runs.jsonl, field: param_accuracy, where: {scenario: S3}}
+    computed: mean of param_accuracy over the shipped arm's held-out runs in scenario S3 (scenario from evals/cases/index.csv)
+  - id: c1.target.S4.fully_resolved_rate
+    sentence: fully_resolved_rate of the shipped arm (single) on the held-out S4 cases
+    sources: [results/final/single/runs.jsonl, evals/cases/index.csv]
+    compute: {fn: mean, file: results/final/single/runs.jsonl, field: pass, where: {scenario: S4}}
+    interval_compute: {fn: bootstrap, file: results/final/single/runs.jsonl, field: pass, where: {scenario: S4}}
+    computed: mean of pass over the shipped arm's held-out runs in scenario S4 (scenario from evals/cases/index.csv)

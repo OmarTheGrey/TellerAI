@@ -607,44 +607,62 @@ def _interval(ctx: _Ctx, spec: dict[str, Any]) -> list[float]:
     return [round(lo, 4), round(hi, 4)]
 
 
+PENDING = Path("evals/claims_pending.yaml")
+
+
+def _yaml_entry(entry: dict[str, Any], existing: str) -> str:
+    """One claim as a YAML list item under `claims:`, indented like the items already there."""
+    m = re.search(r"^claims:[ \t]*\n(?:[ \t]*#.*\n)*( *)- ", existing, re.M)
+    pad = m.group(1) if m else "  "
+    body = yaml.safe_dump([entry], sort_keys=False, allow_unicode=True, width=100)
+    return "".join(f"{pad}{line}\n" for line in body.splitlines())
+
+
 def fill(root: Path = ROOT) -> list[str]:
-    """Move each pending claim whose sources exist into `claims`, with its value, interval,
-    commit, models, cases and runs taken from the result files. Returns the IDs filled."""
-    path = _claims_file(root)
-    data = load_raw(root)
-    pending = data.get("pending") or []
-    done, keep = [], []
+    """Each claim in evals/claims_pending.yaml whose sources now exist is computed and appended to
+    evals/claims.yaml, with its value, interval, commit, models, cases and runs taken from the
+    result files (recorded-mode records refused). Returns the IDs filled. The pending file holds
+    recipes and no values, so nothing is reported before its results exist."""
+    ppath = root / PENDING
+    pending = (
+        (yaml.safe_load(ppath.read_text(encoding="utf-8")) or {}).get("pending") or []
+        if ppath.is_file()
+        else []
+    )
+    have = set(load_claims(root))
+    done, keep, text = [], [], ""
     for p in pending:
         src = p.get("sources") or []
-        if not src or not all((root / s).exists() for s in src):
+        if p["id"] in have or not src or not all((root / s).exists() for s in src):
             keep.append(p)
             continue
         ctx = _Ctx(root)
         try:
             value = _eval(ctx, p["compute"])
-        except (OSError, KeyError, ValueError) as e:
+            interval = _interval(ctx, p["interval_compute"]) if p.get("interval_compute") else None
+        except (OSError, KeyError, ValueError, ZeroDivisionError) as e:
             print(f"pending {p['id']}: not filled ({type(e).__name__}: {e})")
             keep.append(p)
             continue
         recs = [r for s in src if s.endswith(".jsonl") for r in ctx.records(s)]
-        entry = dict(p)
+        commits = [str(r["commit"]) for r in recs if r.get("commit")]
+        entry = {k: v for k, v in p.items() if k != "interval_compute"}
         entry["value"] = round(value, 4) if isinstance(value, float) else value
-        if p.get("interval_compute"):
-            entry["interval"] = _interval(ctx, p["interval_compute"])
-        commits = sorted({str(r.get("commit")) for r in recs if r.get("commit")})
-        entry.setdefault("commit", commits[0] if len(commits) == 1 else ", ".join(commits))
-        models = next((r.get("models") for r in recs if r.get("models")), None)
-        entry.setdefault("models", models)
+        entry["interval"] = interval or "none: no interval recipe for this claim"
         entry.setdefault("cases", len({r.get("case_id") for r in recs}))
         entry.setdefault("runs", max((int(r.get("run") or 1) for r in recs), default=1))
+        entry.setdefault("commit", max(set(commits), key=commits.count) if commits else None)
+        entry.setdefault("models", next((r.get("models") for r in recs if r.get("models")), None))
         entry["model_mode"] = "live"
-        entry.pop("interval_compute", None)
-        data.setdefault("claims", []).append(entry)
+        text += _yaml_entry(entry, _claims_file(root).read_text(encoding="utf-8"))
         done.append(p["id"])
     if done:
-        data["pending"] = keep
-        path.write_text(
-            yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=100), encoding="utf-8"
+        path = _claims_file(root)
+        old = path.read_text(encoding="utf-8")
+        path.write_text(old + ("" if old.endswith("\n") else "\n") + text, encoding="utf-8")
+        ppath.write_text(
+            yaml.safe_dump({"pending": keep}, sort_keys=False, allow_unicode=True, width=100),
+            encoding="utf-8",
         )
     return done
 

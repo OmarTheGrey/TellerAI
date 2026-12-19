@@ -117,3 +117,41 @@ def test_every_claim_in_claims_yaml_reproduces() -> None:
         if r.matches is not True:
             bad.append(f"{c['id']}: reported {r.reported!r}, recomputed {r.value!r} ({r.note})")
     assert not bad, "\n".join(bad)
+
+
+def test_fill_turns_pending_claims_into_claims_once_results_exist(tmp_path: Path) -> None:
+    root = make_repo(tmp_path)
+    pending = {
+        "pending": [
+            {
+                "id": "c9.pass.heldout.arm",
+                "sentence": "arm pass rate on held-out cases",
+                "sources": ["results/final/arm/runs.jsonl"],
+                "compute": {"fn": "mean", "file": "results/final/arm/runs.jsonl", "field": "pass"},
+                "interval_compute": {"fn": "bootstrap", "file": "results/final/arm/runs.jsonl"},
+                "computed": "mean of pass",
+            }
+        ]
+    }
+    (root / "evals/claims_pending.yaml").write_text(yaml.safe_dump(pending), encoding="utf-8")
+    assert claims.fill(root) == []  # no results yet: nothing reported
+    assert "c9.pass.heldout.arm" not in claims.load_claims(root)
+    write_runs(root / "results/final/arm/runs.jsonl", {"h1": [True], "h2": [False], "h3": [True]})
+    assert claims.fill(root) == ["c9.pass.heldout.arm"]
+    c = claims.load_claims(root)["c9.pass.heldout.arm"]
+    assert c.value == pytest.approx(0.6667)
+    assert isinstance(c.interval, list) and len(c.interval) == 2
+    assert c.commit == "a" * 40 and c.n_cases == 3 and c.n_runs == 1
+    assert claims.reproduce("c9.pass.heldout.arm", root=root).matches is True
+    assert "c9.pass.dev.arm" in claims.load_claims(root)  # earlier claims kept
+    left = yaml.safe_load((root / "evals/claims_pending.yaml").read_text(encoding="utf-8"))
+    assert left["pending"] == []
+
+
+def test_pending_claims_name_the_final_arms() -> None:
+    data = yaml.safe_load((ROOT / "evals/claims_pending.yaml").read_text(encoding="utf-8"))
+    ids = {p["id"] for p in data["pending"]}
+    assert {"c7.learning.heldout.multi", "c9.pass.heldout.multi_learn"} <= ids
+    for p in data["pending"]:
+        assert "value" not in p  # no number before its results exist
+        assert all(s.startswith(("results/final/", "evals/cases/index.csv")) for s in p["sources"])
