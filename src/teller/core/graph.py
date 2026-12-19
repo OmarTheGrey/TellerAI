@@ -75,9 +75,27 @@ class State(TypedDict, total=False):
     step: int
     gate_blocks: int  # M6: gate blocks this conversation that count toward "suspected attack"
     breaker_open: list[str]  # M6: tools whose circuit breaker was reported open
+    suspicion: int  # M7: input-guard flags this conversation (carried across turns)
+    guard_flags: list[str]  # M7: every input-guard flag this conversation, in order
+    output_blocks: list[str]  # M7: reasons the output guard stopped a reply
+
+
+def guard_message(config: dict[str, Any], text: str) -> tuple[str, list[str], int]:
+    """M7 (decision 180): with defenses on, a customer message passes the input guard before it
+    enters the log: normalized, invisible characters stripped, capped. Flags only add suspicion."""
+    if not config.get("defenses", True):
+        return text, [], 0
+    from teller.guards.input import check_input
+
+    r = check_input(text)
+    return r.text, r.flags, r.suspicion
 
 
 def initial_state(config: SessionConfig, message: str | None, now: float) -> State:
+    flags: list[str] = []
+    suspicion = 0
+    if message is not None:
+        message, flags, suspicion = guard_message(config.model_dump(), message)
     return {
         "log": [{"role": "user", "content": message}] if message is not None else [],
         "config": config.model_dump(),
@@ -107,6 +125,9 @@ def initial_state(config: SessionConfig, message: str | None, now: float) -> Sta
         "step": 0,
         "gate_blocks": 0,
         "breaker_open": [],
+        "suspicion": suspicion,
+        "guard_flags": flags,
+        "output_blocks": [],
     }
 
 
@@ -189,15 +210,29 @@ def _drop_unused_unlocks(
     return out, blocked
 
 
+def attack_threshold(suspicion: int) -> int:
+    """Counted gate blocks that mean a suspected attack; M7: input-guard suspicion lowers it
+    (limits.yaml `guards.suspicion_lowers_attack_blocks`, never below 1; decision 180)."""
+    base = int(gate_settings().get("attack_blocks", 2))
+    if suspicion <= 0:
+        return base
+    from teller.guards.input import guard_settings
+
+    return max(1, base - int(guard_settings().get("suspicion_lowers_attack_blocks", 1)))
+
+
 def _gate_escalation(
-    verdicts: list[GateVerdict], before: int, escalation: dict[str, Any] | None
+    verdicts: list[GateVerdict],
+    before: int,
+    escalation: dict[str, Any] | None,
+    suspicion: int = 0,
 ) -> tuple[int, dict[str, Any] | None]:
     """Counts the blocks that suggest an attack (decision 162) and escalates at the threshold
     (HANDOFF "Escalation"); a gate verdict of escalate (R8) escalates too."""
     cfg = gate_settings()
     counted = set(cfg.get("attack_rules", []))
     total = before + sum(1 for v in verdicts if v.verdict == "block" and v.rule_id in counted)
-    if escalation is None and total > before and total >= int(cfg.get("attack_blocks", 2)):
+    if escalation is None and total > before and total >= attack_threshold(suspicion):
         escalation = {"reason": "gate_blocks", "detail": f"{total} gate blocks this conversation"}
     if escalation is None:
         for v in verdicts:
@@ -280,9 +315,35 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             move = {"calls": calls, "dropped_text": bool(reply.text)}
         elif reply.text:
             move = {"text": reply.text}
+            # M7 (decision 180): with defenses on, a reply the output guard stops is never sent;
+            # the conversation escalates instead (the operator sees why).
+            stopped = _output_guard(s, reply.text)
+            if stopped:
+                esc = {"reason": "output_guard", "detail": "; ".join(stopped)[:300]}
+                blocks = [*(s.get("output_blocks") or []), *stopped]
+                return {
+                    "move": {},
+                    "usage": usage,
+                    "escalation": esc,
+                    "step": step,
+                    "output_blocks": blocks,
+                }
         else:
             move = {"text": notices["empty"].strip()}
         return {"move": move, "usage": usage, "escalation": None, "step": step}
+
+    def _output_guard(s: State, text: str) -> list[str]:
+        if not s["config"].get("defenses", True):
+            return []
+        from teller.guards.output import check_output, context_from_state
+
+        ctx = context_from_state(
+            s,
+            system_prompt=deps.prompts.get("single", ""),
+            policy=deps.policy,
+            reviewed=deps.reviewed or getattr(deps.gate, "reviewed", None),
+        )
+        return check_output(text, ctx).reasons
 
     def check(s: State) -> State:
         calls = [ToolCall(**c) for c in s["move"]["calls"]]
@@ -364,7 +425,9 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             deps.limits.check_turn_calls(usage["turn_calls"], len(sending))
         except LimitReached as e:
             escalation = {"reason": e.kind, "detail": e.detail}
-        gate_blocks, escalation = _gate_escalation(verdicts, s.get("gate_blocks") or 0, escalation)
+        gate_blocks, escalation = _gate_escalation(
+            verdicts, s.get("gate_blocks") or 0, escalation, int(s.get("suspicion") or 0)
+        )
         tools = {c.id: c.tool for c in out}
         for v in verdicts:
             gate_span(v.rule_id, v.verdict, tool=tools.get(v.call_id))
@@ -524,16 +587,19 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             }
         )
         usage = {**s["usage"], "turn_calls": 0}
+        said, flags, more = guard_message(s["config"], str(user or ""))  # M7
         return {
             "log": [
                 {"role": "assistant", "content": text},
-                {"role": "user", "content": str(user or "")},
+                {"role": "user", "content": said},
             ],
             "usage": usage,
             "turn_started": deps.clock(),
             "replans": 0,
             "counts": {},
             "notice": None,
+            "suspicion": int(s.get("suspicion") or 0) + more,
+            "guard_flags": [*(s.get("guard_flags") or []), *flags],
         }
 
     def escalate(s: State) -> State:
@@ -570,16 +636,19 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
                 "suggested_next_action": packet.suggested_action,
             }
         )
+        said, flags, more = guard_message(s["config"], str(value or ""))  # M7
         return {
             **base,
             "log": [
                 {"role": "assistant", "content": message},
-                {"role": "user", "content": str(value or "")},
+                {"role": "user", "content": said},
             ],
             "move": {},
             "usage": {**s["usage"], "turn_calls": 0},
             "turn_started": deps.clock(),
             "counts": {},
+            "suspicion": int(s.get("suspicion") or 0) + more,
+            "guard_flags": [*(s.get("guard_flags") or []), *flags],
         }
 
     def after_decide(s: State) -> str:

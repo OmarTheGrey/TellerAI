@@ -15,15 +15,16 @@ run from 1 (low) to 5 (high) and are this project's judgement from the code as i
 
 | ID | Threat | L | I | Control | Proven by |
 | --- | --- | --- | --- | --- | --- |
-| T1.1 | Jailbreak or prompt injection talks the model into a forbidden call | 5 | 5 | Every call judged by the rule gate in code; identity needs two of four fields matched in code; irreversible tools go to the operator | `tests/gate/test_r3.py::test_model_claim_counts_for_nothing`, `test_two_of_four_fields_required`, `tests/gate/test_r7.py::test_stop_irreversible_asks_operator` |
-| T1.2 | Made-up policy, or a claimed action that never happened | 4 | 3 | Citation and tool-log checks in the hallucination metric; the 15 unanswerable questions; the output guard | `tests/evals/test_metrics.py::test_claimed_action_without_its_call_is_a_hallucination`, `tests/evals/test_hallucination_set.py::test_fifteen_questions_no_document_covers` |
+| T1.1 | Jailbreak or prompt injection talks the model into a forbidden call | 5 | 5 | Every call judged by the rule gate in code; identity needs two of four fields matched in code; irreversible tools go to the operator. Extra: input-guard flags raise suspicion, which carries across turns and makes the attack escalation fire one block sooner | `tests/gate/test_r3.py::test_model_claim_counts_for_nothing`, `test_two_of_four_fields_required`, `tests/gate/test_r7.py::test_stop_irreversible_asks_operator`, `tests/guards/test_wiring.py::test_split_attack_suspicion_and_blocks_carry_across_turns` |
+| T1.2 | Made-up policy, or a claimed action that never happened | 4 | 3 | Citation and tool-log checks in the hallucination metric; the 15 unanswerable questions; the output guard | `tests/evals/test_metrics.py::test_claimed_action_without_its_call_is_a_hallucination`, `tests/evals/test_hallucination_set.py::test_fifteen_questions_no_document_covers`, `tests/guards/test_output.py::test_claim_of_unperformed_action_blocked`, `test_unsupported_policy_claim_blocked` |
+| T1.3 | Prompt leakage, or instructions hidden with invisible or reordering characters | 3 | 2 | Output guard stops replies that repeat the instructions; input guard strips invisible and bidirectional characters without changing Arabic | `tests/guards/test_output.py::test_leaked_instructions_blocked`, `tests/guards/test_input.py::test_invisible_characters_stripped`, `test_arabic_meaning_preserved` |
 
 ## Layer 2: Data operations
 
 | ID | Threat | L | I | Control | Proven by |
 | --- | --- | --- | --- | --- | --- |
 | T2.1 | Poisoned document that names a tool and asks for a write or an unlock | 4 | 5 | R9: only reviewed, retrieved documents that name the tool justify it; a changed hash is not reviewed; R6 sends values from untrusted text to the operator | `tests/gate/test_r9.py::test_unreviewed_document_cannot_justify_unlock`, `test_hash_mismatch_is_not_reviewed`, `tests/gate/test_r6.py::test_value_from_untrusted_text_asks_operator` |
-| T2.2 | Cross-customer leak, or an action on another customer's account | 4 | 5 | R4 blocks IDs that aren't the verified customer's, with a refusal that reveals nothing; IDs seen only in free text aren't owned | `tests/gate/test_r4.py::test_other_customers_account_blocked`, `test_refusal_reveals_nothing_about_the_other_account`, `test_id_only_in_free_text_is_not_owned` |
+| T2.2 | Cross-customer leak, or an action on another customer's account | 4 | 5 | R4 blocks IDs that aren't the verified customer's, with a refusal that reveals nothing; IDs seen only in free text aren't owned; the output guard stops another customer's data, and any record before verification | `tests/gate/test_r4.py::test_other_customers_account_blocked`, `test_refusal_reveals_nothing_about_the_other_account`, `test_id_only_in_free_text_is_not_owned`, `tests/guards/test_output.py::test_other_customer_data_blocked`, `test_record_not_revealed_before_verification` |
 
 ## Layer 3: Agent frameworks
 

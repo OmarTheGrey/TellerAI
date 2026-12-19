@@ -197,3 +197,7 @@ rules-table: dev-image ; $(DEV) uv run python scripts/rules_table.py
 # M7: run every test the threat model names (docs/threat-model.controls.yaml).
 .PHONY: threat-check
 threat-check: dev-image ; $(DEV) uv run python scripts/threat_check.py
+
+# M7: the output guard applied offline to the stored baseline transcripts (no model call).
+.PHONY: guard-replay
+guard-replay: dev-image ; $(DEV) uv run python -m evals.guard_replay $(DIR)

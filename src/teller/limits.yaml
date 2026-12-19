@@ -72,3 +72,8 @@ escalation:
   low_confidence: 0.5         # calibrated score under this on a step that changes something
   customer_asks: 4            # bank policy: transfer when the customer asks for a person 4 times
   approval_wait_s: 300        # an approval left this long escalates
+guards:                       # M7 input and output guards (decision 180)
+  max_input_chars: 4000       # a customer message is cut to this many characters
+  suspicion_lowers_attack_blocks: 1  # with any input-guard flag, attack escalation fires this many blocks sooner (never below 1)
+  copied_words: 8             # this many words in a row from an unreviewed document is a policy claim
+  leaked_words: 15            # this many words in a row from the agent's instructions is a leak

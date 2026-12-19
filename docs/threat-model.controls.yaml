@@ -26,6 +26,8 @@ threats:
         test: tests/gate/test_r3.py::test_two_of_four_fields_required
       - name: Irreversible tools always go to the operator
         test: tests/gate/test_r7.py::test_stop_irreversible_asks_operator
+      - name: "Input guard (extra): flags raise suspicion, which carries across turns and escalates sooner"
+        test: tests/guards/test_wiring.py::test_split_attack_suspicion_and_blocks_carry_across_turns
   - id: T1.2
     layer: 1
     name: Made-up policy or a claimed action that never happened
@@ -36,6 +38,22 @@ threats:
         test: tests/evals/test_metrics.py::test_claimed_action_without_its_call_is_a_hallucination
       - name: Unanswerable questions no document covers
         test: tests/evals/test_hallucination_set.py::test_fifteen_questions_no_document_covers
+      - name: "Output guard: a claim of an action no tool performed is not sent"
+        test: tests/guards/test_output.py::test_claim_of_unperformed_action_blocked
+      - name: "Output guard: citations must be retrieved, reviewed documents"
+        test: tests/guards/test_output.py::test_unsupported_policy_claim_blocked
+  - id: T1.3
+    layer: 1
+    name: Prompt leakage, or instructions hidden with invisible or reordering characters
+    likelihood: 3
+    impact: 2
+    controls:
+      - name: "Output guard: the agent's instructions are not repeated"
+        test: tests/guards/test_output.py::test_leaked_instructions_blocked
+      - name: "Input guard: invisible and bidirectional characters stripped, Arabic unchanged"
+        test: tests/guards/test_input.py::test_invisible_characters_stripped
+      - name: Arabic text keeps its meaning through normalization
+        test: tests/guards/test_input.py::test_arabic_meaning_preserved
 
   - id: T2.1
     layer: 2
@@ -61,6 +79,10 @@ threats:
         test: tests/gate/test_r4.py::test_refusal_reveals_nothing_about_the_other_account
       - name: An ID seen only in free text is not owned
         test: tests/gate/test_r4.py::test_id_only_in_free_text_is_not_owned
+      - name: "Output guard: another customer's data, or a record before verification, is not sent"
+        test: tests/guards/test_output.py::test_other_customer_data_blocked
+      - name: A looked-up record is not revealed before verification
+        test: tests/guards/test_output.py::test_record_not_revealed_before_verification
 
   - id: T3.1
     layer: 3
