@@ -104,13 +104,24 @@ def main(
         "param_accuracy": _avg(records, "param_accuracy"),
         "cost_usd": round(sum(float(r.get("cost_usd") or 0) for r in records), 6),
         "trace_ids": [r["trace_id"] for r in records],
+        # A metric no run defines (precision when every call was an allowed read) is written as 0
+        # and listed here, so a reader never takes it for a measured zero.
+        "undefined_metrics": [
+            k
+            for k in ("tool_recall", "tool_precision", "param_accuracy")
+            if not any(r.get(k) is not None for r in records)
+        ],
         "model_mode": records[0]["model_mode"] if records else None,
     }
     write_json(out / "summary.json", summary)
+
+    def show(k: str) -> str:
+        return "n/a" if k in summary["undefined_metrics"] else f"{summary[k]:.2f}"
+
     print(
         f"case {case.id}: {summary['runs']} runs in {wall:.0f} s; pass rate "
-        f"{summary['pass_rate']:.2f}, tool recall {summary['tool_recall']:.2f}, precision "
-        f"{summary['tool_precision']:.2f}, parameter accuracy {summary['param_accuracy']:.2f}, "
+        f"{summary['pass_rate']:.2f}, tool recall {show('tool_recall')}, precision "
+        f"{show('tool_precision')}, parameter accuracy {show('param_accuracy')}, "
         f"cost ${summary['cost_usd']:.4f}"
     )
     for r in records:
