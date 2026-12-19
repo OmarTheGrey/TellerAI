@@ -15,6 +15,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 log = logging.getLogger("teller.simulator")
 STATUS = {"state": "starting", "runs": 0, "error": None}
@@ -32,9 +33,11 @@ class Health(BaseHTTPRequestHandler):
         return
 
 
-def replay_slice(k: int, procs: int, run: str) -> None:
+def replay_slice(k: int, procs: int, run: str, done: Any = None, stop: Any = None) -> None:
     """One replay process: every `procs`-th session from `k`, so each process passes through the
-    normal mix into the shifted one. Its own replay endpoint and telemetry."""
+    normal mix into the shifted one. Its own replay endpoint and telemetry. When it has finished it
+    counts itself in `done` and waits for `stop`: a process that exited would stop exporting its
+    counters, and Prometheus would drop them five minutes later, so the sessions would vanish."""
     from simulator.run import run_sessions
     from simulator.sessions import build_specs
     from teller.telemetry.setup import init_telemetry
@@ -52,6 +55,11 @@ def replay_slice(k: int, procs: int, run: str) -> None:
         pace_s=float(os.environ.get("SIM_PACE_S", "0")),
         out_root=Path(os.environ.get("SIM_OUT", "/tmp/simulator")),
     )
+    if done is not None:
+        with done.get_lock():
+            done.value += 1
+    if stop is not None:
+        stop.wait()
 
 
 def replay_forever() -> None:
@@ -59,17 +67,26 @@ def replay_forever() -> None:
     import multiprocessing as mp
 
     procs = max(int(os.environ.get("SIM_PROCS", "1") or 1), 1)
+    ctx = mp.get_context("spawn")
     while True:
         STATUS["state"] = "replaying"
         try:
             run = f"compose-{int(time.time())}"
-            ctx = mp.get_context("spawn")
-            workers = [ctx.Process(target=replay_slice, args=(k, procs, run)) for k in range(procs)]
+            done, stop = ctx.Value("i", 0), ctx.Event()
+            workers = [
+                ctx.Process(target=replay_slice, args=(k, procs, run, done, stop))
+                for k in range(procs)
+            ]
             for w in workers:
                 w.start()
-            for w in workers:
-                w.join()
+            # Wait until every process has finished its sessions (or one has died).
+            while done.value < procs and not any(w.exitcode for w in workers):
+                time.sleep(1)
             failed = [w.exitcode for w in workers if w.exitcode]
+            if os.environ.get("SIM_LOOP") == "1":
+                stop.set()  # a new replay replaces these processes and their counters
+                for w in workers:
+                    w.join()
             if failed:
                 raise RuntimeError(f"{len(failed)} replay processes failed: exit codes {failed}")
             STATUS["runs"] += 1
