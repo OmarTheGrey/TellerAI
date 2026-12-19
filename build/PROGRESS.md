@@ -132,3 +132,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [ ] Task 8: Scenario targets, revised once
 
 - First commit: `evals/targets.yaml` with the hand-off's opening targets and `tests/evals/test_targets.py`, before the baselines run. The one revision follows Task 7.
+
+### [x] Task 10: Review page
+
+- `src/teller/hosts/review.py` (`make review-labels`, compose service `review`): the 40 test transcripts, first 10 blind, the rest with the draft and its reason; saves reviewer, time and each change to the reviewer columns plus `results/judge/review_sessions.jsonl`. `src/teller/labels.py` (shared with `evals/review_status.py`): `status_sentence()` gives the report's wording from the file alone; `unrecorded_reviews()` catches reviewer columns filled without the page. Tests on sample data in `tests/hosts/test_review.py`. No person has reviewed the real labels.

@@ -125,3 +125,9 @@ heldout: dev-image ; docker compose run --rm -T -e TELLER_ALLOW_HELDOUT -e TELLE
 # Hash the dev cases, the τ-bench splits and the judge split into evals/splits/SPLITS.sha256.
 .PHONY: freeze
 freeze: dev-image ; $(DEV) uv run python -m evals.freeze
+# Fuzz suites (tests/fuzz): 1,000 argument sets per bank tool, 50 altered dev openings. Slow; not in check.
+.PHONY: check-fuzz
+check-fuzz: dev-image ; $(DEV) uv run pytest tests/fuzz -q -m slow
+# The label review page (src/teller/hosts/review.py) on http://127.0.0.1:$${REVIEW_PORT:-8010}.
+.PHONY: review-labels
+review-labels: dev-image ; docker compose run --rm --service-ports review
