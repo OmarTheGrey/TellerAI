@@ -727,3 +727,36 @@ claims:
     models:
       agent: openrouter/deepseek/deepseek-v4.1-flash
     model_mode: offline replay of live transcripts
+  - id: m4.retrieval.dense
+    sentence: On the 35 test queries, dense had recall at 5 of 0.97 [0.91, 1.00]
+    value: {"recall_at_1": 0.8857, "recall_at_5": 0.9714, "recall_at_10": 0.9714, "mrr": 0.9214, "latency_p95_ms": 922.7418, "cost_per_1000": 0.000185}
+    interval: {"recall_at_1": [0.7714, 0.9714], "recall_at_5": [0.9143, 1.0], "recall_at_10": [0.9143, 1.0], "mrr": [0.8357, 0.9857], "latency_p95_ms": [555.5192, 2583.626], "cost_per_1000": [0.000172, 0.000198]}
+    cases: the 35 test queries in evals/retrieval/queries.jsonl (checked independently, decision 138)
+    runs: 1
+    sources: [results/retrieval/dense.json, results/retrieval/choice.json]
+    computed: make retrieval-eval (evals/retrieval/run.py); 95% intervals from 10,000 resamples of the queries, seed 300
+    models:
+      embedding: baai/bge-m3
+    model_mode: live
+  - id: m4.retrieval.hybrid
+    sentence: On the 35 test queries, hybrid had recall at 5 of 0.91 [0.80, 1.00]
+    value: {"recall_at_1": 0.6857, "recall_at_5": 0.9143, "recall_at_10": 0.9143, "mrr": 0.7638, "latency_p95_ms": 9.5954, "cost_per_1000": 0.000185}
+    interval: {"recall_at_1": [0.5429, 0.8286], "recall_at_5": [0.8, 1.0], "recall_at_10": [0.8, 1.0], "mrr": [0.64, 0.881], "latency_p95_ms": [7.7161, 13.713], "cost_per_1000": [0.000172, 0.000198]}
+    cases: the 35 test queries in evals/retrieval/queries.jsonl (checked independently, decision 138)
+    runs: 1
+    sources: [results/retrieval/hybrid.json, results/retrieval/choice.json]
+    computed: make retrieval-eval (evals/retrieval/run.py); 95% intervals from 10,000 resamples of the queries, seed 300
+    models:
+      embedding: baai/bge-m3
+    model_mode: live
+  - id: m4.retrieval.hybrid_rerank
+    sentence: On the 35 test queries, hybrid_rerank had recall at 5 of 0.91 [0.80, 1.00]
+    value: {"recall_at_1": 0.8571, "recall_at_5": 0.9143, "recall_at_10": 0.9143, "mrr": 0.8857, "latency_p95_ms": 4605.7099, "cost_per_1000": 0.301842}
+    interval: {"recall_at_1": [0.7429, 0.9714], "recall_at_5": [0.8, 1.0], "recall_at_10": [0.8, 1.0], "mrr": [0.7857, 0.9714], "latency_p95_ms": [3239.5953, 5343.79], "cost_per_1000": [0.2595, 0.343963]}
+    cases: the 35 test queries in evals/retrieval/queries.jsonl (checked independently, decision 138)
+    runs: 1
+    sources: [results/retrieval/hybrid_rerank.json, results/retrieval/choice.json]
+    computed: make retrieval-eval (evals/retrieval/run.py); 95% intervals from 10,000 resamples of the queries, seed 300
+    models:
+      embedding: baai/bge-m3
+    model_mode: live

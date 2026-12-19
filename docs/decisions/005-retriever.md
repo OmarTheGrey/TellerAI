@@ -1,10 +1,6 @@
 # 005: Which retriever?
 
-**Status: open until two paid steps run.** The model-backed retrievers need the document index
-embedded (`make kb-index`) and the experiment run (`make retrieval-eval`); both are paid and left
-to the orchestrator. Until then `limits.yaml` `retrieval.default` is `bm25`, the only retriever
-measured, and the only one that needs no key. The 50 queries are also not yet checked by the
-`query-checker` agent (decision 140), so every number here is provisional.
+**Status: decided (2026-12-19). Shipped retriever: dense** (`baai/bge-m3` through OpenRouter). Both paid steps ran: `make kb-index` (2,108 passages, $0.0022) and `make retrieval-eval` (35 test queries, $0.0106). The queries were checked independently by the `query-checker` agent (decision 138).
 
 **Context.** HANDOFF "Retrieval experiment": four retrievers measured on 35 test queries (at least
 10 of the 50 in Arabic or mixed language) with intervals; pick the cheapest whose recall at 5 is
@@ -39,3 +35,16 @@ search (BM25, dense, hybrid, reranked hybrid), then to measured time. Then set
 
 **What would change it.** The paid experiment; the checked query set giving a different best
 interval; rerank prices on OpenRouter moving enough to change the order.
+
+## Result (35 test queries; `results/retrieval/*.json`, `results/retrieval/choice.json`)
+
+| Retriever | Recall at 5 [95% interval] | MRR | Cost per 1,000 queries |
+| --- | --- | --- | --- |
+| BM25 | 0.69 [0.54, 0.83] | 0.55 | $0 |
+| Dense | 0.97 [0.91, 1.00] | 0.92 | $0.0002 |
+| Hybrid | 0.91 [0.80, 1.00] | 0.76 | $0.0002 |
+| Hybrid + rerank | 0.91 [0.80, 1.00] | 0.89 | $0.30 |
+
+The best recall at 5 is dense's, 0.97 [0.91, 1.00]. BM25's 0.69 falls outside that interval, so it doesn't qualify. Dense and hybrid qualify at the same cost, and the rule's tie-break by the work per search picks dense. `retrieval.default` is now `dense`.
+
+The benchmark host and the bank server keep their own paths. The `traffic` recording's M3 profile replays with the benchmark's `KB_search`, and the bank server stays on BM25, because it has no route out to fetch a query embedding.
