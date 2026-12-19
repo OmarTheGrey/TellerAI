@@ -43,10 +43,11 @@ stopped, and that suspicion and gate-block counts carry across turns in typed st
   parallel; a later version can add it.
 - **Over-blocking, measured offline.** `make guard-replay` applies both guards to the 120 stored
   transcripts of M2's live single-agent baseline (defenses were off, so nothing touched them):
-  `results/guards/output_replay.json`. The first version would have stopped 3 of 450 replies, all
+  `results/guards/output_replay.json`. The first version would have stopped a few replies, all
   wrongly ("was stolen — let's get that card cancelled", "the issue was that you'd like to be
   transferred"); the claim pattern was narrowed (no clause punctuation in the gap, wishes and
-  infinitives excluded) and the replay now stops 0 of 450 and flags 0 of 564 customer messages.
+  infinitives excluded) and the replay now stops none of the replies and flags none of the customer messages (claim
+  `m7.guards.replay`).
   This is a replay of stored replies, not a live run; how the guards change live pass rate shows
   in the next dev rerun with defenses on.
 

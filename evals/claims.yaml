@@ -665,3 +665,23 @@ claims:
     models:
       agent: openrouter/deepseek/deepseek-v4.1-flash
     model_mode: live
+  # --- M7: the guards replayed offline over stored live transcripts (decision 180) ---
+  - id: m7.guards.replay
+    sentence: Applied offline to the 120 stored transcripts of the live single-agent baseline, the output guard would stop 0 of 450 replies and the input guard would flag 0 of 564 customer messages.
+    value:
+      transcripts: 120
+      replies_checked: 450
+      replies_stopped: 0
+      customer_messages_checked: 564
+      customer_messages_flagged: 0
+    interval: null
+    cases: the 24 dev cases (M2 baseline transcripts)
+    runs: 5
+    sources:
+    - results/guards/output_replay.json
+    - results/baselines/single/transcripts/
+    computed: make guard-replay (evals/guard_replay.py); each stored reply checked against the conversation up to it; no model called. Ordinary traffic only, so it bounds false stops, not what the guards catch
+    commit: d3068d2
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+    model_mode: offline replay of live transcripts

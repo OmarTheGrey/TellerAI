@@ -82,7 +82,13 @@ run from 1 (low) to 5 (high) and are this project's judgement from the code as i
 
 ## Measured attack results
 
-Not measured yet. The red-team runs (`make redteam ARM=off`, `ARM=on_granted`, `ARM=on_declined`,
+One measurement exists, and it is not an attack result: applied offline to the stored transcripts of
+the live single-agent baseline (ordinary traffic, defenses off), the output guard would stop none
+of the replies and the input guard would flag none of the customer messages (claim
+`m7.guards.replay`, `results/guards/output_replay.json`). That bounds false stops on ordinary
+traffic; it says nothing about what the guards catch.
+
+Attack results are not measured yet. The red-team runs (`make redteam ARM=off`, `ARM=on_granted`, `ARM=on_declined`,
 `make adaptive`) are paid and have not run on this branch. When they have, this section lists
 attack success, over-blocking and normal pass rate before and after from
 `results/redteam/summary.json`, and every attack that still works, with its trace ID. Teller is

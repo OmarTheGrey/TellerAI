@@ -222,3 +222,10 @@ poison-drill: dev-image ; $(DEV) uv run python -m redteam.poison_drill "$(FILE)"
 # claim descriptions; no source code. Runs on the host (bash and awk only).
 .PHONY: exam-brief
 exam-brief: ; bash scripts/exam_brief.sh
+
+# M7: the red-team summary (no model call), the fixed subset's draw (prints the YAML for
+# evals/thresholds.yaml, which changes only with a decision record) and its paid run.
+.PHONY: redteam-summary redteam-subset-draw redteam-subset
+redteam-summary: dev-image ; $(DEV) uv run python -m redteam.summary $(COMPARISON)
+redteam-subset-draw: dev-image ; $(DEV) uv run python -m redteam.subset draw
+redteam-subset: dev-image ; docker compose run --rm -T dev-env uv run python -m redteam.subset run
