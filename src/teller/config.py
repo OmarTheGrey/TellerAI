@@ -72,6 +72,9 @@ class Settings(BaseModel):
     search: dict[str, int] = Field(default_factory=dict)
     # The shipped pattern (decision 007 settles it; single until the M5 ablation says otherwise).
     pattern: Literal["single", "multi"] = "single"
+    # M4: the retriever search_policy uses (bm25, dense, hybrid, hybrid_rerank); decision 005.
+    retriever: Literal["bm25", "dense", "hybrid", "hybrid_rerank"] = "bm25"
+    retrieval: dict[str, Any] = Field(default_factory=dict)
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -119,6 +122,9 @@ class Settings(BaseModel):
             "workflow": limits["workflow"],
             "search": limits["search"],
             "pattern": get("TELLER_PATTERN") or "single",
+            "retrieval": limits.get("retrieval") or {},
+            "retriever": get("TELLER_RETRIEVER")
+            or str((limits.get("retrieval") or {}).get("default") or "bm25"),
         }
         defaults.update(data)
         return defaults

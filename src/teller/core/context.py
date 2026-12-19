@@ -167,7 +167,7 @@ def build_messages(
         content = str(m.get("content") or "")
         docs = parse_search(content) if name in SEARCH_TOOLS else None
         old = i < turn_start
-        if docs is not None:
+        if docs:  # an empty search ("[]") is shown as it came, so the model sees "no documents"
             raw_k = args.get("k")
             k = raw_k if isinstance(raw_k, int) else budget.default_k
             shown = v.brief_search(docs) if old else v.full_search(docs, max(1, k))

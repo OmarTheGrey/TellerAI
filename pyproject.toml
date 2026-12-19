@@ -19,6 +19,9 @@ dependencies = [
     "pyyaml>=6.0.2",
     # psycopg with its bundled libpq, for langgraph-checkpoint-postgres
     "psycopg[binary]>=3.2",
+    # Local embedding and reranker models on ONNX Runtime, no torch (M4; decision 141). The model
+    # files are downloaded when the dev image is built (docker/dev.Dockerfile), never at run time.
+    "fastembed==0.10.0",
 ]
 
 [dependency-groups]
@@ -67,5 +70,5 @@ strict = true
 
 [[tool.mypy.overrides]]
 # tau2-bench ships no type information.
-module = ["tau2", "tau2.*"]
+module = ["tau2", "tau2.*", "rank_bm25", "fastembed", "fastembed.*"]
 ignore_missing_imports = true

@@ -147,14 +147,18 @@ def recorded_settings(url: str, profile: dict[str, Any]) -> Any:
 def replay_cases(name: str, cases: list[Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Replay every case once from the set. Returns (conversations, misses)."""
     from evals.runner import ExperimentSpec, tau_converse
+    from teller.knowledge.search import KB_SEARCH as KB
 
     rec = RecordingSet(set_path(name))
     misses: list[dict[str, Any]] = []
     with serve(make_app(rec, misses=misses)) as url:
         settings = recorded_settings(url, rec.profile)
+        # A set recorded before M4 has no retriever in its profile, or "bm25 (KB_search)": its
+        # searches went to the benchmark's KB_search, and so must the replay's.
         spec = ExperimentSpec(experiment="replay", arm=name, cases=cases, runs=1,
                               pattern=str(rec.profile.get("pattern", "single")),
-                              model_mode="recorded", concurrency=len(cases))  # fmt: skip
+                              model_mode="recorded", concurrency=len(cases),
+                              retriever=str(rec.profile.get("retriever") or KB))  # fmt: skip
         converse = tau_converse(spec, settings)
         convs = converse(spec, [(c, 1) for c in cases])
     return convs, misses
@@ -170,7 +174,11 @@ def record_cases(name: str, cases: list[Any], row: str, profile: dict[str, Any])
         raise RuntimeError("OPENROUTER_API_KEY is not set")
     rec = RecordingSet(set_path(name))
     rec.entries.clear()
-    profile = {**profile, "models": {"single": live.model_for("single"),
+    from teller.knowledge.search import retriever_from_profile
+
+    retriever = retriever_from_profile(str(profile.get("retriever") or live.retriever))
+    profile = {**profile, "retriever": retriever,
+               "models": {"single": live.model_for("single"),
                                      "user_sim": live.model_for("user_sim"),
                                      "reader": live.model_for("reader")},
                "fallback_model": live.fallback_model}  # fmt: skip
@@ -181,7 +189,7 @@ def record_cases(name: str, cases: list[Any], row: str, profile: dict[str, Any])
         spec = ExperimentSpec(experiment="record", arm=name, cases=cases, runs=1,
                               pattern=str(profile["pattern"]), prompt_version=str(
                                   profile["prompt_version"]), budget_row=row,
-                              concurrency=4, model_mode="live")  # fmt: skip
+                              concurrency=4, model_mode="live", retriever=retriever)  # fmt: skip
         out = run_experiment(spec, converse=tau_converse(spec, settings))
     from evals.results import read_runs
 

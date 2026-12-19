@@ -212,3 +212,31 @@ Report: `build/parallel/M6-report.md`. Decisions 009, 160 to 168.
 - Unpaid part done (`make gate-rerun`, `make overblock`, `make fuzz-live`, offline fuzz). Paid runs `gate_rerun_m6`, `fuzz_live` wait.
 ### [ ] Task 8: Decision record 009, "Possible attack" alert, re-record, CI
 - 009 written with its generated table. Alert firing (needs M3's alert files and the stack), re-record and `make ci-push` wait.
+
+## M4 Retrieval and memory (plans/05-m4-retrieval-memory.md), parallel build on build/par-m4
+
+Built in a parallel worktree without subagents or paid calls; `build/parallel/M4-report.md` lists
+what is left for the orchestrator.
+
+### [x] Task 1: Query set with independent check (unpaid part)
+- `evals/retrieval/queries.jsonl` (50: 15 tune, 35 test, 12 Arabic or mixed), `spares.jsonl` (6), `check/queries.jsonl` (no key), `check/BRIEF.md`, `evals/retrieval/build.py` (`make query-prepare|query-check|query-agree`); decision 140. The query-checker run, `make query-agree` and `make freeze` are left for the orchestrator.
+
+### [x] Task 2: Four retrievers
+- `src/teller/knowledge/{corpus,retrievers,models,ingest,search}.py`; BM25 at parity with KB_search; local models via fastembed, baked by `docker/dev.Dockerfile` and `mcp_server/Dockerfile`; decisions 141, 142, 144.
+
+### [x] Task 3: Experiment and choice (provisional until the checker agrees)
+- `evals/retrieval/run.py` (`make retrieval-eval|retrieval-tune|retrieval-calibrate`); `results/retrieval/`; decision 005: dense chosen.
+
+### [x] Task 4: Document intake
+- `src/teller/knowledge/manifest.{py,json}`, `make kb-add|kb-review|kb-manifest|kb-index`, `ops/sql/002_kb.sql`.
+
+### [x] Task 5: Memory stores
+- `src/teller/memory/`, `ops/sql/003_memory.sql`, `tests/memory/` incl. `test_rls.sql`, `make memory-test` (`results/memory/memory_test.txt`); decisions 006, 145.
+
+### [x] Task 6: Citations
+- `src/teller/core/citations.py`, reply payload `citations`, `evals/citations.py`; decision 143.
+
+### [x] Task 7: Hosts use the chosen retriever
+- Benchmark host answers `search_policy`; bank server uses `Settings.retriever`; pre-M4 profiles keep KB_search.
+
+### [ ] Task 8: Re-record ci12, CI evidence (paid or remote: orchestrator)

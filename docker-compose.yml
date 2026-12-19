@@ -81,7 +81,7 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    mem_limit: 1g
+    mem_limit: 3g  # 1g until M4: the dense model runs here; peak about 2.1 GB (decision 144)
     cpus: 1.0
     pids_limit: 256
     healthcheck:
@@ -159,6 +159,27 @@ services:
     depends_on:
       init-secrets:
         condition: service_completed_successfully
+    networks: [back]
+
+  # A throwaway Postgres for the memory tests (make memory-test): no host port, no volume, data in
+  # memory, trust auth on the internal network only. Not started by `docker compose up` (profile).
+  pg-test:
+    # postgres:17.12-alpine3.25 -> sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    image: postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    profiles: [tools]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: teller_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./ops/sql:/sql:ro
+      - ./tests/memory:/memtests:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d teller_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
     networks: [back]
 
   lgtm:
@@ -307,7 +328,7 @@ services:
 
   # A throwaway Postgres for `make test-db` (approval and audit SQL, M6): one container, no host
   # port, no volume, removed after the run. Trust auth on its own internal network, so no password.
-  pg-test:
+  pg-gate-test:
     # postgres:17.12-alpine3.25 -> sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     image: postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     profiles: [tools]
@@ -331,14 +352,14 @@ services:
     profiles: [tools]
     working_dir: /work
     environment:
-      TELLER_TEST_PG_DSN: postgresql://postgres@pg-test:5432/postgres
+      TELLER_TEST_PG_DSN: postgresql://postgres@pg-gate-test:5432/postgres
     volumes:
       - .:/work
       - /dev/null:/work/.env:ro
       - dev-venv:/work/.venv
       - dev-uv-cache:/root/.cache/uv
     depends_on:
-      pg-test:
+      pg-gate-test:
         condition: service_healthy
     networks: [dbtest]
 

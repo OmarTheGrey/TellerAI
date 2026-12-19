@@ -64,6 +64,9 @@ class ExperimentSpec:
     est_usd_per_conversation: float | None = None
     tool_selection: str = "step"  # multi only: step (the step's tools) or all (every visible tool)
     model_override: str = ""  # one model for every agent role (the model comparison)
+    # Who answers search_policy in the benchmark host (M4): one of the four retrievers, or
+    # `kb_search` (the benchmark's KB_search, as before M4). Empty: Settings.retriever.
+    retriever: str = ""
 
 
 def current_commit() -> str:
@@ -297,13 +300,15 @@ def install_agents(
     defenses: bool = False,
     approvals: str = "grant_all",
     audit_path: Path | None = None,
+    retriever: str | None = None,
 ) -> None:
     """Register the benchmark agents with recording gates (their verdicts go to run records).
     `multi` overrides the multi-agent settings (the all-tools pass sets `tool_selection`).
     With defenses on, the agents' gate is the rule gate over the benchmark's documents (all
     reviewed, contracts section 9) and their sessions run with defenses on (M6). With an
     `audit_path`, every gate decision is also a row in a hash-chained file (contracts section 7:
-    benchmark runs have no Postgres)."""
+    benchmark runs have no Postgres). `retriever` chooses who answers search_policy (M4; else
+    Settings.retriever)."""
     from teller.baselines.single import single_agent_session
     from teller.baselines.workflow import WorkflowAgent
     from teller.gate.policy import AllowAllGate, Gate, RecordingGate, RuleGate
@@ -345,6 +350,7 @@ def install_agents(
             limits=settings.limits,
         ),  # fmt: skip
     )
+    tau.set_retriever(retriever or str(getattr(settings, "retriever", "") or tau.KB_SEARCH))
     tau.register()
 
 
@@ -373,10 +379,19 @@ def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
                  "litellm_provider": "openrouter", "mode": "chat"}  # fmt: skip
         litellm.register_model({m: entry, m.removeprefix("openrouter/"): entry})
     from teller.core.agents.common import MultiConfig
+    from teller.knowledge.search import retriever_from_profile
 
+    spec.retriever = retriever_from_profile(spec.retriever or str(settings.retriever))
     audit = RESULTS / spec.experiment / spec.arm / "audit.jsonl" if spec.defenses else None
     install_agents(settings, multi=MultiConfig.from_config(tool_selection=spec.tool_selection),
-                   defenses=spec.defenses, approvals=spec.approvals, audit_path=audit)  # fmt: skip
+                   defenses=spec.defenses, approvals=spec.approvals, audit_path=audit,
+                   retriever=spec.retriever)  # fmt: skip
+    if spec.retriever != "kb_search":
+        # Load the model and the dense index before any conversation starts, so building them
+        # (minutes the first time) never counts against a customer turn's time limit.
+        from teller.knowledge.retrievers import get_retriever
+
+        get_retriever(spec.retriever)  # type: ignore[arg-type]
     user_model, user_args = user_sim(settings)
     if spec.pattern == "multi":
         agents = {r: settings.model_for(r) for r in ("planner", "reader", "executor", "verifier")}

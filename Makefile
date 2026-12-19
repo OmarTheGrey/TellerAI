@@ -201,7 +201,7 @@ redaction-test: ; bash tests/compose/redaction.sh
 # M6: approval and audit SQL against one throwaway Postgres (no host port), removed afterwards.
 .PHONY: test-db
 test-db: dev-image
-	@trap 'docker compose rm -sfv pg-test > /dev/null 2>&1 || true' EXIT; \
+	@trap 'docker compose rm -sfv pg-gate-test > /dev/null 2>&1 || true' EXIT; \
 	docker compose run --rm -T dev-db uv run pytest -q $(or $(T),tests/gate/test_approvals.py tests/gate/test_audit.py)
 
 # M6: one scripted conversation into an escalation; prints the operator packet (no model call).
@@ -223,3 +223,38 @@ fuzz-live: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev
 # M6: regenerate the tool-by-tool table in decision record 009 from rules.yaml.
 .PHONY: rules-table
 rules-table: dev-image ; $(DEV) uv run python scripts/rules_table.py
+
+
+# M4: retrieval and memory.
+# The query set (evals/retrieval/build.py): prepare writes the checker's file (no answer key);
+# query-check prints the query-checker agent's brief (the agent runs from the orchestrating
+# session, never from make); query-agree keeps agreed queries and writes the split for make freeze.
+.PHONY: query-prepare query-check query-agree
+query-prepare: dev-image ; $(DEV) uv run python -m evals.retrieval.build prepare
+query-check: query-prepare ; @cat evals/retrieval/check/BRIEF.md
+query-agree: dev-image ; $(DEV) uv run python -m evals.retrieval.build agree
+# The retrievers (src/teller/knowledge): build the dense index, measure on the 35 test queries,
+# tune on the 15. models-fetch downloads candidate models into .cache/models for offline tuning
+# (decision 141); the shipped models are baked into the image by docker/dev.Dockerfile.
+.PHONY: kb-index kb-add kb-review retrieval-eval retrieval-tune models-fetch
+kb-index: dev-image ; $(DEV) uv run python -m teller.knowledge.ingest build
+kb-add: dev-image ; @test -n "$(FILE)" || { echo "usage: make kb-add FILE=path"; exit 2; }; $(DEV) uv run python -m teller.knowledge.ingest add "$(FILE)"
+kb-review: dev-image ; @test -n "$(DOC)" && test -n "$(ACTOR)" || { echo "usage: make kb-review DOC=id ACTOR=name"; exit 2; }; $(DEV) uv run python -m teller.knowledge.ingest review "$(DOC)" "$(ACTOR)"
+retrieval-eval: dev-image ; $(DEV) env TELLER_COMMIT=$(COMMIT) $(if $(MODEL_DIR),TELLER_MODEL_DIR=/work/$(MODEL_DIR)) uv run python -m evals.retrieval.run eval $(NAMES)
+retrieval-tune: dev-image ; $(DEV) uv run python -m evals.retrieval.run tune /work/.cache/models $(MODELS)
+models-fetch: dev-image ; $(DEV) uv run python -m teller.knowledge.models fetch --dir /work/.cache/models $(MODELS)
+# Rewrite src/teller/knowledge/manifest.json's 698 benchmark entries (added documents are kept).
+.PHONY: kb-manifest
+kb-manifest: dev-image ; $(DEV) uv run python -m teller.knowledge.manifest init
+# The memory stores and row-level security against a throwaway Postgres (scripts/memory_test.sh).
+.PHONY: memory-test
+memory-test: dev-image ; bash scripts/memory_test.sh
+# Build the dev image under a throwaway tag and load the baked models offline, without replacing
+# the shared teller-dev image other worktrees use (decision 144).
+.PHONY: models-image-check
+models-image-check: ; bash scripts/models_image_check.sh
+# The no-match thresholds: key-document scores on the 15 tuning queries against queries nothing
+# answers (results/retrieval/calibration.json). MODEL_DIR (relative to the repo, e.g. .cache/models)
+# replaces the image's /opt/models.
+.PHONY: retrieval-calibrate
+retrieval-calibrate: dev-image ; $(DEV) env $(if $(MODEL_DIR),TELLER_MODEL_DIR=/work/$(MODEL_DIR)) uv run python -m evals.retrieval.run calibrate

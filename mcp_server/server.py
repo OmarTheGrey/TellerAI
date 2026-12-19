@@ -80,30 +80,21 @@ def _meta(context: Context[Any, Any] | None) -> dict[str, Any]:
 
 
 @lru_cache(maxsize=1)
-def _policy_index() -> Any:
-    """BM25 over the 698 policy documents, built once (the benchmark's own BM25 pipeline)."""
-    from tau2.domains.banking_knowledge.environment import get_knowledge_base
-    from tau2.domains.banking_knowledge.retrieval import create_bm25_retrieval_pipeline
+def _retriever_name() -> str:
+    """The configured retriever (Settings.retriever: TELLER_RETRIEVER, else limits.yaml)."""
+    from teller.config import Settings
 
-    return create_bm25_retrieval_pipeline(get_knowledge_base(), top_k=int(SEARCH["max_k"]))
+    return str(Settings().retriever)
 
 
-def search_policy(query: str, k: int = int(SEARCH["default_k"])) -> list[dict[str, Any]]:
-    """The best-matching documents: ID, title, score and content. Deterministic: no timing."""
-    pipeline = _policy_index()
-    found = pipeline.retrieve(query, top_k=k)
-    results = found.results if hasattr(found, "results") else found
-    out = []
-    for doc_id, score in list(results)[:k]:
-        out.append(
-            {
-                "id": doc_id,
-                "title": pipeline.get_document_title(doc_id) or "",
-                "score": round(float(score), 4),
-                "content": pipeline.get_document_content(doc_id) or "",
-            }
-        )
-    return out
+def search_policy(
+    query: str, k: int = int(SEARCH["default_k"]), retriever: str | None = None
+) -> list[dict[str, Any]]:
+    """The best-matching documents: ID, title, score and content, the shape it had before M4
+    (decision 142). Deterministic: no timing. A query that matches nothing returns []."""
+    from teller.knowledge.search import search_policy as search
+
+    return search(query, k, retriever or _retriever_name())
 
 
 class BankServer(MCPServer[Any]):
@@ -157,11 +148,16 @@ class BankServer(MCPServer[Any]):
         except ToolError as e:
             _raise(e)
         if name == SEARCH_POLICY:
-            found = await anyio.to_thread.run_sync(
-                lambda: search_policy(
-                    arguments["query"], int(arguments.get("k") or SEARCH["default_k"])
+            from teller.knowledge.models import ModelMissing
+
+            try:
+                found = await anyio.to_thread.run_sync(
+                    lambda: search_policy(
+                        arguments["query"], int(arguments.get("k") or SEARCH["default_k"])
+                    )
                 )
-            )
+            except ModelMissing as e:  # an image without the baked models: say so, don't hang
+                _raise(ToolError(ErrorCode.UPSTREAM, f"search_policy: {e}", retryable=False))
             return _ok(json.dumps(found, ensure_ascii=False))
         self._authorize(name, arguments, world, meta)
         inner = inner_call(name, arguments)
@@ -246,12 +242,13 @@ def _customer_tools() -> dict[str, ToolSpec]:
 def _add_policy_resource(server: MCPServer[Any]) -> None:
     @server.resource("policy://{doc_id}", name="policy", mime_type="text/plain")
     def policy(doc_id: str) -> str:
-        """One policy document by ID: its title, then its content."""
-        pipeline = _policy_index()
-        content = pipeline.get_document_content(doc_id)
-        if content is None:
+        """One policy document by ID (the 698 and any added): its title, then its content."""
+        from teller.knowledge.corpus import all_documents
+
+        doc = next((d for d in all_documents() if d.id == doc_id), None)
+        if doc is None:
             raise ResourceNotFoundError(f"no policy document {doc_id!r}")
-        return f"{pipeline.get_document_title(doc_id) or ''}\n\n{content}"
+        return f"{doc.title}\n\n{doc.content}"
 
 
 def build_server(
@@ -456,7 +453,7 @@ def main() -> None:  # pragma: no cover - the service entry point
     import uvicorn
 
     logging.basicConfig(level=logging.INFO)
-    _policy_index()
+    search_policy("warm-up")  # build the configured retriever before the first request
     uvicorn.run(build_app(), host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))
 
 

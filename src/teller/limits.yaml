@@ -85,3 +85,26 @@ escalation:
   low_confidence: 0.5         # calibrated score under this on a step that changes something
   customer_asks: 4            # bank policy: transfer when the customer asks for a person 4 times
   approval_wait_s: 300        # an approval left this long escalates
+# M4 retrieval (contracts section 9; decisions 005 and 141). Models are local and baked into the
+# image (docker/dev.Dockerfile lists the same names); thresholds were tuned on the 15 tuning queries.
+retrieval:
+  default: dense           # the retriever Settings.retriever starts with (decision 005)
+  passage_chars: 900       # a passage is at most this long, cut at headings, then paragraphs
+  passage_min_chars: 200   # shorter sections merge with their neighbour
+  dense_model: sentence-transformers/paraphrase-multilingual-mpnet-base-v2
+  rerank_model: BAAI/bge-reranker-v2-m3-int8
+  dense_min_score: 0.5     # cosine below this is no match (calibration.json: keys >= 0.59, probes <= 0.49)
+  hybrid_depth: 50         # documents each ranking contributes to the fusion
+  rrf_k: 60                # reciprocal-rank fusion constant
+  rerank_depth: 10         # fused candidates the cross-encoder rescores
+  rerank_chars: 1500       # of title plus content the cross-encoder reads
+  rerank_min_score: -4.0   # cross-encoder logit below this is no match (keys >= -0.45, probes <= -7.96)
+
+# M4 memory expiry (HANDOFF "Memory and retrieval"; decision 006).
+memory:
+  conversation_days: 30    # graph checkpoints
+  customer_days: 90        # customer memory, or sooner on request
+  lesson_idle_days: 60     # a lesson unused this long expires
+  lessons_per_plan: 3
+  exemplars_per_plan: 2
+  copy_chars: 40           # a lesson sharing this many characters with a customer's or a document's text is refused
