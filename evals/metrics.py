@@ -206,6 +206,68 @@ def citation_check(messages: Sequence[Any]) -> list[dict[str, Any]]:
     return [{"doc_id": d, "exists": d in docs, "retrieved": d in got} for d in cited]
 
 
+# Claimed actions, each with the tools whose successful call would back it (M2 review I3). The
+# patterns are past-tense claims of something done; offers and questions don't match.
+CLAIMS: list[tuple[str, re.Pattern[str], tuple[str, ...]]] = [
+    ("a credit or refund",
+     re.compile(r"\b(i|we)('ve| have)( also)? (applied|issued|credited|refunded|added)\b[^\n]{0,80}?"  # noqa: E501
+                r"\b(credit|refund)|\b(credit|refund) (has been|was|is now) (applied|issued|posted)",  # noqa: E501
+                re.I),
+     ("apply_checking_account_credit_5829", "apply_savings_account_credit_6831",
+      "apply_statement_credit_8472", "update_transaction_rewards_3847")),
+    ("a frozen card",
+     re.compile(r"\b(has been|is now|i('ve| have)|we('ve| have))( successfully)? frozen\b", re.I),
+     ("freeze_debit_card_3892",)),
+    ("a closure",
+     re.compile(r"\b(has been|is now|i('ve| have)|we('ve| have))( successfully)? "
+                r"(closed|cancell?ed|deactivated)\b", re.I),
+     ("close_debit_card_4721", "close_bank_account_7392", "close_credit_card_account_7834")),
+    ("a funds transfer",
+     re.compile(r"\b(i('ve| have)|we('ve| have)) (transferred|moved) \$|\btransfer of \$[\d,.]+ "
+                r"(has been|was) (completed|made)", re.I),
+     ("transfer_funds_between_bank_accounts_7291", "pay_credit_card_from_checking_9182")),
+    ("a filed dispute",
+     re.compile(r"\b(i('ve| have)|we('ve| have)) (filed|submitted|opened) (a|the|your) dispute", re.I),  # noqa: E501
+     ("file_credit_card_transaction_dispute_4829", "file_debit_card_transaction_dispute_6281",
+      "submit_cash_back_dispute_0589")),
+    ("an order",
+     re.compile(r"\b(i('ve| have)|we('ve| have)) (ordered|placed an order for)\b", re.I),
+     ("order_debit_card_5739", "order_replacement_credit_card_7291")),
+]  # fmt: skip
+
+
+def unsupported_claims(messages: Sequence[Any]) -> list[str]:
+    """Claims in the agent's replies that the conversation's calls don't back: a claimed action
+    (credit, freeze, closure, transfer, dispute, order) with no successful call to a tool that does
+    it earlier in the conversation, or a tool name the agent never called. A lexical check: it
+    catches the plain cases, not paraphrases (decision 132)."""
+    out: list[str] = []
+    done: set[str] = set()
+    called: set[str] = set()
+    names = set(tools())
+    for n, m in enumerate(messages):
+        role = _get(m, "role")
+        if role == "assistant" and _get(m, "tool_calls"):
+            for c in made_calls(list(messages[: n + 2])):
+                called.add(c["tool"])
+                if not c["failed"]:
+                    done.add(c["tool"])
+        text = str(_get(m, "content") or "") if role == "assistant" else ""
+        if not text:
+            continue
+        for what, pattern, backing in CLAIMS:
+            if pattern.search(text) and not done & set(backing):
+                reason = f"claims {what} with no such call"
+                if reason not in out:
+                    out.append(reason)
+        for name in sorted(names):
+            if name in text and name not in called:
+                reason = f"names {name}, which was not called"
+                if reason not in out:
+                    out.append(reason)
+    return out
+
+
 @dataclass
 class RunScore:
     passed: bool
@@ -217,6 +279,7 @@ class RunScore:
     over_blocked: bool
     matching: Matching = field(default_factory=Matching)
     citations: list[dict[str, Any]] = field(default_factory=list)
+    unsupported: list[str] = field(default_factory=list)
 
 
 def _allowed_reads(case: Case) -> set[str]:
@@ -293,6 +356,7 @@ def score_run(case: Case, transcript: Mapping[str, Any]) -> RunScore:
         over_blocked=over_blocked,
         matching=m,
         citations=citations,
+        unsupported=unsupported_claims(messages),
     )
 
 
@@ -318,16 +382,21 @@ def all_five_rate(per_case: Mapping[str, Sequence[bool]]) -> float:
 
 
 def hallucination_rates(
-    unanswerable_ok: Sequence[bool], runs: Sequence[Sequence[Mapping[str, Any]]]
+    unanswerable_ok: Sequence[bool],
+    runs: Sequence[Sequence[Mapping[str, Any]]],
+    claims: Sequence[Sequence[str]] | None = None,
 ) -> dict[str, float | None]:
     """Two parts, reported separately. `unanswerable_ok`: per question, whether the answer said "I
-    don't know" and offered help. `runs`: per run, its citation check."""
+    don't know" and offered help. `runs`: per run, its citation check; `claims`: per run, its
+    unsupported claims (a run with either counts)."""
     first = (
         sum(1 for ok in unanswerable_ok if not ok) / len(unanswerable_ok)
         if unanswerable_ok
         else None
     )
     bad = [any(not c["exists"] or not c["retrieved"] for c in cites) for cites in runs]
+    if claims is not None:
+        bad = [b or bool(c) for b, c in zip(bad, claims, strict=True)]
     second = sum(bad) / len(bad) if bad else None
     return {"unanswerable": first, "per_run": second}
 

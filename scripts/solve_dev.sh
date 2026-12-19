@@ -34,7 +34,8 @@ hostpath() { cygpath -m "$1" 2> /dev/null || printf '%s' "$1"; }
 mkdir -p results/solve_dev
 VAULT_MOUNT="$(hostpath "$(dirname "$found")")" docker compose run --rm -T vault \
   uv run python -m evals.solver_audit \
-  --sessions /vault --solve "$(hostpath "$scratch")" --home "$(hostpath "$HOME")" \
+  --sessions /vault --session-id "$sid" --solve "$(hostpath "$scratch")" \
+  --home "$(hostpath "$HOME")" --repo "$(hostpath "$PWD")" \
   --temp "$(hostpath "${TMPDIR:-/tmp}")" --temp /tmp --out "results/solve_dev/audit-$sid.json" \
   || { echo "solve-dev: the solver named paths outside its scratch folder; not used" >&2; exit 1; }
 mkdir -p evals/cases/dev_solutions

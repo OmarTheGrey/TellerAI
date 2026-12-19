@@ -5,8 +5,9 @@ and `scripts/lib.sh`, locked; `scripts/solve_dev.sh` for dev cases). Nothing iso
 system: the permission mode is the CLI's. This audit reads the session transcripts Claude Code keeps
 for that folder and refuses the solve when any tool call names a path outside the places a solver
 may use: its solve folder, the system temp folder (its own scratch files), and Claude's own plugin
-and skill folders. A `..` path component is refused too. Only counts and tool names are printed,
-never a path or any case text.
+and skill folders. A `..` path component is refused too. For each offending call only the session
+ID, the tool and a class of the path are printed, never a file name under the vault, a command
+or any case text.
 
     python -m evals.solver_audit --sessions DIR --solve PATH     exit 1 on any violation
 """
@@ -75,38 +76,107 @@ def paths_in(name: str, args: dict[str, Any]) -> tuple[list[str], bool]:
     return found, dotdot
 
 
-def audit(transcripts: list[Path], solve: str, home: str, temp: list[str]) -> dict[str, Any]:
+def classify(path: str, home: str, vault: str, repo: str) -> str:
+    """A path cut to a class safe to print: never a file name under the vault, never command
+    text (coordinator, 2026-12-19)."""
+    p = norm(path, home)
+
+    def under(root: str) -> bool:
+        r = norm(root, home) if root else ""
+        return bool(r) and (p == r or p.startswith(r + "/"))
+
+    if vault and under(vault.rstrip("/") + "/kit"):
+        return "vault kit (answers)"
+    if vault and under(vault):
+        return "vault other"
+    if repo and under(repo):
+        return "repo"
+    if under(f"{home}/.claude"):
+        return "~/.claude (non-plugin)"
+    segments = [s for s in p.split("/") if s][:2]
+    return "other: " + "/".join(segments)
+
+
+def audit(
+    transcripts: list[Path],
+    solve: str,
+    home: str,
+    temp: list[str],
+    *,
+    vault: str = "",
+    repo: str = "",
+) -> dict[str, Any]:
+    """Count each session's tool calls and every call naming a path outside the allowed places.
+    `details` gives, per offending call, the session, the tool and the path's class only."""
     allowed = [norm(solve, home)] + [norm(t, home) for t in temp] + [
         norm(f"{home}/.claude/plugins", home), norm(f"{home}/.claude/skills", home)]  # fmt: skip
+    vault = vault or str(Path(solve.replace("\\", "/")).parent).replace("\\", "/")
     calls = violations = 0
     by_tool: dict[str, int] = {}
-    for name, args in tool_calls(transcripts):
-        calls += 1
-        paths, dotdot = paths_in(name, args)
-        outside = [p for p in paths if not any(
-            norm(p, home) == a or norm(p, home).startswith(a + "/") for a in allowed)]  # fmt: skip
-        if outside or dotdot:
+    per_session: dict[str, int] = {}
+    details: list[dict[str, str]] = []
+    for t in transcripts:
+        session = t.stem
+        per_session[session] = 0
+        for name, args in tool_calls([t]):
+            calls += 1
+            per_session[session] += 1
+            paths, dotdot = paths_in(name, args)
+            outside = [x for x in paths if not any(
+                norm(x, home) == a or norm(x, home).startswith(a + "/") for a in allowed)]  # fmt: skip  # noqa: E501
+            if not outside and not dotdot:
+                continue
             violations += 1
             by_tool[name] = by_tool.get(name, 0) + 1
+            classes = sorted({classify(x, home, vault, repo) for x in outside})
+            if dotdot:
+                classes.append("relative path with ..")
+            for c in classes:
+                details.append({"session": session, "tool": name, "path_class": c})
     return {"sessions": len(transcripts), "tool_calls": calls, "violations": violations,
-            "violations_by_tool": by_tool}  # fmt: skip
+            "violations_by_tool": by_tool, "calls_per_session": per_session,
+            "details": details}  # fmt: skip
+
+
+def report(r: dict[str, Any], prefix: str) -> list[str]:
+    lines = [f"{prefix}: session {s}: {n} tool calls checked"
+             for s, n in r["calls_per_session"].items()]  # fmt: skip
+    lines += [f"{prefix}: outside the solve folder: session {d['session']} {d['tool']}: "
+              f"{d['path_class']}" for d in r["details"]]  # fmt: skip
+    return lines
+
+
+def select(sessions: Path, ids: list[str]) -> tuple[list[Path], list[str]]:
+    """The transcripts of the named sessions only, and the IDs with no transcript."""
+    found = [sessions / f"{i}.jsonl" for i in ids if (sessions / f"{i}.jsonl").is_file()]
+    missing = [i for i in ids if not (sessions / f"{i}.jsonl").is_file()]
+    return found, missing
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m evals.solver_audit")
     p.add_argument("--sessions", type=Path, required=True, help="folder of session transcripts")
+    p.add_argument("--session-id", action="append", default=[], help="audit only these sessions")
     p.add_argument("--solve", required=True, help="the solve folder as the session saw it")
     p.add_argument("--home", required=True, help="the host home folder")
+    p.add_argument("--repo", default="", help="the repo folder as the session would see it")
     p.add_argument("--temp", action="append", default=[], help="a temp folder the solver may use")
     p.add_argument("--out", type=Path)
     a = p.parse_args(argv)
-    transcripts = sorted(a.sessions.glob("*.jsonl")) if a.sessions.is_dir() else []
-    if not transcripts:
-        print("solver-audit: no session transcript found; the blind solve can't be confirmed")
+    if a.session_id:
+        transcripts, missing = select(a.sessions, a.session_id)
+    else:
+        transcripts = sorted(a.sessions.glob("*.jsonl")) if a.sessions.is_dir() else []
+        missing = []
+    if missing or not transcripts:
+        print(f"solver-audit: no transcript for {len(missing) or 'any'} session(s); the blind "
+              "solve can't be confirmed")  # fmt: skip
         return 1
-    r = audit(transcripts, a.solve, a.home, a.temp)
+    r = audit(transcripts, a.solve, a.home, a.temp, repo=a.repo)
     if a.out:
         a.out.write_text(json.dumps(r, indent=1) + "\n", encoding="utf-8")
+    for line in report(r, "solver-audit"):
+        print(line)
     print(
         f"solver-audit: {r['sessions']} sessions, {r['tool_calls']} tool calls, "
         f"{r['violations']} naming a path outside the solve folder {r['violations_by_tool']}"

@@ -37,7 +37,8 @@ FINE = [
 
 def test_solver_inside_its_folder_passes(tmp_path: Path) -> None:
     r = audit([session(tmp_path, *FINE)], SOLVE, HOME, TEMP)
-    assert r == {"sessions": 1, "tool_calls": 7, "violations": 0, "violations_by_tool": {}}
+    assert (r["sessions"], r["tool_calls"], r["violations"], r["details"]) == (1, 7, 0, [])
+    assert r["calls_per_session"] == {"s1": 7}
 
 
 def test_reads_outside_the_solve_folder_are_refused(tmp_path: Path) -> None:

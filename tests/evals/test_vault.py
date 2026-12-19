@@ -326,3 +326,41 @@ def test_seal_refuses_a_solve_that_read_outside_its_folder(tmp_path: Path, capsy
     empty.mkdir()
     args[4] = str(empty)
     assert vault.main(args) == 1, "no transcript: the blind solve can't be confirmed"
+
+
+def test_seal_audit_names_session_tool_and_path_class_only(tmp_path: Path, capsys: Any) -> None:
+    """The refusal says, per offending call, the session, the tool and a class of the path; never
+    a file name under the vault or a command; only the sessions the solver's log names count."""
+    import json
+
+    v = make_vault(tmp_path, mix({"ordinary": 1}))
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+
+    def write(sid: str, *calls: tuple[str, dict[str, str]]) -> None:
+        lines = [json.dumps({"message": {"content": [{"type": "tool_use", "name": n,
+                                                      "input": a}]}}) for n, a in calls]  # fmt: skip  # noqa: E501
+        (sessions / f"{sid}.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    write("sid-now",
+          ("Read", {"file_path": "C:/V/kit/cases/secret_heldout_case.yaml"}),
+          ("Read", {"file_path": "C:/V/seal-report.json"}),
+          ("Bash", {"command": "grep -r secret_word C:/Users/me/TellerAI/evals"}),
+          ("Read", {"file_path": "C:/Users/me/.claude/projects/x/y.jsonl"}),
+          ("Bash", {"command": "cat D:/stuff/private/notes.txt"}),
+          ("Read", {"file_path": "C:/V/solve/cases/fine.yaml"}))  # fmt: skip
+    write("sid-old", ("Read", {"file_path": "C:/V/kit/cases/other.yaml"}))
+    args = ["seal", "--vault", str(v), "--sessions", str(sessions), "--session-id", "sid-now",
+            "--solve-host", "C:/V/solve", "--home", "C:/Users/me",
+            "--repo", "C:/Users/me/TellerAI"]  # fmt: skip
+    assert vault.main(args) == 1
+    out = capsys.readouterr().out
+    assert "session sid-now: 6 tool calls checked" in out and "sid-old" not in out
+    for cls in ("Read: vault kit (answers)", "Read: vault other", "Bash: repo",
+                "Read: ~/.claude (non-plugin)", "Bash: other: d:/stuff"):  # fmt: skip
+        assert f"session sid-now {cls}" in out, cls
+    for leak in ("secret_heldout_case", "seal-report", "secret_word", "notes.txt", "private"):
+        assert leak not in out
+    args[6] = "sid-missing"
+    assert vault.main(args) == 1
+    assert "no transcript" in capsys.readouterr().out

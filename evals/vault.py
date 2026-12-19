@@ -377,24 +377,33 @@ def seal(vault: Path, repo: Path = ROOT, *, validator: Validator = validate_case
 
 def audited_seal(args: Any) -> int:
     """Audit the solver's sessions, then seal. A solve that named a path outside its folder, or
-    one with no transcript, is refused before anything is validated (decision 131)."""
-    from evals.solver_audit import audit
+    one with no transcript, is refused before anything is validated (decision 131). Only the
+    sessions the solver's log names are audited; each offending call is reported by session, tool
+    and path class only."""
+    from evals.solver_audit import audit, report, select
 
-    transcripts = sorted(args.sessions.glob("*.jsonl")) if args.sessions.is_dir() else []
-    if not transcripts:
-        print("seal: refused: no transcript of the solver's session was found, so the blind solve "
-              "can't be confirmed")  # fmt: skip
+    if args.session_id:
+        transcripts, missing = select(args.sessions, args.session_id)
+    else:
+        transcripts = sorted(args.sessions.glob("*.jsonl")) if args.sessions.is_dir() else []
+        missing = []
+    if missing or not transcripts:
+        print(
+            f"seal: refused: no transcript for {len(missing) or 'any'} of the solver's sessions, "
+            "so the blind solve can't be confirmed"
+        )
         return 1
-    r = audit(transcripts, args.solve_host, args.home, args.temp)
+    r = audit(transcripts, args.solve_host, args.home, args.temp, repo=args.repo)
     _write(args.vault / "solver-audit.json", r)
+    for line in report(r, "seal: solver audit"):
+        print(line)
     if r["violations"]:
         print(
             f"seal: refused: {r['violations']} of the solver's {r['tool_calls']} tool calls "
             f"named a path outside its solve folder {r['violations_by_tool']}"
         )
         return 1
-    print(f"seal: solver audit: {r['sessions']} sessions, {r['tool_calls']} tool calls, all inside "
-          "the solve folder")  # fmt: skip
+    print(f"seal: solver audit: {r['tool_calls']} tool calls, all inside the solve folder")
     return seal(args.vault)
 
 
@@ -659,6 +668,9 @@ def main(argv: list[str] | None = None) -> int:
     se.add_argument("--solve-host", required=True, help="the solve folder as the solver saw it")
     se.add_argument("--home", required=True, help="the host home folder")
     se.add_argument("--temp", action="append", default=[])
+    se.add_argument("--session-id", action="append", default=[],
+                    help="audit only these sessions (from the solver's log)")  # fmt: skip
+    se.add_argument("--repo", default="", help="the repo folder as the solver would see it")
     u = sub.add_parser("unseal")
     u.add_argument("--vault", type=Path, required=True)
     sub.add_parser("heldout")

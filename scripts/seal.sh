@@ -13,16 +13,21 @@ case "$dir" in /*|?:*) ;; *) dir="$PWD/$dir" ;; esac
 dir="${dir%/}"
 projects="${CLAUDE_PROJECTS:-$HOME/.claude/projects}"
 log="$dir/solve/build/logs/case-solver.json"
-sid=""
-if [ -f "$log" ]; then sid="$(jq -rs 'last | .session_id // empty' < "$log" 2> /dev/null | tr -d '\r' || true)"; fi
+# Only the sessions the current log names are audited (a log may hold several JSON objects).
+sids=""
+if [ -f "$log" ]; then
+  sids="$(jq -rs '.[] | .session_id // empty' < "$log" 2> /dev/null | tr -d '\r' || true)"
+fi
 sessions="$PWD/build/logs/no-session"
 mkdir -p "$sessions"
-if [ -n "$sid" ]; then
+ids=()
+for sid in $sids; do
+  ids+=(--session-id "$sid")
   found="$(find "$projects" -maxdepth 2 -name "$sid.jsonl" 2> /dev/null | head -1)"
   [ -n "$found" ] && sessions="$(cd "$(dirname "$found")" && pwd)"
-fi
+done
 tmp="$(hostpath "${TMPDIR:-/tmp}")"
 VAULT_MOUNT="$(hostpath "$dir")" SESSION_MOUNT="$(hostpath "$sessions")" \
   docker compose run --rm -T vault uv run python -m evals.vault seal --vault /vault \
     --sessions /session --solve-host "$(hostpath "$dir/solve")" --home "$(hostpath "$HOME")" \
-    --temp "$tmp" --temp /tmp
+    --temp "$tmp" --temp /tmp --repo "$(hostpath "$PWD")" "${ids[@]}"
