@@ -197,14 +197,19 @@ def _agent_class() -> Any:
 
 
 def _strip(message: Any) -> Any:
-    """Tool results come back with the session prefix on their IDs; the core knows them without."""
+    """Tool results come back with the session prefix on their IDs; the core knows them without.
+    Copies are handed on: the benchmark keeps the originals in its history and checks their IDs."""
     from tau2.data_model.message import MultiToolMessage, ToolMessage
 
+    def plain(tm: Any) -> Any:
+        return tm.model_copy(update={"id": tm.id.split(SEP, 1)[-1]})
+
     if isinstance(message, MultiToolMessage):
-        for tm in message.tool_messages:
-            tm.id = tm.id.split(SEP, 1)[-1]
-    elif isinstance(message, ToolMessage):
-        message.id = message.id.split(SEP, 1)[-1]
+        return message.model_copy(
+            update={"tool_messages": [plain(tm) for tm in message.tool_messages]}
+        )
+    if isinstance(message, ToolMessage):
+        return plain(message)
     return message
 
 
