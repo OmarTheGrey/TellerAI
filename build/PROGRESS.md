@@ -128,3 +128,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [x] Task 11: Freeze
 
 - `evals/freeze.py`, `make freeze`: dev cases, τ splits (and the judge split once it exists) hashed into `evals/splits/SPLITS.sha256`, held-out lines kept; dev rows of `evals/cases/index.csv`. `tests/evals/test_freeze.py::test_repo_matches_splits` runs in `make check`, so CI fails on a changed frozen file. Re-run after the judge split is written (Task 9).
+
+### [ ] Task 8: Scenario targets, revised once
+
+- First commit: `evals/targets.yaml` with the hand-off's opening targets and `tests/evals/test_targets.py`, before the baselines run. The one revision follows Task 7.
