@@ -121,7 +121,7 @@ solver-kit: dev-image
 	VAULT_MOUNT="$(call hostpath,$(dir $(call strip_slash,$(DIR))))" FROM_MOUNT="$(call hostpath,$(dir $(call strip_slash,$(FROM))))" $(VAULT_RUN) solver-kit --from "/from/$(notdir $(call strip_slash,$(FROM)))" --dir "/vault/$(notdir $(call strip_slash,$(DIR)))"
 seal: dev-image
 	@test -n "$(DIR)" || { echo "usage: make seal DIR=<vault>"; exit 2; }
-	VAULT_MOUNT="$(call hostpath,$(call strip_slash,$(DIR)))" $(VAULT_RUN) seal --vault /vault
+	bash scripts/seal.sh "$(call strip_slash,$(DIR))"
 unseal: dev-image
 	@test -n "$(DIR)" || { echo "usage: make unseal DIR=<vault>"; exit 2; }
 	VAULT_MOUNT="$(call hostpath,$(call strip_slash,$(DIR)))" $(VAULT_RUN) unseal --vault /vault

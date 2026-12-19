@@ -24,6 +24,19 @@ echo "solve-dev: solving $(ls "$scratch"/cases | wc -l) cases on $SOLVER_MODEL i
     --max-budget-usd "$BUDGET" --model "$SOLVER_MODEL" \
     --output-format json > "$log" ) || { echo "solve-dev: the solver session failed (see $log)" >&2; exit 1; }
 [ "$(jq -rs 'last | .is_error' < "$log" | tr -d '\r')" = "false" ] || { echo "solve-dev: the solver session reported an error (see $log)" >&2; exit 1; }
+# The session ran with the CLI's permissions, not in a sandbox: audit its tool calls before using
+# its solutions. Any path outside the scratch folder (other than temp and Claude's plugins) refuses
+# the solve (decision 131).
+sid="$(jq -rs 'last | .session_id // empty' < "$log" | tr -d '\r')"
+found="$(find "$HOME/.claude/projects" -maxdepth 2 -name "$sid.jsonl" 2> /dev/null | head -1)"
+[ -n "$found" ] || { echo "solve-dev: the solver's session transcript wasn't found; not used" >&2; exit 1; }
+hostpath() { cygpath -m "$1" 2> /dev/null || printf '%s' "$1"; }
+mkdir -p results/solve_dev
+VAULT_MOUNT="$(hostpath "$(dirname "$found")")" docker compose run --rm -T vault \
+  uv run python -m evals.solver_audit \
+  --sessions /vault --solve "$(hostpath "$scratch")" --home "$(hostpath "$HOME")" \
+  --temp "$(hostpath "${TMPDIR:-/tmp}")" --temp /tmp --out "results/solve_dev/audit-$sid.json" \
+  || { echo "solve-dev: the solver named paths outside its scratch folder; not used" >&2; exit 1; }
 mkdir -p evals/cases/dev_solutions
 n=0
 for f in "$scratch"/solutions/*.yaml "$scratch"/solutions/*.yml; do

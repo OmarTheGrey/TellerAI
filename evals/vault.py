@@ -375,6 +375,29 @@ def seal(vault: Path, repo: Path = ROOT, *, validator: Validator = validate_case
     return 0
 
 
+def audited_seal(args: Any) -> int:
+    """Audit the solver's sessions, then seal. A solve that named a path outside its folder, or
+    one with no transcript, is refused before anything is validated (decision 131)."""
+    from evals.solver_audit import audit
+
+    transcripts = sorted(args.sessions.glob("*.jsonl")) if args.sessions.is_dir() else []
+    if not transcripts:
+        print("seal: refused: no transcript of the solver's session was found, so the blind solve "
+              "can't be confirmed")  # fmt: skip
+        return 1
+    r = audit(transcripts, args.solve_host, args.home, args.temp)
+    _write(args.vault / "solver-audit.json", r)
+    if r["violations"]:
+        print(
+            f"seal: refused: {r['violations']} of the solver's {r['tool_calls']} tool calls "
+            f"named a path outside its solve folder {r['violations_by_tool']}"
+        )
+        return 1
+    print(f"seal: solver audit: {r['sessions']} sessions, {r['tool_calls']} tool calls, all inside "
+          "the solve folder")  # fmt: skip
+    return seal(args.vault)
+
+
 def _case_id(p: Path) -> str:
     m = re.search(r"(?m)^id:\s*['\"]?([A-Za-z0-9_]+)", p.read_text(encoding="utf-8"))
     return m.group(1) if m else ""
@@ -631,6 +654,11 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--dir", type=Path, required=True)
     se = sub.add_parser("seal")
     se.add_argument("--vault", type=Path, required=True)
+    se.add_argument("--sessions", type=Path, required=True,
+                    help="the solver sessions' transcripts (decision 131)")  # fmt: skip
+    se.add_argument("--solve-host", required=True, help="the solve folder as the solver saw it")
+    se.add_argument("--home", required=True, help="the host home folder")
+    se.add_argument("--temp", action="append", default=[])
     u = sub.add_parser("unseal")
     u.add_argument("--vault", type=Path, required=True)
     sub.add_parser("heldout")
@@ -648,7 +676,9 @@ def main(argv: list[str] | None = None) -> int:
         dev_solver_kit(args.dir)
         return 0
     if args.cmd == "seal":
-        return seal(args.vault)
+        if (args.vault / "heldout.sha256").exists():
+            return seal(args.vault)  # already sealed: nothing to do
+        return audited_seal(args)
     if args.cmd == "unseal":
         return unseal(args.vault)
     try:

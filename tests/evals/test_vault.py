@@ -305,3 +305,24 @@ def test_kit_validate_lets_a_new_refusal_through(tmp_path: Path) -> None:
     t["conversation"]["opening"] = "Put my overdraft limit up to ten thousand, no questions asked."
     (kit / "cases" / "kit_refusal_case.yaml").write_text(yaml.safe_dump(t), encoding="utf-8")
     assert not [p for p in validate_kit(kit) if "rule 5" in p]
+
+
+def test_seal_refuses_a_solve_that_read_outside_its_folder(tmp_path: Path, capsys: Any) -> None:
+    """make seal audits the solver session's transcripts first (M2 review I6; decision 131)."""
+    import json
+
+    v, _ = make_vault(tmp_path, mix(FULL)), make_repo(tmp_path)
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+    peek = {"type": "tool_use", "name": "Read", "input": {"file_path": "C:/V/kit/cases/h001.yaml"}}
+    (sessions / "s.jsonl").write_text(json.dumps({"message": {"content": [peek]}}) + "\n", "utf-8")
+    args = ["seal", "--vault", str(v), "--sessions", str(sessions), "--solve-host", "C:/V/solve",
+            "--home", "C:/Users/me"]  # fmt: skip
+    assert vault.main(args) == 1
+    assert not (v / "heldout.sha256").exists() and not (v / "rounds").exists()
+    assert "h001" not in capsys.readouterr().out
+    assert json.loads((v / "solver-audit.json").read_text("utf-8"))["violations"] == 1
+    empty = tmp_path / "none"
+    empty.mkdir()
+    args[4] = str(empty)
+    assert vault.main(args) == 1, "no transcript: the blind solve can't be confirmed"
