@@ -196,3 +196,19 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [ ] Task 10: decision records 001-004, 007, 008, 010; shipped pattern; re-record ci12; ci-push
 
 - Left for the orchestrator: they need the paid results, and this branch may write only decision records 150-159.
+
+## M6 Human control and the gate (plans/07-m6-gate.md), parallel worktree build/par-m6
+
+Report: `build/parallel/M6-report.md`. Decisions 009, 160 to 168.
+
+### [x] Task 1: rules.yaml for every tool
+### [x] Task 2: R1 to R9
+### [x] Task 3: Approvals and autonomy
+### [x] Task 4: Signed tokens
+- `tests/compose/direct_call.sh` written, not run (builds the shared bank image): orchestrator.
+### [x] Task 5: Escalation
+### [x] Task 6: Audit log
+### [ ] Task 7: Dev rerun with the gate on; live fuzz pass
+- Unpaid part done (`make gate-rerun`, `make overblock`, `make fuzz-live`, offline fuzz). Paid runs `gate_rerun_m6`, `fuzz_live` wait.
+### [ ] Task 8: Decision record 009, "Possible attack" alert, re-record, CI
+- 009 written with its generated table. Alert firing (needs M3's alert files and the stack), re-record and `make ci-push` wait.

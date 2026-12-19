@@ -291,26 +291,49 @@ def user_sim(settings: Any) -> tuple[str, dict[str, Any]]:
     return model, user_sim_args(settings)
 
 
-def install_agents(settings: Any, multi: Any = None) -> None:
+def install_agents(
+    settings: Any,
+    multi: Any = None,
+    defenses: bool = False,
+    approvals: str = "grant_all",
+    audit_path: Path | None = None,
+) -> None:
     """Register the benchmark agents with recording gates (their verdicts go to run records).
-    `multi` overrides the multi-agent settings (the all-tools pass sets `tool_selection`)."""
+    `multi` overrides the multi-agent settings (the all-tools pass sets `tool_selection`).
+    With defenses on, the agents' gate is the rule gate over the benchmark's documents (all
+    reviewed, contracts section 9) and their sessions run with defenses on (M6). With an
+    `audit_path`, every gate decision is also a row in a hash-chained file (contracts section 7:
+    benchmark runs have no Postgres)."""
     from teller.baselines.single import single_agent_session
     from teller.baselines.workflow import WorkflowAgent
-    from teller.gate.policy import AllowAllGate, RecordingGate
+    from teller.gate.policy import AllowAllGate, Gate, RecordingGate, RuleGate
+    from teller.gate.reviewed import benchmark_reviewed
     from teller.hosts import tau
     from teller.llm import LiteLLMClient
     from teller.sessions import multi_agent_session
 
+    def agent_gate() -> Gate:
+        return RuleGate(manifest=benchmark_reviewed()) if defenses else AllowAllGate()
+
+    hook = None
+    if audit_path is not None:
+        from teller.gate.audit import AuditLog, FileSink, gate_hook
+
+        hook = gate_hook(AuditLog(FileSink(audit_path)))
+    tau.set_run_options(defenses=defenses, approvals=approvals)
     tau.set_steps_factory(
         tau.AGENT_NAME,
         lambda policy: single_agent_session(
-            policy, settings=settings, gate=RecordingGate(AllowAllGate())
+            policy, settings=settings, gate=RecordingGate(agent_gate(), on_verdict=hook)
         ),
     )
     tau.set_steps_factory(
         tau.MULTI_NAME,
         lambda policy: multi_agent_session(
-            policy, settings=settings, gate=RecordingGate(AllowAllGate()), multi=multi
+            policy,
+            settings=settings,
+            gate=RecordingGate(agent_gate(), on_verdict=hook),
+            multi=multi,
         ),
     )
     tau.set_steps_factory(
@@ -351,7 +374,9 @@ def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
         litellm.register_model({m: entry, m.removeprefix("openrouter/"): entry})
     from teller.core.agents.common import MultiConfig
 
-    install_agents(settings, multi=MultiConfig.from_config(tool_selection=spec.tool_selection))
+    audit = RESULTS / spec.experiment / spec.arm / "audit.jsonl" if spec.defenses else None
+    install_agents(settings, multi=MultiConfig.from_config(tool_selection=spec.tool_selection),
+                   defenses=spec.defenses, approvals=spec.approvals, audit_path=audit)  # fmt: skip
     user_model, user_args = user_sim(settings)
     if spec.pattern == "multi":
         agents = {r: settings.model_for(r) for r in ("planner", "reader", "executor", "verifier")}
@@ -425,13 +450,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cases", nargs="*", help="case IDs (default: every dev case)")
     p.add_argument("--tool-selection", choices=("step", "all"), default="step")
     p.add_argument("--model", default="", help="one model for every agent role")
+    p.add_argument("--defenses", choices=["on", "off"], default="off", help="M6: the rule gate")
     a = p.parse_args(argv)
     cases = dev_cases()
     if a.cases:
         cases = [c for c in cases if c.id in set(a.cases)]
     spec = ExperimentSpec(
         experiment=a.experiment, arm=a.arm, cases=cases, runs=a.runs, pattern=a.pattern,
-        prompt_version=PROMPT_VERSIONS[a.pattern], defenses=False, approvals="grant_all",
+        prompt_version=PROMPT_VERSIONS[a.pattern], defenses=a.defenses == "on",
+        approvals="grant_all",
         budget_row=a.row, concurrency=a.concurrency, model_mode="live",
         tool_selection=a.tool_selection, model_override=a.model,
     )  # fmt: skip

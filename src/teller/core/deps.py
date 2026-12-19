@@ -36,3 +36,9 @@ class Deps:
     # and the planner's lessons and exemplars for a request, best match first (M4/M8 supply them).
     multi: MultiConfig | None = None
     lessons: Callable[[str], list[str]] | None = None
+    # M6. The reviewed-document list the gate's context marks documents with (M4's manifest, or
+    # the benchmark's documents); None uses the gate's own list when it has one.
+    reviewed: Any = None
+    # M6. Consumes the operator's approval for (thread, call hash) once: True when a granted,
+    # unexpired, unused approval matched. Hosts with an approval store supply it.
+    consume_approval: Callable[[str, str], bool] | None = None
