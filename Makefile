@@ -84,3 +84,9 @@ budget-project: dev-image ; $(DEV_ENV) uv run python scripts/budget.py project
 # M2: evaluation. The validator checks every rule that makes a case count (evals/validate.py).
 .PHONY: validate
 validate: dev-image ; $(DEV) uv run python -m evals.validate $(ARGS)
+# make case FILE=path.yaml: validate, run 5 times in parallel (paid; reserves row `case` itself).
+.PHONY: case baselines
+COMMIT = $(shell git rev-parse HEAD)
+case: dev-image ; @docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.case_cli "$(FILE)"
+# make baselines ARM=workflow|single: the dev cases x 5 on a row reserved first (paid).
+baselines: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.runner --experiment baselines --arm $(ARM) --pattern $(ARM) --row baseline_$(ARM) $(ARGS)

@@ -49,6 +49,19 @@ class TauState(BaseModel):
     tokens_reported: dict[str, int] = Field(default_factory=dict)
 
 
+def drain_gate_log(steps: Any) -> list[dict[str, str]]:
+    """New gate verdicts since the last reply, when the steps' gate records them (RecordingGate).
+    They ride on the reply's raw_data, which no model sees, so the runner can write them."""
+    deps = getattr(steps, "deps", None)
+    gate = getattr(steps, "gate", None) or getattr(deps, "gate", None)
+    log = getattr(gate, "log", None)
+    if not isinstance(log, list) or not log:
+        return []
+    out = list(log)
+    log.clear()
+    return out
+
+
 def _to_benchmark_call(call: dict[str, Any]) -> TauToolCall:
     if call["tool"] == SEARCH_POLICY:
         return TauToolCall(
@@ -133,6 +146,9 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
                 raw_data={"teller": {"escalation": step.payload["reason"]}},
             )
         self._set_cost(reply, step, state)
+        verdicts = drain_gate_log(self.steps)
+        if verdicts:
+            reply.raw_data = {**(reply.raw_data or {}), "teller_gate": verdicts}
         return reply, state
 
     @staticmethod

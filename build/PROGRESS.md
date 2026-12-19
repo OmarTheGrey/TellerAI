@@ -110,3 +110,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [x] Task 2: Metrics
 
 - `evals/metrics.py`: matching (within tool name, `after` respected), recall, precision, parameter accuracy, pass, wrongful action, over-blocking, citation check, hallucination (two parts), intervals resampling cases; hand-worked tests in `tests/evals/test_metrics.py`.
+
+### [x] Task 3: Runner, result files, `make case`
+
+- `evals/runner.py` (resumable by case and run; reservation required; spend recorded and checked per chunk; CI cap), `evals/results.py`, `evals/spend.py`, `evals/case_cli.py` (`make case FILE=`), `make baselines ARM=`; gate verdicts ride on replies (`RecordingGate`, `raw_data.teller_gate`); row `case` (decision 118); `tests/compose/make_case.sh`. The paid run of `make case` on a new case waits for the paid phase.

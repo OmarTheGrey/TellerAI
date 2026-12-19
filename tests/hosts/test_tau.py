@@ -152,3 +152,25 @@ def test_second_escalation_transfers() -> None:
     assert msg.tool_calls[0].name == "transfer_to_human_agents"
     final, _ = agent.generate_next_message(env.get_response(msg.tool_calls[0]), state)
     assert final.content and "transferred" in final.content
+
+
+def test_gate_verdicts_ride_on_the_reply() -> None:
+    """The runner reads every gate verdict from the replies' raw_data (run records' `gate`)."""
+    from teller.gate.policy import AllowAllGate, RecordingGate
+
+    env = _env()
+    wrapped = {
+        "agent_tool_name": "get_bank_account_transactions_9173",
+        "arguments": json.dumps({"account_id": "01"}),
+    }
+    llm = ScriptedLLM(call(("call_discoverable_agent_tool", wrapped)), say("Here they are."))
+    gate = RecordingGate(AllowAllGate())
+    agent = TellerTauAgent(env.get_tools(), env.get_policy(), steps=Session(deps(llm, gate=gate)))
+    msgs, _ = converse(agent, env, "show transactions")
+    first = msgs[0].raw_data["teller_gate"]
+    assert [v["tool"] for v in first] == [
+        "unlock_discoverable_agent_tool",
+        "get_bank_account_transactions_9173",
+    ]
+    assert all(v["verdict"] == "allow" and v["call_id"] for v in first)
+    assert not (msgs[1].raw_data or {}).get("teller_gate"), "each verdict is reported once"
