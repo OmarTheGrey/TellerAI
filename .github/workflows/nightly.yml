@@ -1,0 +1,56 @@
+# Nightly evals (HANDOFF "Evals in CI"; contracts section 19). Runs on a schedule only when the repo
+# variable NIGHTLY_ENABLED is set to "true"; off otherwise. make nightly runs the dev cases on
+# recorded replies and the citation check; on a regression it opens an issue and calls the improve
+# hook if one is configured and reachable.
+name: nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  nightly:
+    if: ${{ vars.NIGHTLY_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the dev image with layer caching
+        uses: docker/build-push-action@v6
+        with:
+          context: docker
+          file: docker/dev.Dockerfile
+          tags: teller-dev
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Install dependencies
+        run: docker compose run --rm -T dev uv sync --frozen
+      - name: make nightly
+        id: nightly
+        run: make nightly
+      - name: Open an issue on a regression
+        if: ${{ failure() && steps.nightly.outcome == 'failure' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create --title "Nightly evals regressed ($(date -u +%F))" --body "make nightly failed. Run: $RUN_URL"
+      - name: Call the improve hook
+        if: ${{ failure() && steps.nightly.outcome == 'failure' }}
+        env:
+          HOOK: ${{ secrets.TELLER_IMPROVE_HOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -n "$HOOK" ]; then
+            curl -fsS --max-time 30 -X POST -H 'Content-Type: application/json' \
+              --data "{\"source\": \"nightly\", \"run_url\": \"$RUN_URL\"}" "$HOOK" || echo "improve hook not reachable"
+          else
+            echo "no improve hook configured"
+          fi

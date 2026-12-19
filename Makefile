@@ -136,3 +136,12 @@ review-labels: dev-image ; docker compose run --rm --service-ports review
 .PHONY: eval-gate blocked-pr
 eval-gate: dev-image ; docker compose run --rm -T -e OPENROUTER_API_KEY -e TELLER_MODEL_STRONG -e TELLER_MODEL_CHEAP -e TELLER_MODEL_FALLBACK -e TELLER_MODEL_USER_SIM -e TELLER_CI_BUDGET_USD -e TELLER_COMMIT=$(COMMIT) -e MODEL_MODE=live dev uv run python -m evals.gate
 blocked-pr: ; bash scripts/blocked_pr.sh
+# Nightly evals (scripts/nightly.sh): recorded parts by default, live dev cases with LIVE=1.
+.PHONY: nightly nightly-citations
+nightly: dev-image ; bash scripts/nightly.sh
+nightly-citations: dev-image ; $(DEV) uv run python -m evals.nightly
+# Paid: the 15 unanswerable questions with the single agent (row unanswerable, reserved first).
+# Paid: record a recording set through the recording proxy (row rerecord_small, reserved first).
+.PHONY: unanswerable record
+unanswerable: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.unanswerable
+record: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.record_cli $(SET)

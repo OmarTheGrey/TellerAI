@@ -145,3 +145,11 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [ ] Task 12: CI eval gate and the blocked pull request
 
 - Unpaid part: `evals/gate.py` (bounds that stop at the first certain breach; fails closed without secrets), `.github/workflows/eval-gate.yml`, `make eval-gate`, `scripts/blocked_pr.sh` (`make blocked-pr`), runner `after_chunk` hook, `make ci-lint` covers every workflow. `evals/thresholds.yaml` waits for the single agent's dev baseline; the blocked pull request is paid.
+
+### [x] Task 13: Nightly job
+
+- `.github/workflows/nightly.yml` (schedule, `if: vars.NIGHTLY_ENABLED == 'true'`, issue and improve hook on a regression), `scripts/nightly.sh` / `make nightly` (the ci12 replay and `make nightly-citations` by default; live dev cases on row `nightly_demo` only with `LIVE=1`), `evals/nightly.py`. actionlint passes on every workflow.
+
+### [ ] Task 14: Unanswerable questions with the single agent; record `ci12`
+
+- Unpaid part: `evals/unanswerable.py` (`make unanswerable`, code classifier with its test), `evals/record.py` (recording proxy and replay server; `tests/evals/test_record.py` records and replays a real benchmark conversation through a fake upstream with no miss), `evals/record_cli.py` (`make record SET=ci12`), `tests/evals/test_ci12_replay.py` (skipped until the set exists).
