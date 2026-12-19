@@ -1,0 +1,10 @@
+# Live mode for the api service only, for a paid run such as the personas round (row personas,
+# reserved first; spend recorded from the api's teller_cost_usd_total afterwards):
+#   docker compose -f docker-compose.yml -f ops/compose.live-api.yml up -d api
+# The key file is mounted read-only into this one container; nothing prints it.
+services:
+  api:
+    environment:
+      MODEL_MODE: live
+    volumes:
+      - ./.env:/app/.env:ro
