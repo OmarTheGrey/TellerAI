@@ -65,3 +65,64 @@ Those in `plans/README.md`, plus:
 | 7 | CI | Rule 8 | `docs/evidence/ci/M9.json` | Must-have jobs green on the pushed commit |
 
 **Paid runs:** row `personas`; `rerecord_small` only if a fix changed a request.
+
+## Steps (expanded when the milestone opened; built in a parallel worktree, decisions 170 to 179)
+
+Built at tag M2 while M3 to M8 were built in parallel, so the backend is incomplete. Anything the
+backend doesn't serve yet is either read defensively (absent means "not shown") or served by the web
+app's mock API, which only the component tests and `NEXT_PUBLIC_TELLER_MOCK=1` use. Each mock is
+listed in `build/parallel/M9-report.md`.
+
+### Task 3: Confidence (first, because the web host uses it)
+
+- [x] Failing tests `tests/test_confidence.py`: the five named tests, plus signals read from a
+      benchmark transcript's search results.
+- [x] `src/teller/confidence.py`: `Signals`, `signals()`, `Calibrator` (logistic fit, grouped
+      cross-validated predictions), `level()`, `reason()`, `calibration_error()` (equal-width bins),
+      `score_state()` for the web host; `confidence:` cut points and minimum level size in
+      `limits.yaml`.
+- [x] `python -m teller.confidence fit` (`make confidence RUNS=…`): fits on live dev run records,
+      writes `src/teller/confidence_model.json` and `results/confidence/calibration.json`.
+- [x] Run it on the dev records that exist (M2 single agent), commit, `make check`.
+
+### Task 1 and 2, host side: operator endpoints and failure handling in `hosts/web.py`
+
+- [x] Failing tests `tests/hosts/test_web_operator.py`: duplicate message ID drives the core once;
+      chat while an approval waits is refused, not fed to the approval; customer confirmation then
+      operator approval; an expired approval returns 410, publishes `approval_expired` and the call
+      doesn't run; a second decision is refused; operator key required when configured; take over
+      stops the agent, operator message reaches the customer, hand back resumes it; reply events carry
+      confidence, citations and progress; tool events carry the error code and the undo flag;
+      a handed-over tool appears as a `handover` event and runs on the customer path with a session;
+      `Last-Event-ID` resumes the stream; queue, thread, prompt versions; document review answers 503
+      until M4's manifest exists.
+- [x] Implement, `make check`, commit.
+
+### Task 1 and 2, web side: `web/`
+
+- [x] `web/package.json` with pinned versions, pnpm lock, Next.js app router, Tailwind 4, shadcn/ui
+      components copied into `web/components/ui/`, Vitest and Testing Library.
+- [x] Failing component tests (`web/tests/*.test.tsx`): message list renders right-to-left Arabic
+      and mixed text; approval card has a name and role and says "expired"; confidence badge shows
+      level and reason and never a percentage; citation opens the passage; undo only on reversible
+      actions; handover card; every failure state's plain words; reconnect resends with the same
+      message ID; operator packet shows all eight parts.
+- [x] Components, pages `/`, `/operator`, `/review`, API client and mock API, `web/Dockerfile`,
+      compose `web` service, `make web-test`, web checks in `scripts/check.sh`, CI installs web deps.
+- [x] Playwright specs `web/e2e/*.spec.ts` with the names in Tasks 1 and 2 (run by the orchestrator
+      once the dev image has Chromium and the `e2e` set is recorded).
+
+### Task 5 (unpaid part) and Task 6
+
+- [x] `test_browse_keeps_one_session_per_name` and friends; `scripts/browse.py` plus the Node driver
+      `web/scripts/browse.mjs`; `make browse`.
+- [x] `evals/personas/biographies.yaml`, `tasks.yaml`; `evals/personas.py` (round check, findings
+      grouping and ranking) with tests; `make personas ROUND=`, `make a11y` (axe spec).
+- [x] `docs/usability.md` (method; results section filled from `results/personas/` once rounds
+      exist) and `tests/test_usability_wording.py`.
+
+### Left for the orchestrator
+
+Recording the `e2e` set (Task 4, paid), running Playwright and the axe scan (needs Chromium and the
+composed stack), both persona rounds and the three fixes (paid), `make ci-push` (Task 7), refitting
+confidence on the shipped system's dev records after M5 to M8 merge.

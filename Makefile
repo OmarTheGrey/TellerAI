@@ -12,7 +12,7 @@ DEV_ENV := docker compose run --rm -T dev-env
 .PHONY: restart-probe tool-tokens m5-summary pilot-multi ablation models all-tools
 
 # Installs exactly what uv.lock pins (--frozen); without a lock file, uv sync writes one.
-setup:  ; docker compose build dev && $(DEV) uv sync $(if $(wildcard uv.lock),--frozen) && { [ ! -f scripts/install_hooks.sh ] || bash scripts/install_hooks.sh; }
+setup:  ; docker compose build dev && $(DEV) uv sync $(if $(wildcard uv.lock),--frozen) && { [ ! -f scripts/install_hooks.sh ] || bash scripts/install_hooks.sh; } && { [ ! -f web/package.json ] || $(DEV) sh -c 'cd web && pnpm install --frozen-lockfile'; }
 check: dev-image ; $(DEV) bash scripts/check.sh
 test: dev-image ; $(DEV) uv run pytest $(T) -q
 accept: ; bash build/accept/$(M).sh
@@ -183,6 +183,40 @@ protected-check: dev-image ; $(DEV) uv run python -m evals.protected "$(BASE)" "
 .PHONY: ci-reserve ci-release
 ci-reserve: ; bash scripts/supervisor/ci_row.sh reserve
 ci-release: ; bash scripts/supervisor/ci_row.sh release
+
+# M9: product. Confidence: fit on live dev run records (RUNS=space-separated results/<exp>/<arm>
+# folders) and write src/teller/confidence_model.json and results/confidence/calibration.json.
+.PHONY: confidence
+CONFIDENCE_RUNS ?= results/baselines/single
+confidence: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev uv run python -m teller.confidence fit $(foreach r,$(or $(RUNS),$(CONFIDENCE_RUNS)),--runs $(r))
+# The web app (web/: Next.js, Tailwind, shadcn/ui), in the dev image. Dependencies live in the
+# dev-node-modules volume; web/pnpm-workspace.yaml keeps pnpm's store there too.
+.PHONY: web-install web-test web-build web-pnpm
+web-install: dev-image ; $(DEV) sh -c 'cd web && pnpm install --frozen-lockfile'
+web-test: dev-image ; $(DEV) sh -c 'cd web && pnpm install --frozen-lockfile --prefer-offline && pnpm typecheck && pnpm test'
+web-build: dev-image ; $(DEV) sh -c 'cd web && NEXT_TELEMETRY_DISABLED=1 pnpm build'
+web-pnpm: dev-image ; $(DEV) sh -c 'cd web && pnpm $(ARGS)'
+# Browser tests against the composed stack in replay mode (scripts/check_e2e.sh says how to start
+# it); the accessibility scan alone writes results/a11y/.
+.PHONY: check-e2e a11y
+check-e2e: dev-image ; bash scripts/check_e2e.sh
+a11y: dev-image ; SPEC=a11y bash scripts/check_e2e.sh
+# make browse S=<session> DO='open <url>' | 'read' | 'click "<name>"' | 'type "<name>" "<text>"' |
+# 'wait <seconds>': one command in the named browser session (the browse service keeps it).
+.PHONY: browse browse-stop
+browse: export BROWSE_S = $(value S)
+browse: export BROWSE_DO = $(value DO)
+browse: dev-image ; @docker compose up -d --wait browse > /dev/null 2>&1 && docker compose run --rm -T -e BROWSE_S -e BROWSE_DO -e BROWSE_URL=http://browse:9333 dev uv run python scripts/browse.py
+browse-stop: ; docker compose stop browse
+# Persona walkthroughs (evals/personas.py). make personas ROUND=round1 writes the session briefs
+# (round 2: ONLY="persona-task ..."); the persona agents then run them through make browse (paid,
+# row personas, dispatched by the session). make personas-collect ROUND=... writes the session
+# files; make personas-findings groups and ranks round 1's problems.
+.PHONY: personas personas-collect personas-findings
+personas: dev-image ; $(DEV) uv run python -m evals.personas plan --round "$(ROUND)" $(if $(ONLY),--only $(ONLY))
+personas-collect: dev-image ; $(DEV) uv run python -m evals.personas collect --round "$(ROUND)"
+personas-findings: dev-image ; $(DEV) uv run python -m evals.personas findings
+
 # M3: monitoring and traffic (plan 04).
 # make traffic replays the recorded traffic set (N= limits it, FAULT= keeps one fault's sessions);
 # LIVE=1 records it live through the recording proxy (paid: row sim_record_m3, reserved first).
