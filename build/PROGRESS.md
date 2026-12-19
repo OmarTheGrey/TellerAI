@@ -81,3 +81,16 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 
 - `docs/use-case.md`; `results/tools/mcp_latency.json`: added median 1.4 ms, p95 1.7 ms per read. Claims in `evals/claims.yaml`.
 - No `ci12` or `e2e` recording set exists yet, so none was re-recorded.
+
+### M1 close-out
+
+- `make check`: 243 tests, green. `make check-compose`: all eight scripts print `ok:`.
+- `bash scripts/accept.sh check M1`: 22 of 23 pass. The failure is the locked check's count of 45 hidden agent tools; the installed benchmark has 44 (decision 103, `build/BLOCKED.md`).
+- Spend: $0.343016 (row `pilot`). Ledger: $0.34 spent of $20.
+
+## M1 decision records
+
+- `docs/decisions/107-tau-split.md`: Jaccard overlap 0.6 reproduces the 62 families; 31 dev, 65 held out.
+- `docs/decisions/108-core-and-hosts.md`: choices inside the core, hosts and baselines.
+- `docs/decisions/109-pilot-and-spend-cap.md`: pilot costs, spend cap kept at $0.05, the projection ($715.70 against $17.00 reservable).
+- `docs/decisions/110-replay-key-fields.md`: replay key fields (M0 review M6); the benchmark's KB_search timing line.
