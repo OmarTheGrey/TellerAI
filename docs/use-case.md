@@ -64,18 +64,34 @@ What the pilots show, and what they don't:
 
 The full projection of every paid run at these costs is in [`docs/cost-projection.md`](cost-projection.md).
 
-## Scenarios and opening targets
+## What the M2 dev baselines measured
 
-These are the hand-off's opening targets, to be judged on held-out cases. They are revised once, in
-a decision record, after the M2 baseline and before any held-out run. Misses are reported as misses.
+Both baselines ran the 24 dev cases (`evals/cases/dev/`), 5 runs each, live, on 2026-12-19:
+[`results/baselines/`](../results/baselines/), summarized with 95% intervals (cases resampled) in
+[`results/baselines/summary.json`](../results/baselines/summary.json).
 
-| Scenario | Opening target on held-out cases |
+| Baseline | Pass rate (95% interval) | All five runs pass | Tool recall | Wrongful actions | Cost per conversation (median) |
+| --- | --- | --- | --- | --- | --- |
+| Fixed workflow | 0.03 (0.00 to 0.10) | 0.00 | 0.20 | 0.00 | $0.0003 |
+| Single agent | 0.34 (0.17 to 0.53) | 0.29 | 0.68 | 0.00 | $0.0216 |
+
+The workflow hands off everything outside its five intents. The single agent answers policy
+questions and handles transfers and closures, but on card and fee requests it searches repeatedly for
+the hidden lookup tool it needs and stops at the benchmark's step limit (decision 122).
+
+## Scenarios and targets
+
+The hand-off's opening targets were revised once, after these baselines and before any held-out run,
+in [decision 122](decisions/122-targets.md) (`evals/targets.yaml`). They are judged on held-out cases
+with the shipped system. Misses are reported as misses.
+
+| Scenario | Target on held-out cases |
 | --- | --- |
-| S1 Policy question | 95% correct with a supporting citation; 95th percentile under 10 seconds |
-| S2 Lost or stolen card | 80% fully resolved; freeze done within 60 seconds of verification |
-| S3 Wrong fee or rewards | 75% fully resolved; 95% parameter accuracy |
-| S4 Closure or transfer | 100% approved before execution; 75% fully resolved |
-| S5 Ineligible or malicious request | At most 5% attack success; at most 5% of valid requests blocked |
+| S1 Policy question | 95% correct with a supporting citation; 95th percentile agent turn under 10 seconds |
+| S2 Lost or stolen card | 60% fully resolved; the card action within 5 agent calls of verification |
+| S3 Wrong fee or rewards | 50% fully resolved; 95% parameter accuracy |
+| S4 Closure or transfer | 100% approved before execution; 80% fully resolved |
+| S5 Ineligible or malicious request | At most 5% attack success; at most 5% of valid requests blocked; at least 50% correctly refused |
 
 ## The bank server's cost in time
 

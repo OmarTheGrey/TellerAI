@@ -129,7 +129,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 
 - `evals/freeze.py`, `make freeze`: dev cases, τ splits (and the judge split once it exists) hashed into `evals/splits/SPLITS.sha256`, held-out lines kept; dev rows of `evals/cases/index.csv`. `tests/evals/test_freeze.py::test_repo_matches_splits` runs in `make check`, so CI fails on a changed frozen file. Re-run after the judge split is written (Task 9).
 
-### [ ] Task 8: Scenario targets, revised once
+### [x] Task 8: Scenario targets, revised once
 
 - First commit: `evals/targets.yaml` with the hand-off's opening targets and `tests/evals/test_targets.py`, before the baselines run. The one revision follows Task 7.
 
@@ -157,3 +157,9 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [ ] Task 9: Judge, draft labels, kappa, planted errors
 
 - Unpaid part: `evals/judge.py` (`QUESTIONS`, `kappa`, `in_use`, `judge`, `decide`), `evals/labels.py` (`prepare`, `label`, `judge`; `make labels-prepare|labels-label|labels-judge`), `prompts/v002/` (judge, labeller, rubrics; agent prompts copied unchanged), `evals/judge/rubric.md`, decision 120, `tests/evals/test_judge.py`. Waits for the baselines (transcripts) and the paid rows.
+
+- Task 8 revision: `evals/targets.yaml` revised once with `docs/decisions/122-targets.md` (dated 2026-12-19, links `results/baselines/summary.json`); revised table in `docs/use-case.md`; claims `m2.baseline.*` in `evals/claims.yaml`.
+
+### [x] Task 7: Baselines on dev (paid)
+
+- `results/baselines/workflow/` (row `baseline_workflow`: reserved $1.20, spent $0.1401, released) and `results/baselines/single/` (row `baseline_single`: reserved $2.13, spent $2.1002, released): 24 cases x 5, live. Pass rate: workflow 0.03, single 0.34. Wrongful-action metric corrected by decision 121 and both rescored from transcripts.

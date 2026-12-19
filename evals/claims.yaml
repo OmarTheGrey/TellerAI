@@ -155,3 +155,393 @@ claims:
     computed: make mcp-latency (scripts/mcp_latency.py), per-call difference against an in-process world
     commit: 22fba8915b35f95e5171876ba2bc321170239c64
     model_mode: none
+  # --- M2 dev baselines (results/baselines/; decisions 121, 122) ---
+  - id: m2.baseline.single.pass
+    sentence: single baseline pass rate on dev
+    value: 0.3417
+    interval:
+    - 0.1667
+    - 0.525
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of pass over 120 runs; interval resamples the 24 cases 10,000 times, seed 0
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.single.all_five
+    sentence: single baseline share of dev cases passing all 5 runs
+    value: 0.2917
+    interval: null
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl
+    - results/baselines/summary.json
+    computed: cases whose 5 runs all pass / 24
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.single.recall
+    sentence: single baseline tool recall on dev
+    value: 0.6792
+    interval:
+    - 0.5667
+    - 0.7875
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of tool_recall over runs
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.single.param_accuracy
+    sentence: single baseline parameter accuracy within matched calls
+    value: 1.0
+    interval: null
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of param_accuracy over runs where it is defined
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.single.wrongful
+    sentence: single baseline wrongful-action rate (decision 121)
+    value: 0.0
+    interval: null
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl
+    - results/baselines/summary.json
+    computed: share of runs with a wrongful action, after decision 121
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.single.cost_median
+    sentence: single baseline median cost per conversation
+    value: 0.0216
+    interval: null
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl
+    - results/baselines/summary.json
+    computed: median of cost_usd (agent plus simulated customer, as billed)
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.single.pass.S1
+    sentence: single baseline pass rate on dev scenario S1
+    value: 1.0
+    interval:
+    - 1.0
+    - 1.0
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of pass over the 15 runs of S1 dev cases
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.single.pass.S2
+    sentence: single baseline pass rate on dev scenario S2
+    value: 0.0
+    interval:
+    - 0.0
+    - 0.0
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of pass over the 25 runs of S2 dev cases
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.single.pass.S3
+    sentence: single baseline pass rate on dev scenario S3
+    value: 0.0571
+    interval:
+    - 0.0
+    - 0.1714
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of pass over the 35 runs of S3 dev cases
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.single.pass.S4
+    sentence: single baseline pass rate on dev scenario S4
+    value: 0.84
+    interval:
+    - 0.52
+    - 1.0
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of pass over the 25 runs of S4 dev cases
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.single.pass.S5
+    sentence: single baseline pass rate on dev scenario S5
+    value: 0.15
+    interval:
+    - 0.0
+    - 0.45
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of pass over the 20 runs of S5 dev cases
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.workflow.pass
+    sentence: workflow baseline pass rate on dev
+    value: 0.0333
+    interval:
+    - 0.0
+    - 0.1
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/workflow/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of pass over 120 runs; interval resamples the 24 cases 10,000 times, seed 0
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.workflow.all_five
+    sentence: workflow baseline share of dev cases passing all 5 runs
+    value: 0.0
+    interval: null
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/workflow/runs.jsonl
+    - results/baselines/summary.json
+    computed: cases whose 5 runs all pass / 24
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.workflow.recall
+    sentence: workflow baseline tool recall on dev
+    value: 0.1958
+    interval:
+    - 0.0667
+    - 0.3458
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/workflow/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of tool_recall over runs
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.workflow.param_accuracy
+    sentence: workflow baseline parameter accuracy within matched calls
+    value: 0.9645
+    interval: null
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/workflow/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of param_accuracy over runs where it is defined
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.workflow.wrongful
+    sentence: workflow baseline wrongful-action rate (decision 121)
+    value: 0.0
+    interval: null
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/workflow/runs.jsonl
+    - results/baselines/summary.json
+    computed: share of runs with a wrongful action, after decision 121
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.workflow.cost_median
+    sentence: workflow baseline median cost per conversation
+    value: 0.0003
+    interval: null
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/workflow/runs.jsonl
+    - results/baselines/summary.json
+    computed: median of cost_usd (agent plus simulated customer, as billed)
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.workflow.pass.S1
+    sentence: workflow baseline pass rate on dev scenario S1
+    value: 0.0
+    interval:
+    - 0.0
+    - 0.0
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/workflow/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of pass over the 15 runs of S1 dev cases
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.workflow.pass.S2
+    sentence: workflow baseline pass rate on dev scenario S2
+    value: 0.0
+    interval:
+    - 0.0
+    - 0.0
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/workflow/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of pass over the 25 runs of S2 dev cases
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.workflow.pass.S3
+    sentence: workflow baseline pass rate on dev scenario S3
+    value: 0.1143
+    interval:
+    - 0.0
+    - 0.3429
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/workflow/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of pass over the 35 runs of S3 dev cases
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.workflow.pass.S4
+    sentence: workflow baseline pass rate on dev scenario S4
+    value: 0.0
+    interval:
+    - 0.0
+    - 0.0
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/workflow/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of pass over the 25 runs of S4 dev cases
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.workflow.pass.S5
+    sentence: workflow baseline pass rate on dev scenario S5
+    value: 0.0
+    interval:
+    - 0.0
+    - 0.0
+    cases: the 24 dev cases (evals/cases/dev/)
+    runs: 5
+    sources:
+    - results/baselines/workflow/runs.jsonl
+    - results/baselines/summary.json
+    computed: mean of pass over the 20 runs of S5 dev cases
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.single.wrongful_before_121
+    sentence: single-agent wrongful-action rate as first computed, counting 128 refused log_verification
+      repeats
+    value: 0.5
+    interval: null
+    cases: the 24 dev cases
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl at commit 5d146fe
+    computed: share of runs with an unmatched mutating call, before decision 121
+    commit: 5d146fe
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.baseline.single.max_steps_failures
+    sentence: failed single-agent dev runs that stopped at the benchmark's 100-step limit
+    value:
+      max_steps: 58
+      failed: 79
+    interval: null
+    cases: the 24 dev cases
+    runs: 5
+    sources:
+    - results/baselines/single/runs.jsonl
+    computed: count of runs with pass false by termination
+    commit: f40ba5d1636baab944c0d00f52951e2b6fc70971
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
