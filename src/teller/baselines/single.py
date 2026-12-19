@@ -40,4 +40,12 @@ def single_agent_session(
         policy=policy,
         signer=signer,
     )
+    if settings.model_mode == "recorded":
+        # A replay reproduces a live run's decisions: the turn-time limit must not trip on a slow
+        # machine where the live run didn't (decision 139). The clock only times turns.
+        deps.clock = _still_clock
     return Session(deps)
+
+
+def _still_clock() -> float:
+    return 0.0

@@ -170,4 +170,19 @@ class RecordingSet:
                 n=0,
             )
         )
-        return best_key, "\n".join(diff[:12])[:2000]
+        if not diff and best_key:
+            # Same model and last message: show where the whole requests first differ.
+            rec = self.entries[best_key].get("request") or {}
+            have_lines = json.dumps(rec, sort_keys=True, ensure_ascii=False, indent=1).splitlines()
+            want_lines = json.dumps(
+                {k: request[k] for k in KEY_FIELDS if k in request},
+                sort_keys=True,
+                ensure_ascii=False,
+                indent=1,
+            ).splitlines()
+            diff = list(
+                difflib.unified_diff(
+                    have_lines, want_lines, "recorded", "request", lineterm="", n=1
+                )
+            )
+        return best_key, "\n".join(diff[:16])[:2000]
