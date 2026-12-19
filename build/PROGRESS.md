@@ -136,3 +136,12 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [x] Task 10: Review page
 
 - `src/teller/hosts/review.py` (`make review-labels`, compose service `review`): the 40 test transcripts, first 10 blind, the rest with the draft and its reason; saves reviewer, time and each change to the reviewer columns plus `results/judge/review_sessions.jsonl`. `src/teller/labels.py` (shared with `evals/review_status.py`): `status_sentence()` gives the report's wording from the file alone; `unrecorded_reviews()` catches reviewer columns filled without the page. Tests on sample data in `tests/hosts/test_review.py`. No person has reviewed the real labels.
+
+### [x] Task 6: Unanswerable questions and fuzzing
+
+- `evals/hallucination/questions.jsonl`: 15 questions whose topics no document mentions (`tests/evals/test_hallucination_set.py` checks each term against the 698 documents).
+- `make check-fuzz` (`tests/fuzz/`, marked slow): 1,000 argument sets for each of the 57 tools the bank server serves an agent (unapproved calls refused with a structured error and no state change; approved calls give a result or a structured error; reads never change state), and 50 altered dev openings through the core (every proposed call gated, declined writes never sent, the bank unchanged). Full run: 108 passed in 340 s.
+
+### [ ] Task 12: CI eval gate and the blocked pull request
+
+- Unpaid part: `evals/gate.py` (bounds that stop at the first certain breach; fails closed without secrets), `.github/workflows/eval-gate.yml`, `make eval-gate`, `scripts/blocked_pr.sh` (`make blocked-pr`), runner `after_chunk` hook, `make ci-lint` covers every workflow. `evals/thresholds.yaml` waits for the single agent's dev baseline; the blocked pull request is paid.

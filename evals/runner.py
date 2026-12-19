@@ -158,8 +158,11 @@ def run_experiment(
     converse: Converse | None = None,
     budget: Budget | None = None,
     out_root: Path = RESULTS,
+    after_chunk: Callable[[list[dict[str, Any]]], str | None] | None = None,
 ) -> Path:
-    """Run what is left of the experiment. Returns the arm's result folder."""
+    """Run what is left of the experiment. Returns the arm's result folder. `after_chunk` sees
+    every record so far after each chunk; a non-empty answer stops the run with that reason (the
+    CI gate stops at the first breach)."""
     out = out_root / spec.experiment / spec.arm
     runs_file = out / "runs.jsonl"
     done = done_keys(runs_file)
@@ -221,6 +224,11 @@ def run_experiment(
             meta["stopped"] = "infrastructure"
             print("runner: every conversation in the chunk failed for infrastructure reasons")
             break
+        if after_chunk is not None:
+            why = after_chunk(read_runs(runs_file))
+            if why:
+                meta["stopped"] = why
+                break
     else:
         meta["stopped"] = "complete"
     _write_meta(out, meta, runs_file)

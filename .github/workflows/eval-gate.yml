@@ -1,0 +1,63 @@
+# The CI eval gate (HANDOFF "Evals in CI"; contracts section 19). On a pull request that touches
+# prompts, model settings, tools or retrieval: the 24 dev cases x 5, live, against
+# evals/thresholds.yaml, stopping at the first breach. Without its secrets it fails closed.
+# Spend comes from the blocked_pr row's reservation (TELLER_CI_BUDGET_USD, set by make ci-secrets)
+# and is uploaded as the ci-spend artifact, which make ci-ledger copies into the ledger.
+name: eval-gate
+
+on:
+  pull_request:
+    branches: [main, "build/**"]
+    paths:
+      - "prompts/**"
+      - "src/teller/llm.py"
+      - "src/teller/config.py"
+      - "src/teller/limits.yaml"
+      - "src/teller/pricing.yaml"
+      - "src/teller/tools/**"
+      - "src/teller/core/context.py"
+      - "src/teller/baselines/**"
+      - "knowledge/**"
+      - "evals/thresholds.yaml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the dev image with layer caching
+        uses: docker/build-push-action@v6
+        with:
+          context: docker
+          file: docker/dev.Dockerfile
+          tags: teller-dev
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Install dependencies
+        run: docker compose run --rm -T dev uv sync --frozen
+      - name: Dev cases, live, against the thresholds
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          TELLER_MODEL_STRONG: ${{ secrets.TELLER_MODEL_STRONG }}
+          TELLER_MODEL_CHEAP: ${{ secrets.TELLER_MODEL_CHEAP }}
+          TELLER_MODEL_FALLBACK: ${{ secrets.TELLER_MODEL_FALLBACK }}
+          TELLER_MODEL_USER_SIM: ${{ secrets.TELLER_MODEL_USER_SIM }}
+          TELLER_CI_BUDGET_USD: ${{ secrets.TELLER_CI_BUDGET_USD }}
+        run: make eval-gate
+      - name: Upload the spend for the ledger
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-spend
+          path: ci-spend.json
+          if-no-files-found: ignore

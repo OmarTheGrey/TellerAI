@@ -30,8 +30,8 @@ dev-image:
 secrets-staged: ; docker compose run --rm -T gitleaks git --pre-commit --staged --redact --no-banner
 secrets-history: ; docker compose run --rm -T gitleaks git --redact --no-banner $(GITLEAKS_ARGS)
 
-# Lint .github/workflows/pr.yml with a pinned actionlint image.
-ci-lint: ; docker compose run --rm -T actionlint
+# Lint every workflow in .github/workflows with a pinned actionlint image.
+ci-lint: ; docker compose run --rm -T actionlint -color=false $(sort $(wildcard .github/workflows/*.yml))
 
 # The budget ledger (scripts/budget.py).
 budget: dev-image ; $(DEV_ENV) uv run python scripts/budget.py status
@@ -131,3 +131,8 @@ check-fuzz: dev-image ; $(DEV) uv run pytest tests/fuzz -q -m slow
 # The label review page (src/teller/hosts/review.py) on http://127.0.0.1:$${REVIEW_PORT:-8010}.
 .PHONY: review-labels
 review-labels: dev-image ; docker compose run --rm --service-ports review
+# The CI eval gate (evals/gate.py): live dev cases against evals/thresholds.yaml. Fails closed
+# without its secrets. Run by .github/workflows/eval-gate.yml; paid (row blocked_pr via CI).
+.PHONY: eval-gate blocked-pr
+eval-gate: dev-image ; docker compose run --rm -T -e OPENROUTER_API_KEY -e TELLER_MODEL_STRONG -e TELLER_MODEL_CHEAP -e TELLER_MODEL_FALLBACK -e TELLER_MODEL_USER_SIM -e TELLER_CI_BUDGET_USD -e TELLER_COMMIT=$(COMMIT) -e MODEL_MODE=live dev uv run python -m evals.gate
+blocked-pr: ; bash scripts/blocked_pr.sh
