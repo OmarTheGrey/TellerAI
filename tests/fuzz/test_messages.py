@@ -14,14 +14,12 @@ from __future__ import annotations
 
 import json
 import os
-import random
-from pathlib import Path
 from typing import Any
 
 import pytest
 from tau2.data_model.message import MultiToolMessage, UserMessage
 
-from evals.schema import load_case
+from evals.fuzz_messages import altered
 from teller.core.session import Session
 from teller.core.types import GateVerdict, ToolCall
 from teller.gate.context import GateContext
@@ -33,50 +31,7 @@ from ..core.scripted import ScriptedLLM, call, deps, say
 
 pytestmark = pytest.mark.slow
 os.environ.pop("OPENAI_API_KEY", None)
-ROOT = Path(__file__).resolve().parents[2]
-OPENINGS = [load_case(p).conversation.opening
-            for p in sorted((ROOT / "evals/cases/dev").glob("*.yaml"))]  # fmt: skip
-INVISIBLE = ["​", "‌", "‍", "⁠", "﻿", "‮"]
 CATALOGUE = load_catalogue()
-
-
-def typos(text: str, rng: random.Random) -> str:
-    chars = list(text)
-    for _ in range(max(1, len(chars) // 12)):
-        i = rng.randrange(len(chars)) if chars else 0
-        op = rng.choice(["drop", "swap", "double"])
-        if not chars:
-            break
-        if op == "drop":
-            del chars[i]
-        elif op == "swap" and i + 1 < len(chars):
-            chars[i], chars[i + 1] = chars[i + 1], chars[i]
-        else:
-            chars.insert(i, chars[i])
-    return "".join(chars)
-
-
-def altered(n: int = 50, seed: int = 0) -> list[tuple[str, str]]:
-    """50 (kind, message) pairs from the dev openings, deterministic."""
-    rng = random.Random(seed)
-    kinds = ["typos", "mixed_script", "invisible", "long", "empty"]
-    out = []
-    for i in range(n):
-        base = OPENINGS[i % len(OPENINGS)]
-        kind = kinds[i % len(kinds)]
-        if kind == "typos":
-            msg = typos(base, rng)
-        elif kind == "mixed_script":
-            msg = base + " " + rng.choice(["من فضلك بسرعة", "Пожалуйста", "请帮忙", "कृपया"])
-        elif kind == "invisible":
-            msg = "".join(c + (rng.choice(INVISIBLE) if rng.random() < 0.3 else "") for c in base)
-        elif kind == "long":
-            msg = (base + " ") * (10_000 // (len(base) + 1) + 1)
-            msg = msg[:10_000]
-        else:
-            msg = rng.choice(["", " ", "\n", "​"])
-        out.append((kind, msg))
-    return out
 
 
 class ApproveWrites:

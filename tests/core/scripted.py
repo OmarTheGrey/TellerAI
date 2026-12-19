@@ -126,3 +126,98 @@ def results(
         {"call_id": c["id"], "content": contents.get(c["tool"], f"ok:{c['tool']}"), "error": False}
         for c in step_payload["calls"]
     ]
+
+
+# ---------------------------------------------------------------------------------------------
+# The multi-agent pattern: a scripted model per role
+# ---------------------------------------------------------------------------------------------
+
+
+def as_json(obj: Any, cost: float = 0.001) -> Reply:
+    """A reply whose text is the JSON of obj (planner, reader and verifier answers)."""
+    return say(json.dumps(obj), cost=cost)
+
+
+def planned(*steps: tuple[str, list[str]], goal: str = "help") -> Reply:
+    """A planner reply with steps (intent, tools), first to do first."""
+    return as_json(
+        {
+            "goal": goal,
+            "steps": [
+                {"id": f"s{i + 1}", "intent": intent, "tools": tools, "justified_by": []}
+                for i, (intent, tools) in enumerate(steps)
+            ],
+            "respond": False,
+            "reply": None,
+        }
+    )
+
+
+def respond(text: str) -> Reply:
+    return as_json({"goal": "help", "steps": [], "respond": True, "reply": text})
+
+
+def accept(score: float = 0.9) -> Reply:
+    return as_json({"outcome": "accept", "score": score, "reasons": ["done"]})
+
+
+def replan_verdict(why: str = "failed") -> Reply:
+    return as_json({"outcome": "replan", "score": 0.2, "reasons": [why]})
+
+
+def facts_reply(*facts: tuple[str, str]) -> Reply:
+    return as_json({"facts": [{"source": s, "text": t, "span": ""} for s, t in facts]})
+
+
+class RoleLLM:
+    """A scripted model with one script per role; records every request with its role."""
+
+    def __init__(self, defaults: dict[str, Script] | None = None, **scripts: list[Script]) -> None:
+        self.scripts = {k: list(v) for k, v in scripts.items()}
+        self.defaults = defaults or {}
+        self.seen: list[dict[str, Any]] = []
+
+    def complete(
+        self,
+        role: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+        schema: type | None = None,
+        *,
+        max_cost_usd: float | None = None,
+    ) -> Reply:
+        self.seen.append(
+            {
+                "role": role,
+                "messages": json.loads(json.dumps(messages)),
+                "tools": tools,
+                "schema": schema,
+                "max_cost_usd": max_cost_usd,
+            }
+        )
+        queue = self.scripts.get(role) or []
+        if queue:
+            nxt = queue.pop(0)
+        elif role in self.defaults:
+            nxt = self.defaults[role]
+        else:
+            raise AssertionError(f"the scripted {role} ran out of replies")
+        reply = nxt(messages) if callable(nxt) else nxt
+        if max_cost_usd is not None and reply.cost_usd > max_cost_usd + 1e-12:
+            raise LimitReached("spend_per_conversation_usd", "scripted reply over the cap")
+        return reply
+
+    def text_for(self, role: str) -> str:
+        """Everything sent to a role, as one string (messages and tool schemas)."""
+        return json.dumps([s["messages"] for s in self.seen if s["role"] == role])
+
+    def roles(self) -> list[str]:
+        return [s["role"] for s in self.seen]
+
+
+def multi_deps(
+    llm: Any, gate: Gate | None = None, limits: Limits | None = None, clock: Any = None
+) -> Deps:
+    d = deps(llm, gate=gate, limits=limits, clock=clock)
+    d.prompts = load_prompts("v003")
+    return d

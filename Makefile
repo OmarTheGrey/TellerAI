@@ -9,6 +9,7 @@ DEV_ENV := docker compose run --rm -T dev-env
 .PHONY: budget budget-check ready env-check models-pick ci-secrets checkpoint-m0 ci-ledger allow-rule
 .PHONY: repair-review repair-accept ci-push publish agent-guard
 .PHONY: mcp-latency pilot budget-project break-probe tau-split fmt catalogue bank-up bank-world bank-hash bank-faults break unbreak bank-probe
+.PHONY: restart-probe tool-tokens m5-summary pilot-multi ablation models all-tools
 
 # Installs exactly what uv.lock pins (--frozen); without a lock file, uv sync writes one.
 setup:  ; docker compose build dev && $(DEV) uv sync $(if $(wildcard uv.lock),--frozen) && { [ ! -f scripts/install_hooks.sh ] || bash scripts/install_hooks.sh; } && { [ ! -f web/package.json ] || $(DEV) sh -c 'cd web && pnpm install --frozen-lockfile'; }
@@ -69,6 +70,8 @@ unbreak: ; $(BANK_ADMIN) fault-clear
 # Calls through the real runtime from the dev-bank service (back network, local key, no .env).
 DEV_BANK := docker compose run --rm -T dev-bank
 bank-probe: dev-image ; $(DEV_BANK) uv run python scripts/bank_probe.py $(ARGS)
+# The restart test's driver (tests/compose/restart.sh): the web host with graph state in Postgres.
+restart-probe: dev-image ; $(DEV_BANK) uv run python scripts/restart_probe.py $(ARGS)
 # Format and auto-fix lint (ruff), inside the dev image.
 fmt: dev-image ; $(DEV) sh -c 'uv run ruff format && uv run ruff check --fix'
 # Compute the τ-bench split once (scripts/tau_split.py writes evals/splits/tau_*.txt; M2 freezes it).
@@ -89,7 +92,7 @@ validate: dev-image ; $(DEV) uv run python -m evals.validate $(ARGS)
 # make case FILE=path.yaml: validate, run 5 times in parallel (paid; reserves row `case` itself).
 .PHONY: case baselines
 COMMIT = $(shell git rev-parse HEAD)
-case: dev-image ; @docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.case_cli "$(FILE)"
+case: dev-image ; @docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) -e TELLER_CASE_PATTERN=$(PATTERN) dev-env uv run python -m evals.case_cli "$(FILE)"
 # make baselines ARM=workflow|single: the dev cases x 5 on a row reserved first (paid).
 baselines: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.runner --experiment baselines --arm $(ARM) --pattern $(ARM) --row baseline_$(ARM) $(ARGS)
 # The dev cases' blind solve: a separate claude -p session on SOLVER_MODEL (scripts/solve_dev.sh).
@@ -160,6 +163,19 @@ labels-rescore: dev-image ; $(DEV) uv run python -m evals.labels rescore
 # Summarize an experiment's runs with intervals (results/<experiment>/summary.json). Unpaid.
 .PHONY: summary
 summary: dev-image ; $(DEV) uv run python -m evals.summary $(or $(EXP),baselines)
+
+# M5 (plan 06; evals/m5.py). tool-tokens and m5-summary are unpaid. The others are paid: each
+# reserves its row, runs through the runner, and releases the row even after a failure.
+#   pilot-multi  row m5_pilot: the multi-agent's cost a conversation -> costs.json, cost projection
+#   ablation     row ablation: single vs multi on the 24 dev cases x 5 -> results/ablation/
+#   models       row models: TELLER_MODELS_COMPARE on the PATTERN that won -> results/models/
+#   all-tools    row m5_pilot: one multi-agent pass with every tool shown -> results/orchestration/
+tool-tokens: dev-image ; $(DEV) uv run python -m evals.tool_tokens
+m5-summary: dev-image ; $(DEV) uv run python -m evals.m5 summary $(WHICH)
+pilot-multi: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.m5 pilot $(ARGS)
+ablation: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.m5 ablation
+models: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.m5 models $(if $(PATTERN),--pattern $(PATTERN))
+all-tools: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.m5 all-tools
 # Protected files change only with a decision record (evals/protected.py; pr.yml runs it).
 .PHONY: protected-check
 protected-check: dev-image ; $(DEV) uv run python -m evals.protected "$(BASE)" "$(HEAD)"
@@ -174,7 +190,7 @@ ci-release: ; bash scripts/supervisor/ci_row.sh release
 CONFIDENCE_RUNS ?= results/baselines/single
 confidence: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev uv run python -m teller.confidence fit $(foreach r,$(or $(RUNS),$(CONFIDENCE_RUNS)),--runs $(r))
 # The web app (web/: Next.js, Tailwind, shadcn/ui), in the dev image. Dependencies live in the
-# dev-node-modules volume; web/.npmrc keeps pnpm's store there too.
+# dev-node-modules volume; web/pnpm-workspace.yaml keeps pnpm's store there too.
 .PHONY: web-install web-test web-build web-pnpm
 web-install: dev-image ; $(DEV) sh -c 'cd web && pnpm install --frozen-lockfile'
 web-test: dev-image ; $(DEV) sh -c 'cd web && pnpm install --frozen-lockfile --prefer-offline && pnpm typecheck && pnpm test'
@@ -200,3 +216,44 @@ browse-stop: ; docker compose stop browse
 personas: dev-image ; $(DEV) uv run python -m evals.personas plan --round "$(ROUND)" $(if $(ONLY),--only $(ONLY))
 personas-collect: dev-image ; $(DEV) uv run python -m evals.personas collect --round "$(ROUND)"
 personas-findings: dev-image ; $(DEV) uv run python -m evals.personas findings
+
+# M3: monitoring and traffic (plan 04).
+# make traffic replays the recorded traffic set (N= limits it, FAULT= keeps one fault's sessions);
+# LIVE=1 records it live through the recording proxy (paid: row sim_record_m3, reserved first).
+.PHONY: traffic drift-test record-check grafana-gen alert-evidence alert-render export-failures redaction-test
+traffic: dev-image ; $(if $(LIVE),docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env,$(DEV)) uv run python -m simulator.run $(if $(N),--n $(N)) $(if $(FAULT),--fault $(FAULT)) $(if $(LIVE),--live)
+drift-test: dev-image ; $(DEV) uv run python -m simulator.drift_test
+record-check: dev-image ; $(DEV) uv run python -m evals.record_check
+grafana-gen: dev-image ; $(DEV) uv run python scripts/grafana_gen.py
+# Record one alert firing (TITLE=, TRACEQL=, TRIGGER=, RESOLUTION=) with Playwright screenshots.
+alert-evidence: dev-image ; $(DEV) uv run python scripts/alert_evidence.py watch "$(TITLE)" --traceql '$(TRACEQL)' --trigger "$(TRIGGER)" --resolution "$(RESOLUTION)" --profile "$(or $(ALERT_PROFILE),demo)"
+alert-render: dev-image ; $(DEV) uv run python scripts/alert_evidence.py render
+export-failures: dev-image ; $(DEV) uv run python -m teller.improve.export_failures $(if $(SINCE),--since $(SINCE))
+redaction-test: ; bash tests/compose/redaction.sh
+
+
+# M6: approval and audit SQL against one throwaway Postgres (no host port), removed afterwards.
+.PHONY: test-db
+test-db: dev-image
+	@trap 'docker compose rm -sfv pg-test > /dev/null 2>&1 || true' EXIT; \
+	docker compose run --rm -T dev-db uv run pytest -q $(or $(T),tests/gate/test_approvals.py tests/gate/test_audit.py)
+
+# M6: one scripted conversation into an escalation; prints the operator packet (no model call).
+.PHONY: escalate
+escalate: dev-image ; $(DEV) uv run python scripts/escalate.py "$(REASON)"
+
+# M6: recompute the audit chain and report the first edited row or missing sequence number.
+# FILE=path for a benchmark run's chain (default results/audit/audit.jsonl); TELLER_AUDIT_DSN for Postgres.
+.PHONY: audit-verify
+audit-verify: dev-image ; docker compose run --rm -T -e TELLER_AUDIT_DSN dev uv run python -m teller.gate.audit verify $(if $(FILE),--file "$(FILE)",)
+
+# M6 paid runs (orchestrator): the 24 dev cases x 5 with the rule gate on (row gate_rerun_m6, into
+# results/gate/dev), its over-blocking comparison against M5's result, and the live fuzz pass.
+.PHONY: gate-rerun overblock fuzz-live
+gate-rerun: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.runner --experiment gate --arm dev --pattern $(or $(PATTERN),single) --row gate_rerun_m6 --defenses on $(ARGS)
+overblock: dev-image ; $(DEV) uv run python -m evals.overblock results/gate/dev results/ablation/$(or $(BASE),single)
+fuzz-live: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.fuzz_live
+
+# M6: regenerate the tool-by-tool table in decision record 009 from rules.yaml.
+.PHONY: rules-table
+rules-table: dev-image ; $(DEV) uv run python scripts/rules_table.py

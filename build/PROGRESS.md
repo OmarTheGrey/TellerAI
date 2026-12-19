@@ -172,3 +172,43 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 - Unanswerable: 15 of 15 not "I don't know + help" by the pre-set classifier (13 escalation notices, 2 answers with claims).
 - ci12 recorded; `make check` replays it with no miss (`make check` now runs pytest with `-n 3`, about 90 s). No `e2e` set exists until M9.
 - After M2's tasks: `bash scripts/heldout.sh write` (run by the session, not the implementer), then acceptance.
+
+## M5 Multi-agent and models (plans/06-m5-multi-agent.md; built in branch build/par-m5)
+
+### [x] Tasks 1-2: Four agents, prompts v003, the multi-agent graph
+
+- `src/teller/core/agents/` (planner, reader, executor, verifier, `sources.py`, `common.py`), `src/teller/core/multi.py` (`build_graph("multi")`), `prompts/v003/` with `manifest.json`, `teller.prompts.load() -> PromptSet`, `teller.sessions`, benchmark factory `teller_multi`, runner `--pattern multi`, `Settings.pattern` (single). Tests: `tests/core/test_agents.py`, `tests/core/test_graph_multi.py` (the single agent's request hash is pinned to the M2 build). Decisions 150, 151.
+
+### [x] Task 4: Context budget and tool selection
+
+- `ContextBudget`, `BudgetExceeded`, `PromptInput`, `build_prompt`, `select_tools` in `src/teller/core/context.py` (the single agent's `build_messages` unchanged); every multi-agent call goes through `build_prompt`. Tests in `tests/core/test_context.py` (`test_no_call_over_16000`, `test_each_section_within_share`, `test_fixed_section_over_share_raises`, `test_old_turns_summarized_state_intact`, `test_facts_keep_best_ranked`, `test_only_relevant_tools_shown`, the planner plus the real policy within 3,000). Decision 152.
+
+### [x] Task 3: Shared state and restart
+
+- `teller.hosts.web.checkpointer()` (`PostgresSaver` on schema `graph`, `ops/sql/005_graph.sql`), `Session.has_thread()` / `pending()`, recovery of a pending tools step in the web host (`POST /threads/{id}/resume`, or on the next message), default wiring by `Settings.pattern` and `TELLER_GRAPH_STATE=postgres`. Tests: `tests/hosts/test_restart.py`. Stack test `tests/compose/restart.sh` (`make restart-probe`, scripted model, Postgres and bank containers only): run once in this branch, passed. Decision 153.
+
+### [~] Tasks 5-9: unpaid parts done; the paid runs are left for the orchestrator
+
+- `evals/m5.py` and make targets `pilot-multi`, `ablation`, `models`, `all-tools`, `m5-summary` (each reserves its row, runs through the runner, releases the row); `make case PATTERN=multi`; `tests/compose/case_time.sh` (paid, `LIVE=1` only). Tests with fake budgets and runs: `tests/evals/test_m5.py`. Decision 154.
+- Task 9 unpaid part done: `make tool-tokens` wrote `results/orchestration/tokens.json` (no model). The all-tools accuracy pass is paid.
+- Not run: the pilot (row `m5_pilot`), the ablation, the model comparison, the all-tools pass, the five-minute case timing.
+
+### [ ] Task 10: decision records 001-004, 007, 008, 010; shipped pattern; re-record ci12; ci-push
+
+- Left for the orchestrator: they need the paid results, and this branch may write only decision records 150-159.
+
+## M6 Human control and the gate (plans/07-m6-gate.md), parallel worktree build/par-m6
+
+Report: `build/parallel/M6-report.md`. Decisions 009, 160 to 168.
+
+### [x] Task 1: rules.yaml for every tool
+### [x] Task 2: R1 to R9
+### [x] Task 3: Approvals and autonomy
+### [x] Task 4: Signed tokens
+- `tests/compose/direct_call.sh` written, not run (builds the shared bank image): orchestrator.
+### [x] Task 5: Escalation
+### [x] Task 6: Audit log
+### [ ] Task 7: Dev rerun with the gate on; live fuzz pass
+- Unpaid part done (`make gate-rerun`, `make overblock`, `make fuzz-live`, offline fuzz). Paid runs `gate_rerun_m6`, `fuzz_live` wait.
+### [ ] Task 8: Decision record 009, "Possible attack" alert, re-record, CI
+- 009 written with its generated table. Alert firing (needs M3's alert files and the stack), re-record and `make ci-push` wait.

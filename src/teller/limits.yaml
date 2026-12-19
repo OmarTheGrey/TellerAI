@@ -69,7 +69,6 @@ confidence:               # M9 (decision 170): the levels a reply shows and how 
   retrieval_half_score: 10.0  # top search score at which retrieval strength reads 0.5
 
 web:                       # M9: the web host (decision 172)
-  approval_expiry_s: 300   # an approval not decided within this is expired; its call never runs
   events_wait_max_s: 300   # the longest an events stream stays open waiting for news
   # The operator console's trace link: Grafana Explore on Tempo, for one trace ID.
   trace_url: '{grafana}/explore?left=%7B%22datasource%22:%22tempo%22,%22queries%22:%5B%7B%22query%22:%22{trace_id}%22%7D%5D%7D'
@@ -77,3 +76,26 @@ web:                       # M9: the web host (decision 172)
 search:
   default_k: 5             # documents search_policy returns when the model doesn't say
   max_k: 10                # the most it may ask for (the benchmark's KB_search returns 10)
+
+# The multi-agent pattern (plan 06; decisions 150 to 152). Read by teller.core.agents.common.
+multi_agent:
+  prompt_version: v003
+  spend_per_conversation_usd: 0.15 # the single agent's cap times the budget's multi factor (3); re-set from the M5 pilot
+  tool_selection: step             # step: only the step's tools (decision 003's question); all: every visible tool
+  max_fact_chars: 400              # the longest fact text an agent writes or sees
+  max_facts_per_read: 12           # facts kept from one reader call
+  reader_passage_chars: 2400       # of one document passage or free-text field shown to the reader
+  status_chars: 300                # of a bank status line (not a record, not a search) kept as a fact
+  summary_chars: 120               # of an older turn when recent turns are shortened
+  free_text_min_words: 12          # a record field with this many words is free text whatever its name
+  free_text_fields: [description, notes, note, memo, comment, comments, reason, message, details,
+                     remarks, narrative, dispute_reason, merchant_description, customer_note]
+# The gate, approvals and escalation (M6; HANDOFF "Escalation", "Approvals and audit").
+gate:
+  approval_expiry_s: 300      # an approval covers one call hash, once, for 5 minutes
+  attack_blocks: 2            # gate blocks in one conversation that mean a suspected attack
+  attack_rules: [R1, R2, R4, R9]  # the blocks that count (decision 162); R3 and R4.unknown don't
+escalation:
+  low_confidence: 0.5         # calibrated score under this on a step that changes something
+  customer_asks: 4            # bank policy: transfer when the customer asks for a person 4 times
+  approval_wait_s: 300        # an approval left this long escalates

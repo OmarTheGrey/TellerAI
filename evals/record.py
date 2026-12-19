@@ -60,12 +60,15 @@ def make_app(
         key = request_key(body)
         with lock:
             hit = rec.get(key)
+            if hit is None and forward is None:
+                hit = rec.get_seedless(body)
         if hit is not None:
             return JSONResponse(hit)
         if forward is None:
             closest, diff = rec.closest(body)
             miss = {"type": "recording_miss", "set": rec.name, "key": key,
                     "role": request.headers.get("x-teller-role", ""),
+                    "session": request.headers.get("x-teller-session", ""),
                     "closest_key": closest, "diff": diff}  # fmt: skip
             with lock:
                 misses.append(miss)

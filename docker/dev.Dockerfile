@@ -57,4 +57,13 @@ RUN set -eu; d="/opt/tau2-bench/${TAU2_COMMIT}"; mkdir -p "$d"; cd "$d"; \
     test "$(git rev-parse HEAD)" = "$TAU2_COMMIT"
 ENV TAU2_DATA_DIR=/opt/tau2-bench/d92229001ad574251e4696545abcae1e74c3edaf/data
 
+# Playwright with Chromium, pinned, for Grafana screenshots (M3 alert evidence) and the web app's
+# browser tests (M9). Browsers and their system libraries are installed at build time.
+ARG PLAYWRIGHT_VERSION=1.55.0
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
+    NODE_PATH=/usr/local/lib/node_modules
+RUN npm install -g "playwright@${PLAYWRIGHT_VERSION}" \
+ && playwright install --with-deps chromium \
+ && rm -rf /root/.npm /var/lib/apt/lists/*
+
 WORKDIR /work

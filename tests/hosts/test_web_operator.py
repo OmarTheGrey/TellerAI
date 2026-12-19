@@ -127,6 +127,13 @@ def events(client: TestClient, thread: str, headers: dict[str, str] | None = Non
     return out
 
 
+def first_approval(client: TestClient, thread: str) -> str:
+    """The approval ID clients use: the ApprovalStore's row (M6), not the core's item ID."""
+    return str(
+        [d for _, k, d in events(client, thread) if k == "approval"][0]["items"][0]["approval_id"]
+    )
+
+
 def kinds(client: TestClient, thread: str) -> list[str]:
     return [k for _, k, _ in events(client, thread)]
 
@@ -180,36 +187,39 @@ def test_irreversible_needs_customer_confirmation_then_operator_approval(rules: 
     tid = client.post("/chat", json={"message": "close it"}).json()["thread_id"]
     item = [d for _, k, d in events(client, tid) if k == "approval"][0]["items"][0]
     assert item["needs_operator"] is True and item["status"] == "awaiting_customer"
-    early = client.post("/approvals/t:c1", json={"approve": True, "actor": "operator"})
+    a = item["approval_id"]
+    early = client.post(f"/approvals/{a}", json={"approve": True, "actor": "operator"})
     assert early.status_code == 409  # the customer confirms first
-    r = client.post("/approvals/t:c1", json={"approve": True}).json()
+    r = client.post(f"/approvals/{a}", json={"approve": True}).json()
     assert r["approval"] == "awaiting_operator" and core.resumes == []
-    r = client.post("/approvals/t:c1", json={"approve": True, "actor": "operator"}).json()
+    r = client.post(f"/approvals/{a}", json={"approve": True, "actor": "operator"}).json()
     assert r["status"] == "reply" and core.resumes == [{"t:c1": True}]
 
 
 def test_reversible_needs_the_customer_only(rules: Path) -> None:
     core = FakeSteps(approval(tool="freeze_debit_card_3892"), reply("Frozen."))
     client = app(core, rules_file=rules)
-    client.post("/chat", json={"message": "freeze my card"})
-    r = client.post("/approvals/t:c1", json={"approve": True}).json()
+    tid = client.post("/chat", json={"message": "freeze my card"}).json()["thread_id"]
+    a = first_approval(client, tid)
+    r = client.post(f"/approvals/{a}", json={"approve": True}).json()
     assert r["approval"] == "approved" and core.resumes == [{"t:c1": True}]
 
 
 def test_customer_decline_resumes_with_no() -> None:
     core = FakeSteps(approval(), reply("Nothing was changed."))
     client = app(core)
-    client.post("/chat", json={"message": "close it"})
-    r = client.post("/approvals/t:c1", json={"approve": False}).json()
+    tid = client.post("/chat", json={"message": "close it"}).json()["thread_id"]
+    r = client.post(f"/approvals/{first_approval(client, tid)}", json={"approve": False}).json()
     assert r["approval"] == "declined" and core.resumes == [{"t:c1": False}]
 
 
 def test_a_second_decision_is_refused() -> None:
     core = FakeSteps(approval(), reply("No change."))
     client = app(core)
-    client.post("/chat", json={"message": "close it"})
-    client.post("/approvals/t:c1", json={"approve": False})
-    again = client.post("/approvals/t:c1", json={"approve": True})
+    tid = client.post("/chat", json={"message": "close it"}).json()["thread_id"]
+    a = first_approval(client, tid)
+    client.post(f"/approvals/{a}", json={"approve": False})
+    again = client.post(f"/approvals/{a}", json={"approve": True})
     assert again.status_code == 409
     assert client.post("/approvals/nope", json={"approve": True}).status_code == 404
 
@@ -244,12 +254,13 @@ def test_operator_key_required_when_configured() -> None:
     assert client.get("/operator/queue").status_code == 401
     assert client.get("/operator/queue", headers={"x-operator-key": "wrong"}).status_code == 401
     assert client.get("/operator/queue", headers={"x-operator-key": "sekrit"}).status_code == 200
-    client.post("/chat", json={"message": "close it"})
-    client.post("/approvals/t:c1", json={"approve": True})
-    no_key = client.post("/approvals/t:c1", json={"approve": True, "actor": "operator"})
+    tid = client.post("/chat", json={"message": "close it"}).json()["thread_id"]
+    a = first_approval(client, tid)
+    client.post(f"/approvals/{a}", json={"approve": True})
+    no_key = client.post(f"/approvals/{a}", json={"approve": True, "actor": "operator"})
     assert no_key.status_code == 401
     ok = client.post(
-        "/approvals/t:c1",
+        f"/approvals/{a}",
         json={"approve": True, "actor": "operator"},
         headers={"x-operator-key": "sekrit"},
     )
@@ -477,3 +488,45 @@ def test_policy_passage_served_for_a_citation() -> None:
     client = app(FakeSteps(), documents=docs.get)
     assert client.get("/policy/doc_fees").json()["title"] == "Fees"
     assert client.get("/policy/nope").status_code == 404
+
+
+def test_customer_then_operator_sits_on_the_approval_store() -> None:
+    """Decision 176: the customer's confirmation and the operator's approval are stages over one
+    ApprovalStore row (M6). The operator's decision is the one recorded; the core consumes it once,
+    for exactly this call hash."""
+    from teller.gate.approvals import ApprovalStore
+
+    class Approve:
+        def check(self, c: ToolCall, ctx: GateContext) -> GateVerdict:
+            return GateVerdict(call_id=c.id, rule_id="R7", verdict="approve", reason="write")
+
+    store = ApprovalStore()
+    llm = ScriptedLLM(call(("close_bank_account_7392", {"account_id": "A1"})), say("Closed."))
+    rt = FakeRuntime()
+    client = TestClient(
+        create_app(session=Session(deps(llm, gate=Approve())), runtime=rt, approvals=store)
+    )
+    tid = client.post("/chat", json={"message": "close my account"}).json()["thread_id"]
+    a = first_approval(client, tid)
+    row = store.get(a)
+    assert row is not None and row.status == "pending" and row.thread_id == tid
+    client.post(f"/approvals/{a}", json={"approve": True})
+    assert store.get(a).status == "pending"  # type: ignore[union-attr]  # the customer's yes only
+    r = client.post(f"/approvals/{a}", json={"approve": True, "actor": "operator"}).json()
+    assert r["status"] == "reply" and rt.calls[0][0].tool == "close_bank_account_7392"
+    done = store.get(a)
+    assert done is not None and done.status == "consumed" and done.decided_by == "operator"
+    assert not store.consume(tid, done.call_hash)  # once
+
+
+def test_an_expired_approval_escalates_to_the_operator_queue() -> None:
+    core = FakeSteps(approval(), reply("Nothing was changed."))
+    clock = FakeClock()
+    client = app(core, clock=clock)
+    tid = client.post("/chat", json={"message": "close it"}).json()["thread_id"]
+    clock.t += 301
+    q = client.get("/operator/queue").json()
+    assert [e["reason"] for e in q["escalations"]] == ["approval_waiting"]
+    assert core.resumes == [{"t:c1": False}]
+    seen = kinds(client, tid)
+    assert seen.index("approval_expired") < seen.index("escalate") < len(seen) - 1

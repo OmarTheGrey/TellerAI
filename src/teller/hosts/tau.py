@@ -10,8 +10,9 @@
 - Every reply carries its `cost` (the model spend since the previous reply), or the benchmark would
   record the agent's cost as empty.
 
-`register()` adds the factories `teller` (single agent) and `teller_workflow` (fixed workflow) to
-the benchmark's registry, once per process; registering twice raises in τ-bench, so it checks first.
+`register()` adds the factories `teller` (single agent), `teller_multi` (the four agents) and
+`teller_workflow` (fixed workflow) to the benchmark's registry, once per process; registering twice
+raises in τ-bench, so it checks first.
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ from teller.tools.schemas import SEARCH_POLICY
 
 AGENT_NAME = "teller"
 WORKFLOW_NAME = "teller_workflow"
+MULTI_NAME = "teller_multi"
 TRANSFER = "transfer_to_human_agents"
 _threads = itertools.count(1)
 _lock = threading.Lock()
@@ -103,6 +105,7 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
     def _config(self, state: TauState) -> SessionConfig:
         return SessionConfig(
             thread_id=state.thread_id,
+            pattern="multi" if getattr(self.steps, "pattern", "single") == "multi" else "single",
             approvals=self.approvals,  # type: ignore[arg-type]
             defenses=self.defenses,
             prompt_version=self.prompt_version,
@@ -169,6 +172,9 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
                 raw_data={"teller": {"escalation": step.payload["reason"]}},
             )
         self._set_cost(reply, step, state)
+        by_role = step.usage.get("by_role")
+        if by_role:  # the multi-agent's spend per role, for the runner; no model sees raw_data
+            reply.raw_data = {**(reply.raw_data or {}), "teller_usage": by_role}
         verdicts = drain_gate_log(self.steps)
         if verdicts:
             reply.raw_data = {**(reply.raw_data or {}), "teller_gate": verdicts}
@@ -193,6 +199,12 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
 
 StepsFactory = Callable[[str], Steps]
 _steps_factories: dict[str, StepsFactory] = {}
+# How the benchmark agent runs its sessions (M6): the runner sets defenses on for the gate rerun.
+_run_options: dict[str, Any] = {"defenses": False, "approvals": "grant_all"}
+
+
+def set_run_options(*, defenses: bool = False, approvals: str = "grant_all") -> None:
+    _run_options.update(defenses=defenses, approvals=approvals)
 
 
 def set_steps_factory(name: str, factory: StepsFactory) -> None:
@@ -206,6 +218,12 @@ def _default_single(policy: str) -> Steps:
     return single_agent_session(policy)
 
 
+def _default_multi(policy: str) -> Steps:
+    from teller.sessions import multi_agent_session
+
+    return multi_agent_session(policy)
+
+
 def _default_workflow(policy: str) -> Steps:
     from teller.baselines.workflow import WorkflowAgent
 
@@ -215,7 +233,16 @@ def _default_workflow(policy: str) -> Steps:
 def create_teller_agent(tools: list[Any], domain_policy: str, **kwargs: Any) -> TellerTauAgent:
     """Factory for "teller"; τ-bench passes extra keyword arguments (llm, task, ...): accepted."""
     steps = _steps_factories.get(AGENT_NAME, _default_single)(domain_policy)
-    return TellerTauAgent(tools, domain_policy, steps=steps, thread_prefix="tau-single")
+    return TellerTauAgent(
+        tools, domain_policy, steps=steps, thread_prefix="tau-single", **_run_options
+    )
+
+
+def create_multi_agent(tools: list[Any], domain_policy: str, **kwargs: Any) -> TellerTauAgent:
+    steps = _steps_factories.get(MULTI_NAME, _default_multi)(domain_policy)
+    return TellerTauAgent(
+        tools, domain_policy, steps=steps, thread_prefix="tau-multi", prompt_version="v003"
+    )
 
 
 def create_workflow_agent(tools: list[Any], domain_policy: str, **kwargs: Any) -> TellerTauAgent:
@@ -232,6 +259,8 @@ def register() -> None:
             registry.register_agent_factory(create_teller_agent, AGENT_NAME)
         if registry.get_agent_factory(WORKFLOW_NAME) is None:
             registry.register_agent_factory(create_workflow_agent, WORKFLOW_NAME)
+        if registry.get_agent_factory(MULTI_NAME) is None:
+            registry.register_agent_factory(create_multi_agent, MULTI_NAME)
 
 
 # ---------------------------------------------------------------------------------------------

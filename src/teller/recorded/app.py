@@ -29,7 +29,7 @@ def create_app(sets: list[RecordingSet]) -> Starlette:
             )
         key = request_key(body)
         for s in sets:
-            reply = s.get(key)
+            reply = s.get(key) or s.get_seedless(body)
             if reply is not None:
                 return JSONResponse(reply)
         closest_key, diff, set_name = "", "", ",".join(s.name for s in sets)

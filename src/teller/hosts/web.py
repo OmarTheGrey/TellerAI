@@ -7,8 +7,11 @@ Customer side:
   sent while an approval waits is refused (409), never fed to the approval. While an operator has
   taken over, messages go to the operator only.
 - `POST /approvals/{id}` `{approve, actor}`: the customer confirms first; an irreversible call then
-  needs the operator (`actor: operator`, operator key). An expired request answers 410 and its call
-  never runs; a second decision answers 409.
+  needs the operator (`actor: operator`, operator key). The approval is a row in M6's
+  `ApprovalStore`: one per call hash, decided once, consumed once by the core's approve node,
+  expiring after 5 minutes. An expired request answers 410, escalates (`approval_waiting`) and its
+  call never runs; a second decision answers 409 (decision 176).
+- `POST /threads/{id}/resume` continues a thread paused at a `tools` step after a restart.
 - `POST /threads/{id}/autonomy`, `POST /handover/{id}` (run a tool the agent handed over, on the
   customer path with a customer session), `GET /policy/{doc_id}` (a cited passage),
   `GET /demo/customers` (the demo login's list).
@@ -18,6 +21,11 @@ Customer side:
 Operator side (`x-operator-key` when a key is configured): the queue, a thread with its packet and
 trace link, take over, message, hand back, document review (503 until M4's manifest exists) and
 prompt versions.
+
+**State across restarts (M5; decision 153).** With `checkpointer()` (a `PostgresSaver` on the
+`graph` schema) the graph's state outlives the process. A thread that has state is never started
+again: a new message resumes it. If it was paused at a `tools` step, the host first runs that step
+again with the same idempotency keys, so no write repeats.
 
 Tools run through the tool runtime with the gate token and idempotency key the core put in each
 call; the host signs nothing for the agent path (decision 113).
@@ -46,6 +54,7 @@ from pydantic import BaseModel, ValidationError
 
 from teller import confidence
 from teller.core.types import HostStep, SessionConfig, ToolCall
+from teller.gate.approvals import ApprovalStore
 from teller.hosts.loop import WAIT, Steps, drive
 from teller.hosts.web_store import (
     AUTONOMY,
@@ -289,11 +298,18 @@ class WebApp:
         operator_key: str | None,
         rules_file: Path,
         catalogue: dict[str, ToolSpec],
+        approvals: ApprovalStore | None,
     ) -> None:
         self.session, self.runtime, self.world_id = session, runtime, world_id
-        # TELLER_APPROVAL_EXPIRY_S shortens the expiry for the browser test of an expired request.
-        expiry = os.environ.get("TELLER_APPROVAL_EXPIRY_S") or web_limits()["approval_expiry_s"]
-        self.hub = Hub(clock, float(expiry))
+        if approvals is None:
+            # TELLER_APPROVAL_EXPIRY_S shortens the expiry for the browser test of an expired
+            # request; otherwise the store reads gate.approval_expiry_s (5 minutes).
+            override = os.environ.get("TELLER_APPROVAL_EXPIRY_S")
+            approvals = ApprovalStore(clock=clock, expiry_s=float(override) if override else None)
+        self.hub = Hub(approvals)
+        deps = getattr(session, "deps", None)
+        if deps is not None and getattr(deps, "consume_approval", None) is None:
+            deps.consume_approval = approvals.consume  # the core consumes what was granted, once
         self.calibrator = calibrator or confidence.Calibrator.prior(0.5)
         self.customer_runtime, self.open_session = customer_runtime, open_session
         self.documents, self.customers = documents, customers
@@ -320,45 +336,91 @@ class WebApp:
             autonomy=core_autonomy(t.autonomy),  # type: ignore[arg-type]
         )
 
+    def has_thread(self, thread_id: str) -> bool:
+        """The checkpointer holds state for the thread (M5): it survives a restart."""
+        has = getattr(self.session, "has_thread", None)
+        return bool(has and has(thread_id))
+
+    def known(self, thread_id: str) -> Thread | None:
+        """This process's thread, or one the checkpointer still holds from before a restart."""
+        with self.hub.lock:
+            t = self.hub.threads.get(thread_id)
+        if t is None and self.has_thread(thread_id):
+            t = self.hub.thread(thread_id)
+            t.started = True
+        return t
+
+    def recover(self, t: Thread, cfg: SessionConfig, handler: WebHandler) -> HostStep | None:
+        """Run a `tools` step left pending by a restart (M5; decision 153): the calls carry the
+        same idempotency keys, so the bank returns the first results. None when nothing was."""
+        pending = getattr(self.session, "pending", None)
+        step = pending(t.thread_id) if pending else None
+        if step is None or step.kind != "tools":
+            return None
+        self.hub.publish(t.thread_id, "recovered", {"calls": len(step.payload["calls"])})
+        return drive(self.session, cfg, handler, resume=handler.on_tools(step))
+
     def drive(self, t: Thread, message: str | None, resume: Any) -> HostStep:
-        """Start or resume the core for `t` (the caller holds `t.lock`)."""
+        """Start or resume the core for `t` (the caller holds `t.lock`). A thread the checkpointer
+        already holds is never started again; a `tools` step left by a restart runs first."""
         cfg = self.config(t)
         handler = WebHandler(self, t, cfg)
-        if not t.started:
+        if not t.started and not self.has_thread(t.thread_id):
             t.started = True
             step = drive(self.session, cfg, handler, message=message)
         else:
-            step = drive(self.session, cfg, handler, resume=resume)
+            t.started = True
+            recovered = self.recover(t, cfg, handler)
+            if recovered is not None and (message is None or recovered.kind != "reply"):
+                step = recovered
+            else:
+                step = drive(self.session, cfg, handler, resume=resume)
         t.status = step.kind
         if step.kind != "approval":
             t.batch = []
         return step
 
     def settle(self, t: Thread) -> HostStep | None:
-        """Resume the core once every approval of the step it waits on is final."""
+        """Resume the core once every approval of the step it waits on is final. An expired one
+        escalates (HANDOFF "Escalation": approval waiting): the operator console gets the thread,
+        and the core hears the call was not approved."""
         answer = self.hub.batch_answer(t)
         if answer is None:
             return None
-        for aid, ok in answer.items():
-            if not ok and self.hub.approvals[aid].status == "expired":
+        for aid in t.batch:
+            row = self.hub.approvals.get(aid)
+            if row is not None and row.status == "expired":
                 self.hub.publish(t.thread_id, "approval_expired", {"approval_id": aid})
+                t.escalation = {
+                    "reason": "approval_waiting",
+                    "approval_id": aid,
+                    "summary": f"An approval for {row.tool} expired before it was decided.",
+                    "trace_id": t.thread_id,
+                    "at": self.hub.clock(),
+                }
+                self.hub.publish(
+                    t.thread_id, "escalate", {"reason": "approval_waiting", "approval_id": aid}
+                )
         t.batch = []
         return self.drive(t, None, answer)
 
-    def sweep(self, only: Thread | None = None) -> None:
-        """Expire overdue approvals and resume each thread whose step is now fully decided. With
-        `only` (whose lock the caller holds), only that thread is resumed, so no two thread locks
-        are ever held at once."""
-        rows = self.hub.expire_due()
+    def sweep(self, only: Thread | None = None, now: float | None = None) -> list[str]:
+        """Expire overdue approvals and resume each thread whose step is now fully decided; return
+        those threads. With `only` (whose lock the caller holds), only that thread is resumed, so
+        no two thread locks are ever held at once."""
+        rows = self.hub.expire_due(now)
         threads = {r.thread_id for r in rows}
         if only is not None:
             if only.thread_id in threads or self.hub.batch_answer(only) is not None:
                 self.settle(only)
-            return
+            return [only.thread_id] if only.thread_id in threads else []
+        settled = []
         for thread_id in sorted(threads):
             t = self.hub.thread(thread_id)
             with t.lock:
-                self.settle(t)
+                if self.settle(t) is not None:
+                    settled.append(thread_id)
+        return settled
 
 
 def create_app(
@@ -374,13 +436,15 @@ def create_app(
     customers: Callable[[], list[dict[str, str]]] | None = None,
     operator_key: str | None = None,
     rules_file: Path = RULES_FILE,
+    approvals: ApprovalStore | None = None,
 ) -> FastAPI:
-    """The web host. Without a session and runtime it builds the single agent and runtimes against
-    the bank server named by TELLER_BANK_URL. Until M6's gate exists that wiring would let
-    irreversible writes run unapproved, so it refuses to start unless TELLER_DEV_ALLOW_ALL=1."""
+    """The web host. Without a session and runtime it builds the agent (`Settings().pattern`)
+    behind the rule gate, and runtimes against the bank server named by TELLER_BANK_URL (M6
+    replaced the M1 allow-all gate and its TELLER_DEV_ALLOW_ALL guard). `approvals` is M6's
+    `ApprovalStore`; without one, an in-memory store on `clock`."""
     if session is None or runtime is None:
-        wired = _default_wiring(session, runtime, world_id)
-        session, runtime = wired["session"], wired["runtime"]
+        session, runtime = _default_wiring(session, runtime)
+        wired = _default_extras(world_id)
         customer_runtime = customer_runtime or wired["customer_runtime"]
         open_session = open_session or wired["open_session"]
         documents = documents or wired["documents"]
@@ -401,10 +465,14 @@ def create_app(
         operator_key=operator_key,
         rules_file=rules_file,
         catalogue=load_catalogue(),
+        approvals=approvals,
     )
     hub = w.hub
     app = FastAPI(title="Teller")
     app.state.web = w
+    app.state.hub = hub
+    # Approvals left waiting past their expiry escalate; returns the threads that moved on.
+    app.state.expire_approvals = lambda now=None: w.sweep(now=now)
 
     def operator(x_operator_key: str | None = Header(default=None)) -> None:
         if w.operator_key is None:
@@ -413,8 +481,7 @@ def create_app(
             raise HTTPException(status_code=401, detail="operator key required")
 
     def known(thread_id: str) -> Thread:
-        with hub.lock:
-            t = hub.threads.get(thread_id)
+        t = w.known(thread_id)
         if t is None:
             raise HTTPException(status_code=404, detail="no such conversation")
         return t
@@ -470,7 +537,7 @@ def create_app(
         return await run_in_threadpool(work)
 
     @app.post("/approvals/{approval_id}")
-    async def approvals(
+    async def answer_approval(
         approval_id: str, body: ApprovalIn, x_operator_key: str | None = Header(default=None)
     ) -> dict[str, Any]:
         if body.actor == "operator":
@@ -484,9 +551,10 @@ def create_app(
         def work() -> dict[str, Any]:
             with t.lock:
                 try:
-                    status = row.decide(body.actor, body.approve, hub.clock())
+                    status = row.decide(body.actor, body.approve, hub.store)
                 except ApprovalError as e:
                     if e.code == "expired":
+                        hub.expire_due()
                         w.settle(t)
                         raise HTTPException(status_code=410, detail=f"expired: {e}") from e
                     raise HTTPException(status_code=409, detail=f"{e.code}: {e}") from e
@@ -495,6 +563,26 @@ def create_app(
                 return {**answer(t, step), "approval": status}
 
         return await run_in_threadpool(work)
+
+    @app.post("/threads/{thread_id}/resume")
+    async def resume_thread(thread_id: str) -> dict[str, Any]:
+        """Continue a thread whose pending step is `tools`, after a restart between a tool call
+        and its result (M5; decision 153)."""
+        t = w.known(thread_id)
+        if t is None:
+            raise HTTPException(status_code=404, detail="no such thread")
+
+        def work() -> HostStep | None:
+            with t.lock:
+                step = w.recover(t, w.config(t), WebHandler(w, t, w.config(t)))
+                if step is not None:
+                    t.status = step.kind
+                return step
+
+        step = await run_in_threadpool(work)
+        if step is None:
+            raise HTTPException(status_code=409, detail="the thread is not waiting on tool results")
+        return {"thread_id": thread_id, "status": step.kind}
 
     @app.post("/threads/{thread_id}/autonomy")
     async def autonomy(thread_id: str, body: AutonomyIn) -> dict[str, Any]:
@@ -737,37 +825,106 @@ def prompt_versions(root: Path) -> list[dict[str, Any]]:
     return out
 
 
-DEV_FLAG = "TELLER_DEV_ALLOW_ALL"
+GRAPH_SCHEMA = "graph"
+GRAPH_SQL = Path(__file__).resolve().parents[3] / "ops" / "sql" / "005_graph.sql"
 
 
-def _default_wiring(session: Any, runtime: Any, world: str) -> dict[str, Any]:  # pragma: no cover
-    if os.environ.get(DEV_FLAG) != "1":
-        raise RuntimeError(
-            f"the web host's default wiring uses the M1 allow-all gate, which would run "
-            f"irreversible writes without approval; set {DEV_FLAG}=1 for development only"
-        )
-    from teller.baselines.single import single_agent_session
-    from teller.gate.token import sign_session, sign_token
-    from teller.tools.runtime import PerCallMcpTransport, ToolRuntime
+def graph_dsn() -> str:
+    """The Postgres the web host keeps graph state in (the same settings as the bank server)."""
+    pw_file = os.environ.get("POSTGRES_PASSWORD_FILE", "/run/teller-secrets/postgres_password")
+    password = Path(pw_file).read_text(encoding="utf-8").strip()
+    host = os.environ.get("POSTGRES_HOST", "postgres")
+    db = os.environ.get("POSTGRES_DB", "teller")
+    user = os.environ.get("POSTGRES_USER", "postgres")
+    return f"postgresql://{user}:{password}@{host}:5432/{db}"
 
-    world = os.environ.get("TELLER_WORLD", world)
+
+def checkpointer(dsn: str | None = None, *, connect: Any = None, pool: Any = None) -> Any:
+    """A `PostgresSaver` on the `graph` schema (M5; decision 153): applies `005_graph.sql`, then
+    LangGraph's own migrations, on a connection pool whose every connection has
+    `search_path=graph`. `connect` and `pool` replace psycopg's for tests."""
+    from langgraph.checkpoint.postgres import PostgresSaver
+    from psycopg.rows import dict_row
+
+    if connect is None:
+        import psycopg
+
+        connect = psycopg.connect
+    if pool is None:
+        from psycopg_pool import ConnectionPool
+
+        pool = ConnectionPool
+    dsn = dsn or graph_dsn()
+    with connect(dsn, autocommit=True) as conn:
+        conn.execute(GRAPH_SQL.read_text(encoding="utf-8"))
+    connections = pool(
+        dsn,
+        min_size=1,
+        max_size=4,
+        open=True,
+        kwargs={
+            "autocommit": True,
+            "prepare_threshold": 0,
+            "row_factory": dict_row,
+            "options": f"-c search_path={GRAPH_SCHEMA}",
+        },
+    )
+    saver = PostgresSaver(connections)
+    saver.setup()
+    return saver
+
+
+def _gate_key() -> bytes:
     path = os.environ.get("TELLER_GATE_KEY_FILE", "/run/teller-secrets/gate_hmac_key")
     with open(path, encoding="utf-8") as fh:
-        key = fh.read().strip().encode()
+        return fh.read().strip().encode()
+
+
+def _default_wiring(session: Any, runtime: Any) -> tuple[Any, Any]:
+    """M6's wiring: the agent for `Settings().pattern` behind the rule gate (reviewed documents
+    from the benchmark's manifest), with graph state in Postgres when TELLER_GRAPH_STATE=postgres,
+    and a runtime against the bank server."""
+    from teller.gate.policy import RuleGate
+    from teller.gate.reviewed import benchmark_reviewed
+    from teller.gate.token import sign_token
+    from teller.tools.runtime import PerCallMcpTransport, ToolRuntime
+
+    world = os.environ.get("TELLER_WORLD", "demo")
+    key = _gate_key()
 
     def signer(call: ToolCall, customer: str | None) -> str:
         return sign_token(key, call.tool, call.args, customer, world, time.time())
 
     if session is None:
-        session = single_agent_session(os.environ.get("TELLER_POLICY", ""), signer=signer)
-    base = os.environ.get("TELLER_BANK_URL", "http://mcp-bank:8080").rstrip("/")
+        from teller.config import Settings
+        from teller.sessions import agent_session
+
+        saver = checkpointer() if os.environ.get("TELLER_GRAPH_STATE") == "postgres" else None
+        session = agent_session(
+            Settings().pattern,
+            os.environ.get("TELLER_POLICY", ""),
+            signer=signer,
+            checkpointer=saver,
+            gate=RuleGate(manifest=benchmark_reviewed()),
+        )
     if runtime is None:
-        runtime = ToolRuntime(PerCallMcpTransport(base + "/mcp/"))
+        url = os.environ.get("TELLER_BANK_URL", "http://mcp-bank:8080").rstrip("/") + "/mcp/"
+        runtime = ToolRuntime(PerCallMcpTransport(url))
+    return session, runtime
+
+
+def _default_extras(world: str) -> dict[str, Any]:
+    """The product's other providers: the customer path for hand-overs, cited passages, the demo
+    login's list, and the operator key from the secrets volume."""
+    from teller.gate.token import sign_session
+    from teller.tools.runtime import PerCallMcpTransport, ToolRuntime
+
+    world = os.environ.get("TELLER_WORLD", world)
+    key = _gate_key()
+    base = os.environ.get("TELLER_BANK_URL", "http://mcp-bank:8080").rstrip("/")
     op_path = os.environ.get("TELLER_OPERATOR_KEY_FILE", "/run/teller-secrets/operator_password")
     op_key = Path(op_path).read_text(encoding="utf-8").strip() if Path(op_path).is_file() else None
     return {
-        "session": session,
-        "runtime": runtime,
         "customer_runtime": ToolRuntime(PerCallMcpTransport(base + "/customer/mcp/")),
         "open_session": lambda user_id: sign_session(key, world, user_id),
         "documents": _tau_document,

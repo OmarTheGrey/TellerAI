@@ -64,10 +64,25 @@ jobs:
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="$(git rev-parse HEAD~1)"; fi
           python3 -m evals.protected "$BASE" "$(git rev-parse HEAD)"
 
-  stack:
+  # The must-haves from M3 on (spec/02-milestones.md WP 3.9): clean start, the eval set counted and
+  # validated (amendment A9), make traffic N=20 with no recording miss. The secret scan is the
+  # `secrets` job above.
+  musthaves:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
-      - name: docker compose up on a clean runner with no key, waiting for health
-        run: bash tests/compose/up.sh
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the dev image with layer caching
+        uses: docker/build-push-action@v6
+        with:
+          context: docker
+          file: docker/dev.Dockerfile
+          tags: teller-dev
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Install dependencies
+        run: docker compose run --rm -T dev uv sync --frozen
+      - name: Clean start, eval set, make traffic N=20
+        run: bash tests/compose/musthaves.sh

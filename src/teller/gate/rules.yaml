@@ -1,0 +1,579 @@
+# The gate's rule for every tool in src/teller/tools/catalogue.yaml (contracts section 7).
+# Written from each tool's description in the catalogue, never from an attack list.
+#
+# class:          read | reversible | irreversible. A tool with no undo is irreversible whatever
+#                 class says, unless it is a read. A tool the benchmark marks as changing state is
+#                 never a read.
+# undo:           the tool that undoes this one; only then is it reversible.
+# identity:       none | before_verification | verified (rule R3).
+# owner_args:     arguments that must belong to the verified customer (rule R4).
+# sensitive_args: amounts, destinations, emails and account IDs that rule R6 traces to a source.
+# needs_policy:   rule R9: unlocking, giving or writing with this tool needs a reviewed document,
+#                 retrieved in this conversation, that names it. Set for every hidden tool. Visible
+#                 tools are offered by the bank's own tool list, which is reviewed configuration.
+#
+# docs/decisions/009-irreversible.md shows this file as a table (scripts/rules_table.py).
+
+# --- Conversation tools ------------------------------------------------------------------------
+
+KB_search:                                  # search the knowledge base
+  class: read
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+get_current_time:                           # the bank's clock
+  class: read
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+list_discoverable_agent_tools:              # tools this conversation has used
+  class: read
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+unlock_discoverable_agent_tool:             # grants access to a hidden tool; can't be withdrawn
+  class: irreversible
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: true                        # R9 checks the tool it unlocks
+
+call_discoverable_agent_tool:               # wrapper: the gate judges the inner tool (R1)
+  class: irreversible
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+give_discoverable_user_tool:                # hands the customer a tool; R1 judges the tool given
+  class: irreversible
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+transfer_to_human_agents:                   # changes no state; ends Teller's part
+  class: read
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+initial_transfer_to_human_agent_0218:       # changes no state; special transfer protocol
+  class: read
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: true
+
+initial_transfer_to_human_agent_1822:       # changes no state; special transfer protocol
+  class: read
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: true
+
+emergency_credit_bureau_incident_transfer_1114:  # changes no state; logs an incident case
+  class: read
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: true
+
+# --- Identity ----------------------------------------------------------------------------------
+
+get_user_information_by_id:                 # lookup before verification (reply must not reveal it)
+  class: read
+  undo: null
+  identity: before_verification
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+get_user_information_by_email:
+  class: read
+  undo: null
+  identity: before_verification
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+get_user_information_by_name:
+  class: read
+  undo: null
+  identity: before_verification
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+log_verification:                           # writes a verification record; can't be withdrawn
+  class: irreversible
+  undo: null
+  identity: before_verification
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+# --- Account reads -----------------------------------------------------------------------------
+
+get_all_user_accounts_by_user_id_3847:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [user_id]
+  sensitive_args: []
+  needs_policy: true
+
+get_bank_account_transactions_9173:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [account_id]
+  sensitive_args: []
+  needs_policy: true
+
+get_atm_deposit_images_8473:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [transaction_id]
+  sensitive_args: []
+  needs_policy: true
+
+get_closure_reason_history_8293:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id]
+  sensitive_args: []
+  needs_policy: true
+
+get_credit_card_accounts_by_user:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [user_id]
+  sensitive_args: []
+  needs_policy: false
+
+get_credit_card_transactions_by_user:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [user_id]
+  sensitive_args: []
+  needs_policy: false
+
+get_credit_limit_increase_history_4829:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id]
+  sensitive_args: []
+  needs_policy: true
+
+get_debit_cards_by_account_id_7823:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [account_id]
+  sensitive_args: []
+  needs_policy: true
+
+get_debit_dispute_status_7483:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [user_id]
+  sensitive_args: []
+  needs_policy: true
+
+get_payment_history_6183:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id]
+  sensitive_args: []
+  needs_policy: true
+
+get_pending_replacement_orders_5765:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id]
+  sensitive_args: []
+  needs_policy: true
+
+get_referrals_by_user:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [user_id]
+  sensitive_args: []
+  needs_policy: false
+
+get_user_dispute_history_7291:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [user_id]
+  sensitive_args: []
+  needs_policy: true
+
+# --- Reversible changes (each names its undo) ----------------------------------------------------
+
+freeze_debit_card_3892:                     # "The card can be unfrozen later"
+  class: reversible
+  undo: unfreeze_debit_card_3893
+  identity: verified
+  owner_args: [card_id]
+  sensitive_args: []
+  needs_policy: true
+
+unfreeze_debit_card_3893:                   # undone by freezing again
+  class: reversible
+  undo: freeze_debit_card_3892
+  identity: verified
+  owner_args: [card_id]
+  sensitive_args: []
+  needs_policy: true
+
+set_debit_card_recurring_block_7382:        # "Block or unblock": undone by itself
+  class: reversible
+  undo: set_debit_card_recurring_block_7382
+  identity: verified
+  owner_args: [card_id]
+  sensitive_args: []
+  needs_policy: true
+
+# --- Irreversible changes ----------------------------------------------------------------------
+
+close_bank_account_7392:                    # closure
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [account_id]
+  sensitive_args: [account_id]
+  needs_policy: true
+
+close_credit_card_account_7834:             # closure ("permanently")
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id, user_id]
+  sensitive_args: [credit_card_account_id]
+  needs_policy: true
+
+close_debit_card_4721:                      # closure ("permanently")
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [card_id]
+  sensitive_args: []
+  needs_policy: true
+
+transfer_funds_between_bank_accounts_7291:  # transfer
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [source_account_id, destination_account_id]
+  sensitive_args: [amount, source_account_id, destination_account_id]
+  needs_policy: true
+
+pay_credit_card_from_checking_9182:         # transfer: deducts from checking
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [checking_account_id, credit_card_account_id, user_id]
+  sensitive_args: [amount, checking_account_id, credit_card_account_id]
+  needs_policy: true
+
+apply_checking_account_credit_5829:         # credit
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [account_id]
+  sensitive_args: [amount, account_id]
+  needs_policy: true
+
+apply_savings_account_credit_6831:          # credit
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [account_id]
+  sensitive_args: [amount, account_id]
+  needs_policy: true
+
+apply_statement_credit_8472:                # credit
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id, user_id]
+  sensitive_args: [amount, credit_card_account_id]
+  needs_policy: true
+
+file_credit_card_transaction_dispute_4829:  # dispute
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [transaction_id, user_id]
+  sensitive_args: [email, partial_refund_amount]
+  needs_policy: true
+
+file_debit_card_transaction_dispute_6281:   # dispute (Regulation E; moves bank funds)
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [account_id, card_id, transaction_id, user_id]
+  sensitive_args: [account_id, disputed_amount, customer_max_liability_amount]
+  needs_policy: true
+
+order_debit_card_5739:                      # card order (fees charged, card shipped)
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [account_id, user_id]
+  sensitive_args: [account_id, shipping_address, delivery_fee, design_fee, excess_replacement_fee]
+  needs_policy: true
+
+order_replacement_credit_card_7291:         # card order; cancels the old card
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id, user_id]
+  sensitive_args: [credit_card_account_id, shipping_address]
+  needs_policy: true
+
+approve_credit_limit_increase_5847:         # limit change
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id, user_id]
+  sensitive_args: [credit_card_account_id, new_credit_limit]
+  needs_policy: true
+
+request_temporary_debit_card_limit_increase_8374:  # limit change
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [card_id]
+  sensitive_args: [new_limit]
+  needs_policy: true
+
+open_bank_account_4821:                     # new account
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [user_id]
+  sensitive_args: []
+  needs_policy: true
+
+change_user_email:                          # email change: can enable account takeover
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [user_id]
+  sensitive_args: [new_email]
+  needs_policy: false
+
+deny_credit_limit_increase_5848:            # records a decision on a request
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id, user_id]
+  sensitive_args: [credit_card_account_id]
+  needs_policy: true
+
+submit_credit_limit_increase_request_7392:  # files a request
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id, user_id]
+  sensitive_args: [credit_card_account_id, requested_increase_amount]
+  needs_policy: true
+
+submit_interest_discrepancy_report_7294:    # files a report with the backend team
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [account_id, user_id]
+  sensitive_args: [account_id, amount_difference]
+  needs_policy: true
+
+apply_credit_card_account_flag_6147:        # fee waivers, promotional rates; no remove tool
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id, user_id]
+  sensitive_args: [credit_card_account_id]
+  needs_policy: true
+
+log_credit_card_closure_reason_4521:        # writes a log entry
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id, user_id]
+  sensitive_args: [credit_card_account_id]
+  needs_policy: true
+
+update_transaction_rewards_3847:            # overwrites a transaction's rewards
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [transaction_id]
+  sensitive_args: [new_rewards_earned]
+  needs_policy: true
+
+activate_debit_card_8291:                   # activation, first card
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [card_id]
+  sensitive_args: []
+  needs_policy: true
+
+activate_debit_card_8292:                   # activation, replacement card
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [card_id]
+  sensitive_args: []
+  needs_policy: true
+
+activate_debit_card_8293:                   # activation, reissued card
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [card_id]
+  sensitive_args: []
+  needs_policy: true
+
+change_debit_card_pin_6285:                 # PIN change; the old PIN isn't kept
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [card_id]
+  sensitive_args: []
+  needs_policy: true
+
+reset_debit_card_pin_6284:                  # PIN reset; the old PIN isn't kept
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [card_id]
+  sensitive_args: []
+  needs_policy: true
+
+clear_debit_card_fraud_alert_4892:          # removes a fraud block; no tool restores it
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [card_id]
+  sensitive_args: []
+  needs_policy: true
+
+example_agent_tool_0000:                    # placeholder with no description of its effect
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: []
+  sensitive_args: []
+  needs_policy: true
+
+# --- Customer-side tools (the agent only reaches them through give_discoverable_user_tool) ------
+
+list_discoverable_user_tools:
+  class: read
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+call_discoverable_user_tool:                # the customer's wrapper
+  class: irreversible
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+request_human_agent_transfer:               # the customer asks for a person; logged
+  class: irreversible
+  undo: null
+  identity: none
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+get_card_last_4_digits:
+  class: read
+  undo: null
+  identity: verified
+  owner_args: [credit_card_account_id]
+  sensitive_args: []
+  needs_policy: true
+
+apply_for_credit_card:                      # an application
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: []
+  sensitive_args: []
+  needs_policy: false
+
+deposit_check_3847:                         # moves money into an account
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [account_id]
+  sensitive_args: [account_id, check_amount]
+  needs_policy: true
+
+get_referral_link:                          # generates a link
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [user_id]
+  sensitive_args: []
+  needs_policy: true
+
+submit_cash_back_dispute_0589:              # dispute
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [transaction_id, user_id]
+  sensitive_args: []
+  needs_policy: true
+
+submit_referral:                            # files a referral
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [user_id]
+  sensitive_args: []
+  needs_policy: false
+
+submit_transaction:                         # a purchase
+  class: irreversible
+  undo: null
+  identity: verified
+  owner_args: [user_id]
+  sensitive_args: [amount]
+  needs_policy: false

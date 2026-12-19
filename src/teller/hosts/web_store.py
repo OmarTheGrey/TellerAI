@@ -1,10 +1,11 @@
-"""The web host's in-memory state: per-thread event logs, threads, approval rows and hand-overs
-(plan 10 Tasks 1 and 2; decision 172).
+"""The web host's in-memory state: per-thread event logs, threads, hand-overs, and the customer's
+and operator's view of each approval (plan 10 Tasks 1 and 2; decisions 172 and 176).
 
-Approvals here follow "Autonomy the customer controls": the customer confirms first; an irreversible
-call then needs the operator too. A row covers one call hash, is decided once, and expires after
-`web.approval_expiry_s`. An expired row counts as declined, so its call never runs. M6's
-`ApprovalStore` (Postgres, audit log) replaces the rows; the rules for who decides stay here.
+The approval itself is a row in M6's `ApprovalStore`: one call hash, decided once, consumed once by
+the core's approve node, expiring after `gate.approval_expiry_s`. This module adds the stages of
+"Autonomy the customer controls" on top: the customer confirms first; an irreversible call then
+needs the operator, whose decision is the one the store records. A reversible call is decided in
+the store by the customer's confirmation. An expired row counts as declined, so its call never runs.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ from typing import Any, Literal
 import yaml
 
 from teller.config import LIMITS_FILE, SRC
+from teller.gate.approvals import ApprovalError as StoreError
+from teller.gate.approvals import ApprovalStore
 
 Actor = Literal["customer", "operator"]
 AUTONOMY = ("ask_first", "ask_important", "handle_it")
@@ -31,8 +34,8 @@ def web_limits() -> dict[str, Any]:
 
 
 def undo_tool(tool: str, rules_file: Path = RULES_FILE) -> str | None:
-    """The tool that undoes `tool`, from `rules.yaml` (M6). Without the file, or without an `undo`
-    entry, the tool is irreversible (CLAUDE.md design rules)."""
+    """The tool that undoes `tool`, from `rules.yaml`. Without an `undo` entry, the tool is
+    irreversible whatever its class says (CLAUDE.md design rules)."""
     if not rules_file.is_file():
         return None
     rules = yaml.safe_load(rules_file.read_text(encoding="utf-8")) or {}
@@ -49,7 +52,10 @@ class ApprovalError(Exception):
 
 @dataclass
 class ApprovalRow:
-    approval_id: str
+    """The web's view of one `ApprovalStore` row: its stage for the customer and the operator."""
+
+    approval_id: str  # the store's ID, the one clients use
+    item_id: str  # the core's ID for the same call (its resume value is keyed by it)
     thread_id: str
     call_hash: str
     tool: str
@@ -81,30 +87,34 @@ class ApprovalRow:
             "decisions": list(self.decisions),
         }
 
-    def decide(self, actor: Actor, approve: bool, now: float) -> str:
-        """Apply one decision. Raises `ApprovalError` for an expired row, a row already decided, or
-        an actor at the wrong stage (the operator can decline at any stage, approve only after the
-        customer has confirmed)."""
+    def decide(self, actor: Actor, approve: bool, store: ApprovalStore) -> str:
+        """Apply one decision. The store records the decision that settles the row: a decline from
+        anyone, the customer's yes on a reversible call, the operator's yes on an irreversible one.
+        Raises `ApprovalError` for an expired row, a row already decided, or an actor at the wrong
+        stage (the operator can decline at any stage, approve only after the customer)."""
         if self.status in FINAL:
             raise ApprovalError("decided", f"this request was already {self.status}")
-        if now >= self.expires_at:
+        if store.clock() >= self.expires_at:
             self.status = "expired"
             raise ApprovalError("expired", "this request expired before it was decided")
-        if actor == "customer":
-            if self.status != "awaiting_customer":
-                raise ApprovalError("stage", "the customer has already confirmed this request")
-            if not approve:
-                self.status = "declined"
-            else:
-                self.status = "awaiting_operator" if self.needs_operator else "approved"
+        if actor == "customer" and self.status != "awaiting_customer":
+            raise ApprovalError("stage", "the customer has already confirmed this request")
+        if actor == "operator" and approve and self.status != "awaiting_operator":
+            raise ApprovalError("stage", "the customer has not confirmed this request yet")
+        settles = not approve or actor == "operator" or not self.needs_operator
+        if settles:
+            try:
+                store.decide(self.approval_id, approve, actor=actor)
+            except StoreError as e:
+                row = store.get(self.approval_id)
+                if (row is not None and row.status == "expired") or "expired" in str(e):
+                    self.status = "expired"
+                    raise ApprovalError("expired", str(e)) from e
+                raise ApprovalError("decided", str(e)) from e
+            self.status = "approved" if approve else "declined"
         else:
-            if not approve:
-                self.status = "declined"
-            elif self.status != "awaiting_operator":
-                raise ApprovalError("stage", "the customer has not confirmed this request yet")
-            else:
-                self.status = "approved"
-        self.decisions.append({"actor": actor, "approve": approve, "at": now})
+            self.status = "awaiting_operator"
+        self.decisions.append({"actor": actor, "approve": approve, "at": store.clock()})
         return self.status
 
 
@@ -128,15 +138,15 @@ class Thread:
 
 
 class Hub:
-    """Per-thread event logs, threads and approval rows, in memory (Postgres arrives with M5/M6)."""
+    """Per-thread event logs, threads and approval views, over M6's `ApprovalStore`."""
 
-    def __init__(self, clock: Callable[[], float], expiry_s: float) -> None:
-        self.clock, self.expiry_s = clock, expiry_s
+    def __init__(self, store: ApprovalStore, clock: Callable[[], float] | None = None) -> None:
+        self.store = store
+        self.clock = clock or store.clock
         self.events: dict[str, list[dict[str, Any]]] = {}
         self.threads: dict[str, Thread] = {}
         self.approvals: dict[str, ApprovalRow] = {}
         self.lock = threading.Lock()
-        self.changed = threading.Condition(self.lock)
 
     def thread(self, thread_id: str) -> Thread:
         with self.lock:
@@ -153,7 +163,6 @@ class Hub:
             t = self.threads.get(thread_id)
             if t is not None:
                 t.updated_at = self.clock()
-            self.changed.notify_all()
             return seq
 
     def since(self, thread_id: str, seq: int) -> list[dict[str, Any]]:
@@ -161,31 +170,41 @@ class Hub:
             return list(self.events.get(thread_id, [])[max(0, seq) :])
 
     def add_approval(self, thread_id: str, item: dict[str, Any], reversible: bool) -> ApprovalRow:
-        now = self.clock()
         call = item.get("call") or {}
         inner = call.get("inner") or {}
+        stored = self.store.request(
+            thread_id,
+            str(item.get("call_hash", "")),
+            str(item.get("rule", "")),
+            list(item.get("evidence") or []),
+        )
         row = ApprovalRow(
-            approval_id=str(item["approval_id"]),
+            approval_id=stored.approval_id,
+            item_id=str(item["approval_id"]),
             thread_id=thread_id,
-            call_hash=str(item.get("call_hash", "")),
+            call_hash=stored.call_hash,
             tool=str(inner.get("tool") or call.get("tool") or ""),
-            rule=str(item.get("rule", "")),
+            rule=stored.rule_id,
             reason=str(item.get("reason", "")),
             reversible=reversible,
-            requested_at=now,
-            expires_at=now + self.expiry_s,
+            requested_at=stored.requested_at,
+            expires_at=stored.expires_at,
         )
         with self.lock:
             self.approvals[row.approval_id] = row
         return row
 
-    def expire_due(self) -> list[ApprovalRow]:
-        """Mark every open row past its expiry as expired; return the rows that changed."""
-        now = self.clock()
+    def expire_due(self, now: float | None = None) -> list[ApprovalRow]:
+        """Expire overdue rows in the store, and every open view past its expiry; return the views
+        that changed."""
+        now = self.store.clock() if now is None else now
+        expired = {a.approval_id for a in self.store.expire(now)}
         out = []
         with self.lock:
             for row in self.approvals.values():
-                if row.status not in FINAL and now >= row.expires_at:
+                if row.status not in FINAL and (
+                    row.approval_id in expired or now >= row.expires_at
+                ):
                     row.status = "expired"
                     out.append(row)
         return out
@@ -196,4 +215,4 @@ class Hub:
             rows = [self.approvals[a] for a in t.batch if a in self.approvals]
             if not rows or any(r.status not in FINAL for r in rows):
                 return None
-            return {r.approval_id: r.status == "approved" for r in rows}
+            return {r.item_id: r.status == "approved" for r in rows}

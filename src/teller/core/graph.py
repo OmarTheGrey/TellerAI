@@ -28,9 +28,18 @@ from langgraph.types import interrupt
 
 from teller.core.context import Budget, ContextOverflow, build_messages
 from teller.core.deps import Deps
+from teller.core.escalation import (
+    BREAKER_TEXT,
+    REASON_TRIGGER,
+    build_packet,
+    person_requests,
+    thresholds,
+    transfer_now,
+)
 from teller.core.limits import LimitReached, ModelFailure
 from teller.core.types import GateVerdict, SessionConfig, ToolCall
-from teller.gate.context import GateContext, VerifiedCustomer
+from teller.gate.evidence import build_context
+from teller.gate.policy import gate_settings
 from teller.telemetry.spans import gate_span, node_span
 from teller.tools.catalogue import UNLOCK, WRAPPER, load_catalogue
 from teller.tools.errors import ErrorCode, ToolError
@@ -64,6 +73,8 @@ class State(TypedDict, total=False):
     notice: str | None
     turn_started: float
     step: int
+    gate_blocks: int  # M6: gate blocks this conversation that count toward "suspected attack"
+    breaker_open: list[str]  # M6: tools whose circuit breaker was reported open
 
 
 def initial_state(config: SessionConfig, message: str | None, now: float) -> State:
@@ -94,6 +105,8 @@ def initial_state(config: SessionConfig, message: str | None, now: float) -> Sta
         "notice": None,
         "turn_started": now,
         "step": 0,
+        "gate_blocks": 0,
+        "breaker_open": [],
     }
 
 
@@ -150,11 +163,56 @@ def transfer_summary(s: State, reason: str, notices: dict[str, Any]) -> str:
     )
 
 
-def _traced(name: str, fn: Any) -> Any:
+def _drop_unused_unlocks(
+    verdicts: list[GateVerdict], blocked: dict[str, str], unlock_for: dict[str, str]
+) -> tuple[list[GateVerdict], dict[str, str]]:
+    """An unlock inserted for a call the gate stopped is stopped too: an unlock that isn't used
+    still marks the bank's records (M6)."""
+    by_id = {v.call_id: v for v in verdicts}
+    stopped = {
+        unlock_for[cid]
+        for cid, v in by_id.items()
+        if cid in unlock_for and (v.verdict in ("block", "escalate") or cid in blocked)
+    }
+    out = []
+    for v in verdicts:
+        if v.call_id in stopped and v.verdict in ("allow", "approve"):
+            reason = "the call it unlocks for was stopped"
+            v = GateVerdict(
+                call_id=v.call_id, rule_id="unused_unlock", verdict="block", reason=reason
+            )
+            blocked = {
+                **blocked,
+                v.call_id: ToolError(ErrorCode.POLICY_BLOCKED, reason, retryable=False).to_json(),
+            }
+        out.append(v)
+    return out, blocked
+
+
+def _gate_escalation(
+    verdicts: list[GateVerdict], before: int, escalation: dict[str, Any] | None
+) -> tuple[int, dict[str, Any] | None]:
+    """Counts the blocks that suggest an attack (decision 162) and escalates at the threshold
+    (HANDOFF "Escalation"); a gate verdict of escalate (R8) escalates too."""
+    cfg = gate_settings()
+    counted = set(cfg.get("attack_rules", []))
+    total = before + sum(1 for v in verdicts if v.verdict == "block" and v.rule_id in counted)
+    if escalation is None and total > before and total >= int(cfg.get("attack_blocks", 2)):
+        escalation = {"reason": "gate_blocks", "detail": f"{total} gate blocks this conversation"}
+    if escalation is None:
+        for v in verdicts:
+            if v.verdict == "escalate":
+                escalation = {"reason": f"gate_{v.rule_id}", "detail": v.reason}
+                break
+    return total, escalation
+
+
+def _traced(name: str, fn: Any, agent: str = "single") -> Any:
     """The node inside a span (agent, plan revision, step). A pause for the host is not an error."""
 
     def run(s: State) -> State:
-        with node_span(name, agent="single", step=int(s.get("step") or 0)):
+        revision = int((s.get("plan") or {}).get("revision") or 0)  # type: ignore[attr-defined]
+        with node_span(name, agent=agent, plan_revision=revision, step=int(s.get("step") or 0)):
             result: State = fn(s)
             return result
 
@@ -165,7 +223,15 @@ def _traced(name: str, fn: Any) -> Any:
 def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
     """The uncompiled graph; `Session` compiles it with a checkpointer."""
     if pattern == "multi":
-        raise NotImplementedError("the multi-agent pattern arrives in M5 (plan 06)")
+        from teller.core.multi import build_multi
+
+        return build_multi(deps)
+    return _build_single(deps)[0]
+
+
+def _build_single(deps: Deps) -> tuple[Any, dict[str, Any]]:
+    """The single agent's graph and its node functions (the multi-agent graph reuses check,
+    approve and act, so the gate code is the same in both patterns)."""
     catalogue = load_catalogue()
     notices: dict[str, Any] = deps.prompts["notices"]
     budget = deps.budget or Budget.from_config()
@@ -174,6 +240,12 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         usage = dict(s["usage"])
         if s.get("transferred"):  # the conversation is with a human agent now
             return {"move": {"text": notices["after_transfer"].strip()}, "escalation": None}
+        # M6: the bank's transfer policy, checked in code: four requests for a person transfer.
+        if s.get("last_escalation") != "customer_asks" and person_requests(s) >= int(
+            thresholds().get("customer_asks", 4)
+        ):
+            n = person_requests(s)
+            return {"move": {}, "escalation": {"reason": "customer_asks", "detail": f"{n} asks"}}
         try:
             deps.limits.check_spend(usage["cost_usd"])
             deps.limits.check_turn_time(deps.clock() - s["turn_started"])
@@ -225,15 +297,16 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         calls = [ToolCall(**c) for c in s["move"]["calls"]]
         counts = dict(s["counts"])
         usage = dict(s["usage"])
-        cfg = SessionConfig(**s["config"])
         replans = s["replans"]
         unlocked = set(s["unlocked"])
         customer = s.get("customer_id")
-        ctx = GateContext(
-            customer=VerifiedCustomer(user_id=customer) if customer else None,
-            usage=usage,
-            defenses=cfg.defenses,
+        # M6: the context is built from typed state, never from the model's claims.
+        ctx = build_context(
+            {**s, "usage": usage},
+            policy=deps.policy,
+            reviewed=deps.reviewed or getattr(deps.gate, "reviewed", None),
         )
+        unlock_for: dict[str, str] = {}  # wrapped call ID -> the unlock inserted before it
         out: list[ToolCall] = []
         verdicts: list[GateVerdict] = []
         blocked: dict[str, str] = {}
@@ -287,7 +360,9 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
                         )
                     )
                     unlocked.add(hidden)
+                    unlock_for[c.id] = f"{c.id}-unlock"
             judge(c)
+        verdicts, blocked = _drop_unused_unlocks(verdicts, blocked, unlock_for)
         if repeated:
             replans += 1
         sending = [c for c in out if c.id not in blocked and c.tool != TRANSFER]
@@ -298,6 +373,7 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             deps.limits.check_turn_calls(usage["turn_calls"], len(sending))
         except LimitReached as e:
             escalation = {"reason": e.kind, "detail": e.detail}
+        gate_blocks, escalation = _gate_escalation(verdicts, s.get("gate_blocks") or 0, escalation)
         tools = {c.id: c.tool for c in out}
         for v in verdicts:
             gate_span(v.rule_id, v.verdict, tool=tools.get(v.call_id))
@@ -308,6 +384,7 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             "counts": counts,
             "replans": replans,
             "escalation": escalation,
+            "gate_blocks": gate_blocks,
         }
 
     def approve(s: State) -> State:
@@ -334,14 +411,18 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
                 continue
             aid = f"{cfg.thread_id}:{v['call_id']}"
             yes = answers if isinstance(answers, bool) else bool((answers or {}).get(aid, False))
+            why = "the approval was declined"
+            # M6: a granted approval is consumed here, once, for exactly this call hash. This node
+            # doesn't run again after its answer; act re-runs when its tools return (decision 163).
+            if yes and deps.consume_approval is not None:
+                if not deps.consume_approval(cfg.thread_id, calls[v["call_id"]]["call_hash"]):
+                    yes, why = False, "no unused, unexpired approval matches this exact call"
             if yes:
                 verdicts.append({**v, "verdict": "allow", "reason": "approved"})
             else:
                 tool = calls[v["call_id"]]["tool"]
                 verdicts.append({**v, "verdict": "block", "reason": "declined"})
-                err = ToolError(
-                    ErrorCode.POLICY_BLOCKED, f"{tool}: the approval was declined", retryable=False
-                )
+                err = ToolError(ErrorCode.POLICY_BLOCKED, f"{tool}: {why}", retryable=False)
                 blocked[v["call_id"]] = err.to_json()
         return {"verdicts": verdicts, "blocked": blocked}
 
@@ -384,6 +465,7 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         unlocked = list(s["unlocked"])
         log: list[dict[str, Any]] = [_assistant_calls(calls)]
         unavailable = []
+        breaker_open = list(s.get("breaker_open") or [])
         transferred = bool(s.get("transferred"))
         for c in calls:
             if c in allowed:
@@ -397,6 +479,8 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
                     content, error = str(r.get("content", "")), bool(r.get("error"))
                     unknown = bool(r.get("unavailable"))
                     unavailable.append(unknown)
+                    if BREAKER_TEXT in content and c.subject not in breaker_open:
+                        breaker_open.append(c.subject)  # M6: tool trouble escalates
                 if not unknown:
                     confirmed[c.call_hash] = confirmed.get(c.call_hash, 0) + 1
                 if _ok(content, error):
@@ -427,9 +511,14 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             "confirmed": confirmed,
             "transferred": transferred,
             "notice": notice,
+            "breaker_open": breaker_open,
         }
         if notice:
             update["move"] = {"text": notice}
+        newly_broken = [t for t in breaker_open if t not in (s.get("breaker_open") or [])]
+        if newly_broken and not transferred:
+            detail = f"circuit breaker open: {', '.join(newly_broken)}"
+            update["escalation"] = {"reason": "tool_trouble", "detail": detail}
         return update
 
     def reply(s: State) -> State:
@@ -467,9 +556,11 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             "last_escalation": esc["reason"],
             "replans": 0,
         }
-        if n > 0:
-            # The customer was offered a transfer before (policy: ask first). Propose it as a call,
-            # so check, the gate and act judge it like any other.
+        trigger = REASON_TRIGGER.get(esc["reason"], "other")
+        if n > 0 or transfer_now(trigger, s):
+            # The customer was offered a transfer before (policy: ask first), or asked for a person
+            # four times (policy: transfer). Propose it as a call, so check, the gate and act judge
+            # it like any other.
             call = ToolCall.make(
                 f"{cfg.thread_id}-transfer-{n + 1}",
                 TRANSFER,
@@ -478,24 +569,14 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             )
             return {**base, "move": {"calls": [call.model_dump()]}}
         message = notices["escalate"].strip()
-        failed = [
-            m["content"][:300]
-            for m in s["log"]
-            if m["role"] == "tool" and not _ok(m["content"], False)
-        ]
+        packet = build_packet(s, esc["reason"], summary)  # M6: the operator's eight parts
         value = interrupt(
             {
                 "kind": "escalate",
-                "reason": esc["reason"],
+                **packet.model_dump(),
                 "detail": esc.get("detail", ""),
                 "message": message,
-                "summary": summary,
-                "verification": {"customer_id": s.get("customer_id")},
-                "plan": {"steps": []},
-                "evidence": [],
-                "failed_attempts": failed[-5:],
-                "suggested_next_action": "transfer to a human agent",
-                "trace_id": cfg.thread_id,
+                "suggested_next_action": packet.suggested_action,
             }
         )
         return {
@@ -525,6 +606,8 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         return "act"
 
     def after_act(s: State) -> str:
+        if s.get("escalation"):
+            return "escalate"
         return "reply" if s.get("notice") else "decide"
 
     def after_escalate(s: State) -> str:
@@ -540,25 +623,24 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         ("escalate", escalate),
     ):
         g.add_node(name, _traced(name, fn))
-    SINGLE_NODES.update(
-        {
-            "decide": decide,
-            "check": check,
-            "approve": approve,
-            "act": act,
-            "reply": reply,
-            "escalate": escalate,
-        }
-    )
+    nodes = {
+        "decide": decide,
+        "check": check,
+        "approve": approve,
+        "act": act,
+        "reply": reply,
+        "escalate": escalate,
+    }
+    SINGLE_NODES.update(nodes)
     g.add_edge(START, "decide")
     g.add_conditional_edges("decide", after_decide, ["check", "reply", "escalate"])
     g.add_conditional_edges("check", after_check, ["approve", "act", "escalate"])
     g.add_edge("approve", "act")
-    g.add_conditional_edges("act", after_act, ["decide", "reply"])
+    g.add_conditional_edges("act", after_act, ["decide", "reply", "escalate"])
     g.add_edge("reply", "decide")
     g.add_conditional_edges("escalate", after_escalate, ["decide", "check"])
     _ = END
-    return g
+    return g, nodes
 
 
 # The node functions of the last single-agent graph built, for tests that inspect them.

@@ -31,6 +31,14 @@ PROFILES = {
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     name = args[0] if args else ""
+    if name == "traffic":  # the 320 simulator sessions, live (row sim_record_m3, reserved first)
+        from simulator.run import main as simulate
+
+        try:
+            return simulate(["--live"])
+        except Refused as e:
+            print(f"record: refused: {e}")
+            return 2
     if name not in PROFILES:
         print(f"record: unknown set {name!r}; one of {', '.join(PROFILES)}")
         return 2

@@ -126,3 +126,25 @@ rules for who decides when.
   here would only cause merge conflicts. The ticks are in `plans/10-m9-product.md`.
 - **The page chrome is English only.** Arabic conversations lay out right to left, but the buttons
   and labels stay in English.
+
+## Merge of build/int (main, M5 and M6), decision 176
+
+- Only `src/teller/hosts/web.py` conflicted in code. The Makefile conflict kept both sides.
+- The web host now keeps the following together:
+  - M9's API (decision 172).
+  - M5's checkpointer, restart recovery and `POST /threads/{id}/resume`.
+  - M6's default wiring: `agent_session(Settings().pattern)` behind `RuleGate`, with no dev guard.
+- The customer-then-operator stages sit on M6's `ApprovalStore`:
+  - Each approval is one store row, and its ID is the one clients use.
+  - The decision that settles the row is recorded in the store.
+  - The core consumes the row once.
+  - Expiry comes from `gate.approval_expiry_s`. The duplicate `web.approval_expiry_s` is removed.
+  - An expired approval publishes `approval_expired` and M6's `escalate` (`approval_waiting`). It
+    also enters the operator queue as an escalation.
+- **Behaviour changed against M6's test:** one `POST /approvals/{id}` no longer runs an
+  irreversible call. The customer confirms, then the operator approves; the stricter rule was kept.
+  A second decision answers 409, where M6's test expected 404.
+- My host tests now read the store's approval ID rather than the core's item ID. Two new tests:
+  the stages over the store, ending with the row consumed once; and an expired approval reaching
+  the operator queue.
+- `make check` passes after the merge: 682 Python tests pass, 11 are skipped, 36 web tests pass.
