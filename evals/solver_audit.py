@@ -91,10 +91,29 @@ def classify(path: str, home: str, vault: str, repo: str) -> str:
         return "vault other"
     if repo and under(repo):
         return "repo"
+    folders = [s for s in p.split("/") if s][:-1]  # folders only, never the last name
     if under(f"{home}/.claude"):
-        return "~/.claude (non-plugin)"
-    segments = [s for s in p.split("/") if s][:2]
-    return "other: " + "/".join(segments)
+        h = len([s for s in norm(home, home).split("/") if s])
+        return "~/.claude (non-plugin): " + "/".join(folders[h + 1 : h + 3])
+    return "other: " + "/".join(folders[:2])
+
+
+# Decision 132: only two places outside the solve folder are warnings, because neither holds
+# answers or agent code: the solver's own session folder under ~/.claude/projects, and a folder
+# that contains the solve folder (a listing of home, say). Every other path refuses the solve.
+WARN = ("own session folder", "a folder above the solve folder")
+
+
+def _label(path: str, home: str, vault: str, repo: str, own: str, solve_n: str) -> str:
+    p = norm(path, home)
+    if p == own or p.startswith(own + "/"):
+        return "own session folder"
+    if solve_n.startswith(p.rstrip("/") + "/"):
+        return "a folder above the solve folder"
+    return "refused: " + classify(path, home, vault, repo)
+
+
+BLOCKING = ("refused", "relative path")
 
 
 def audit(
@@ -111,7 +130,11 @@ def audit(
     allowed = [norm(solve, home)] + [norm(t, home) for t in temp] + [
         norm(f"{home}/.claude/plugins", home), norm(f"{home}/.claude/skills", home)]  # fmt: skip
     vault = vault or str(Path(solve.replace("\\", "/")).parent).replace("\\", "/")
-    calls = violations = 0
+    own = norm(
+        f"{home}/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", solve.rstrip("/\\")), home
+    )  # noqa: E501
+    solve_n = norm(solve, home)
+    calls = violations = warnings = 0
     by_tool: dict[str, int] = {}
     per_session: dict[str, int] = {}
     details: list[dict[str, str]] = []
@@ -126,14 +149,26 @@ def audit(
                 norm(x, home) == a or norm(x, home).startswith(a + "/") for a in allowed)]  # fmt: skip  # noqa: E501
             if not outside and not dotdot:
                 continue
-            violations += 1
-            by_tool[name] = by_tool.get(name, 0) + 1
-            classes = sorted({classify(x, home, vault, repo) for x in outside})
+            classes = sorted({_label(x, home, vault, repo, own, solve_n) for x in outside})
             if dotdot:
                 classes.append("relative path with ..")
+            blocking = any(c.startswith(BLOCKING) for c in classes)
+            if blocking:
+                violations += 1
+                by_tool[name] = by_tool.get(name, 0) + 1
+            else:
+                warnings += 1
             for c in classes:
-                details.append({"session": session, "tool": name, "path_class": c})
+                details.append(
+                    {
+                        "session": session,
+                        "tool": name,
+                        "path_class": c.removeprefix("refused: "),
+                        "level": "refused" if c.startswith(BLOCKING) else "warning",
+                    }
+                )
     return {"sessions": len(transcripts), "tool_calls": calls, "violations": violations,
+            "warnings": warnings,
             "violations_by_tool": by_tool, "calls_per_session": per_session,
             "details": details}  # fmt: skip
 
@@ -141,8 +176,8 @@ def audit(
 def report(r: dict[str, Any], prefix: str) -> list[str]:
     lines = [f"{prefix}: session {s}: {n} tool calls checked"
              for s, n in r["calls_per_session"].items()]  # fmt: skip
-    lines += [f"{prefix}: outside the solve folder: session {d['session']} {d['tool']}: "
-              f"{d['path_class']}" for d in r["details"]]  # fmt: skip
+    lines += [f"{prefix}: outside the solve folder ({d['level']}): session {d['session']} "
+              f"{d['tool']}: {d['path_class']}" for d in r["details"]]  # fmt: skip
     return lines
 
 

@@ -55,6 +55,19 @@ def test_reads_outside_the_solve_folder_are_refused(tmp_path: Path) -> None:
                                                                 "Glob": 1}  # fmt: skip
 
 
+def test_harmless_places_outside_the_folder_warn_but_do_not_refuse(tmp_path: Path) -> None:
+    """Decision 132: the solver's own session folder and a home listing can't reach answers or
+    agent code; they are warnings. Another session's transcripts still refuse."""
+    harmless = [
+        ("Read", {"file_path": "C:/Users/me/.claude/projects/C--Users-me--teller-solve/s1/t.txt"}),
+        ("Bash", {"command": "ls C:/Users/me"}),
+    ]
+    r = audit([session(tmp_path, *FINE, *harmless)], SOLVE, HOME, TEMP)
+    assert r["violations"] == 0 and r["warnings"] == 2
+    other = [("Read", {"file_path": "C:/Users/me/.claude/projects/C--Users-me-TellerAI/x.jsonl"})]
+    assert audit([session(tmp_path, *FINE, *other)], SOLVE, HOME, TEMP)["violations"] == 1
+
+
 def test_cli_fails_closed_without_a_transcript_and_prints_no_paths(
     tmp_path: Path, capsys: Any
 ) -> None:

@@ -403,7 +403,9 @@ def audited_seal(args: Any) -> int:
             f"named a path outside its solve folder {r['violations_by_tool']}"
         )
         return 1
-    print(f"seal: solver audit: {r['tool_calls']} tool calls, all inside the solve folder")
+    print(
+        f"seal: solver audit: {r['tool_calls']} tool calls, none refused ({r['warnings']} warnings)"
+    )  # noqa: E501
     return seal(args.vault)
 
 
