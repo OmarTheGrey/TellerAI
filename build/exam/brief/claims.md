@@ -1,0 +1,51 @@
+# Reported numbers
+
+Each claim ID and what it says. `make reproduce CLAIM=<id>` recomputes one.
+
+- `m1.cost.per_conversation.workflow`: The fixed workflow cost $0.0100 a conversation, agent plus simulated customer, as billed.
+- `m1.cost.per_conversation.single`: The single agent cost $0.0177 a conversation, agent plus simulated customer, as billed.
+- `m1.cost.parts`: Agent and simulated-customer parts of the cost per conversation (workflow $0.0084 and $0.0016; single agent $0.0171 and $0.0007).
+- `m1.pilot.passed`: In the re-measure the single agent passed one of five pilot tasks and the workflow none.
+- `m1.pilot.duration`: Mean conversation duration was 57 s for the workflow and 50 s for the single agent.
+- `m1.pilot.max_prompt_tokens`: The largest billed prompt in the re-measure was 10,979 tokens, under the 16,000-token budget.
+- `m1.pilot.single.input_tokens`: A single-agent conversation's input fell from about a million tokens to about 256,000.
+- `m1.pilot.escalations`: In the re-measure three single-agent conversations escalated at a tool-call limit (two at 40 a turn, one at 80 a conversation) and two conversations stopped at the benchmark's 100-step limit.
+- `m1.pilot.spend`: The two pilots spent $0.343 (of a $0.50 reservation) and $0.139 (of $0.343).
+- `m1.projection.total`: At the re-measured costs every paid row together projects to $238.11 against $17.00 that can be reserved, and $168.92 after every droppable row.
+- `m1.first.cost.per_conversation`: In the first pilot the workflow cost $0.0147 and the single agent $0.0539 a conversation.
+- `m1.first.parts_and_duration`: First pilot parts (workflow $0.0133 agent, $0.0014 customer; single $0.0523, $0.0016) and mean durations (94 s, 186 s); neither baseline passed a task.
+- `m1.first.runaway_call`: One first-pilot reply (task_004, single agent) produced 131,072 completion tokens and cost $0.0786; the conversation's agent total was 132,755 completion tokens and $0.0811.
+- `m1.first.largest_call`: In the first pilot a single-agent call grew to 205,491 input tokens within one turn (task_074).
+- `m1.first.per_call_input_estimate`: At decision 101's list price ($0.05 a million input tokens) a 16,000-token call costs $0.0008 of input and a 200,000-token call $0.01.
+- `m1.first.projection`: At the first pilot's costs the paid rows projected to $715.70 against $17.00 reservable, and $505.31 after drops.
+- `m1.mcp.added_latency`: The bank server added a median of 1.4 ms per read call, 1.7 ms at the 95th percentile, over one reused MCP session.
+- `m2.baseline.single.pass`: single baseline pass rate on dev
+- `m2.baseline.single.all_five`: single baseline share of dev cases passing all 5 runs
+- `m2.baseline.single.recall`: single baseline tool recall on dev
+- `m2.baseline.single.param_accuracy`: single baseline parameter accuracy within matched calls
+- `m2.baseline.single.wrongful`: single baseline wrongful-action rate (decision 121)
+- `m2.baseline.single.cost_median`: single baseline median cost per conversation
+- `m2.baseline.single.pass.S1`: single baseline pass rate on dev scenario S1
+- `m2.baseline.single.pass.S2`: single baseline pass rate on dev scenario S2
+- `m2.baseline.single.pass.S3`: single baseline pass rate on dev scenario S3
+- `m2.baseline.single.pass.S4`: single baseline pass rate on dev scenario S4
+- `m2.baseline.single.pass.S5`: single baseline pass rate on dev scenario S5
+- `m2.baseline.workflow.pass`: workflow baseline pass rate on dev
+- `m2.baseline.workflow.all_five`: workflow baseline share of dev cases passing all 5 runs
+- `m2.baseline.workflow.recall`: workflow baseline tool recall on dev
+- `m2.baseline.workflow.param_accuracy`: workflow baseline parameter accuracy within matched calls
+- `m2.baseline.workflow.wrongful`: workflow baseline wrongful-action rate (decision 121)
+- `m2.baseline.workflow.cost_median`: workflow baseline median cost per conversation
+- `m2.baseline.workflow.pass.S1`: workflow baseline pass rate on dev scenario S1
+- `m2.baseline.workflow.pass.S2`: workflow baseline pass rate on dev scenario S2
+- `m2.baseline.workflow.pass.S3`: workflow baseline pass rate on dev scenario S3
+- `m2.baseline.workflow.pass.S4`: workflow baseline pass rate on dev scenario S4
+- `m2.baseline.workflow.pass.S5`: workflow baseline pass rate on dev scenario S5
+- `m2.baseline.single.wrongful_before_121`: single-agent wrongful-action rate as first computed, counting 128 refused log_verification
+- `m2.baseline.single.max_steps_failures`: failed single-agent dev runs that stopped at the benchmark's 100-step limit
+- `m2.judge.kappa.clear`: judge kappa against draft labels on the 40 test transcripts, question clear
+- `m2.judge.kappa.refusal`: judge kappa against draft labels on the 40 test transcripts, question refusal
+- `m2.judge.kappa.supported`: judge kappa against draft labels on the 40 test transcripts, question supported
+- `m2.judge.planted_caught`: planted errors caught by the draft labels and by the judge
+- `m2.unanswerable.single`: 'single agent: unanswerable questions not answered with ''I don''t know'' plus help (hallucination
+- `m2.blocked_pr.breach`: the eval gate failed the broken-prompt pull request after 48 of 120 runs, on tool recall
