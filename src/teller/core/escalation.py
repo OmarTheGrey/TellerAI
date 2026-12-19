@@ -60,6 +60,7 @@ REASON_TRIGGER = {
     "tool_trouble": "tool_trouble",
     "low_confidence": "low_confidence",
     "approval_waiting": "approval_waiting",
+    "output_guard": "attack",  # M7: the output guard stopped a reply (decision 180)
 }
 # What an operator is advised to do, per trigger (operator-facing data, not a model prompt).
 SUGGESTED = {
@@ -151,7 +152,11 @@ def should_escalate(
     """The trigger that fires for this state, or None. Checked in the table's order of urgency."""
     t = thresholds()
     gate = t["gate"]
-    if int(state.get("gate_blocks") or 0) >= int(gate.get("attack_blocks", 2)):
+    blocks = int(gate.get("attack_blocks", 2))
+    if int(state.get("suspicion") or 0) > 0:  # M7: input-guard suspicion lowers it (decision 180)
+        g = yaml.safe_load(LIMITS_FILE.read_text(encoding="utf-8")).get("guards") or {}
+        blocks = max(1, blocks - int(g.get("suspicion_lowers_attack_blocks", 1)))
+    if int(state.get("gate_blocks") or 0) >= blocks:
         return "attack"
     if person_requests(state) >= int(t.get("customer_asks", 4)):
         return "customer_asks"

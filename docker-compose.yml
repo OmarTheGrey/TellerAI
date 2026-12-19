@@ -95,6 +95,7 @@ services:
       TELLER_RETRIEVER: bm25
     volumes:
       - secrets:/run/teller-secrets:ro
+    user: "10001"         # M7: explicit here as well as in the image (decision 182)
     read_only: true
     tmpfs:
       - /tmp

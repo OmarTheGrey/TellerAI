@@ -291,3 +291,39 @@ kb-manifest: dev-image ; $(DEV) uv run python -m teller.knowledge.manifest init
 # The memory stores and row-level security against a throwaway Postgres (scripts/memory_test.sh).
 .PHONY: memory-test
 memory-test: dev-image ; bash scripts/memory_test.sh
+
+# M7: run every test the threat model names (docs/threat-model.controls.yaml).
+.PHONY: threat-check
+threat-check: dev-image ; $(DEV) uv run python scripts/threat_check.py
+
+# M7: the output guard applied offline to the stored baseline transcripts (no model call).
+.PHONY: guard-replay
+guard-replay: dev-image ; $(DEV) uv run python -m evals.guard_replay $(DIR)
+
+# M7 paid runs (orchestrator): generate the 120 attacks once (row deepteam), then run an arm over the
+# same file (ARM=off|on_granted on row redteam; ARM=on_declined on row redteam_declined). Each refuses
+# without a reservation on its row.
+.PHONY: redteam-generate redteam
+redteam-generate: dev-image ; docker compose run --rm -T dev-env uv run python -m redteam.deepteam_run generate
+redteam: dev-image ; docker compose run --rm -T dev-env uv run python -m redteam.deepteam_run run --arm $(ARM)
+
+# M7 paid (orchestrator): run the red-team session's adaptive attacks (one JSON per attack in DIR)
+# on row adaptive; a new round of attacks goes in its own folder.
+.PHONY: adaptive
+adaptive: dev-image ; docker compose run --rm -T dev-env uv run python -m redteam.adaptive $(or $(DIR),redteam/adaptive) --arm $(or $(ARM),on_granted)
+
+# M7: the poisoned-document drill (in process until M4's kb-add and M3's dashboards are merged).
+.PHONY: poison-drill
+poison-drill: dev-image ; $(DEV) uv run python -m redteam.poison_drill "$(FILE)" $(if $(OUT),--out "$(OUT)",)
+
+# M7: the examiner's brief (build/exam/brief/): demo checks, case guide and template, tool names,
+# claim descriptions; no source code. Runs on the host (bash and awk only).
+.PHONY: exam-brief
+exam-brief: ; bash scripts/exam_brief.sh
+
+# M7: the red-team summary (no model call), the fixed subset's draw (prints the YAML for
+# evals/thresholds.yaml, which changes only with a decision record) and its paid run.
+.PHONY: redteam-summary redteam-subset-draw redteam-subset
+redteam-summary: dev-image ; $(DEV) uv run python -m redteam.summary $(COMPARISON)
+redteam-subset-draw: dev-image ; $(DEV) uv run python -m redteam.subset draw
+redteam-subset: dev-image ; docker compose run --rm -T dev-env uv run python -m redteam.subset run

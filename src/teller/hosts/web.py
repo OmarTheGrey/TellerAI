@@ -315,6 +315,8 @@ class WebApp:
         self.documents, self.customers = documents, customers
         self.operator_key, self.rules_file, self.catalogue = operator_key, rules_file, catalogue
         self.ids = itertools.count(1)
+        # M7: False only for the red team's "before" arm; the default wiring never passes it.
+        self.defenses = True
 
     def state_of(self, thread_id: str) -> dict[str, Any] | None:
         get = getattr(self.session, "state", None)
@@ -332,7 +334,7 @@ class WebApp:
         return SessionConfig(
             thread_id=t.thread_id,
             approvals="ask",
-            defenses=True,
+            defenses=self.defenses,
             autonomy=core_autonomy(t.autonomy),  # type: ignore[arg-type]
         )
 
@@ -437,6 +439,7 @@ def create_app(
     operator_key: str | None = None,
     rules_file: Path = RULES_FILE,
     approvals: ApprovalStore | None = None,
+    defenses: bool = True,
 ) -> FastAPI:
     """The web host. Without a session and runtime it builds the agent (`Settings().pattern`)
     behind the rule gate, and runtimes against the bank server named by TELLER_BANK_URL (M6
@@ -467,6 +470,7 @@ def create_app(
         catalogue=load_catalogue(),
         approvals=approvals,
     )
+    w.defenses = defenses
     hub = w.hub
     app = FastAPI(title="Teller")
     app.state.web = w
