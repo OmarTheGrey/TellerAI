@@ -104,7 +104,8 @@ class Settings(BaseModel):
         limits = yaml.safe_load(limits_path.read_text(encoding="utf-8"))
         pricing = yaml.safe_load(PRICING_FILE.read_text(encoding="utf-8"))
         defaults: dict[str, Any] = {
-            "model_mode": os.environ.get("MODEL_MODE") or get("MODEL_MODE") or "recorded",  # an explicit setting wins
+            # MODEL_MODE: an explicit setting in the environment wins over .env (live overrides).
+            "model_mode": os.environ.get("MODEL_MODE") or get("MODEL_MODE") or "recorded",
             "models": models,
             "fallback_model": get("TELLER_MODEL_FALLBACK"),
             "compare_models": [m for m in get("TELLER_MODELS_COMPARE").split(",") if m],
