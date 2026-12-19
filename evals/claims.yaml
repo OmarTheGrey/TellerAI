@@ -665,51 +665,15 @@ claims:
     models:
       agent: openrouter/deepseek/deepseek-v4.1-flash
     model_mode: live
-  # --- M4 retrieval experiment (provisional until the query-checker agrees; decision 005) ---
+  # --- M4 retrieval: BM25 needs no model call (provisional until the query-checker agrees;
+  # decision 005). The model-backed retrievers' claims come with the paid make retrieval-eval. ---
   - id: m4.retrieval.bm25
     sentence: On the 35 test queries (not yet checked independently), bm25 had recall at 5 of 0.69 [0.54, 0.83].
-    value: {"recall_at_1": 0.4286, "recall_at_5": 0.6857, "recall_at_10": 0.6857, "mrr": 0.5452, "latency_p95_ms": 1.9874, "cost_per_1000": 0.0}
-    interval: {"recall_at_1": [0.2571, 0.6], "recall_at_5": [0.5429, 0.8286], "recall_at_10": [0.5429, 0.8286], "mrr": [0.4071, 0.6857], "latency_p95_ms": [1.5989, 2.096], "cost_per_1000": [0.0, 0.0]}
+    value: {"recall_at_1": 0.4286, "recall_at_5": 0.6857, "recall_at_10": 0.6857, "mrr": 0.5452, "latency_p95_ms": 1.6667, "cost_per_1000": 0.0}
+    interval: {"recall_at_1": [0.2571, 0.6], "recall_at_5": [0.5429, 0.8286], "recall_at_10": [0.5429, 0.8286], "mrr": [0.4071, 0.6857], "latency_p95_ms": [1.4263, 1.791], "cost_per_1000": [0.0, 0.0]}
     arabic_or_mixed_recall_at_5: {"value": 0.125, "low": 0.0, "high": 0.375}
     cases: the 35 test queries in evals/retrieval/queries.jsonl
     runs: 1
     sources: [results/retrieval/bm25.json]
     computed: evals/retrieval/run.py summarize; recall at k is any key document in the top k; 95% intervals from 10,000 resamples of the queries, seed 300
-    model_mode: local models, no paid call
-  - id: m4.retrieval.dense
-    sentence: On the 35 test queries (not yet checked independently), dense had recall at 5 of 0.91 [0.80, 1.00].
-    value: {"recall_at_1": 0.8571, "recall_at_5": 0.9143, "recall_at_10": 0.9429, "mrr": 0.8827, "latency_p95_ms": 88.0339, "cost_per_1000": 0.0}
-    interval: {"recall_at_1": [0.7429, 0.9714], "recall_at_5": [0.8, 1.0], "recall_at_10": [0.8571, 1.0], "mrr": [0.7755, 0.9714], "latency_p95_ms": [77.419, 103.955], "cost_per_1000": [0.0, 0.0]}
-    arabic_or_mixed_recall_at_5: {"value": 0.75, "low": 0.375, "high": 1.0}
-    cases: the 35 test queries in evals/retrieval/queries.jsonl
-    runs: 1
-    sources: [results/retrieval/dense.json]
-    computed: evals/retrieval/run.py summarize; recall at k is any key document in the top k; 95% intervals from 10,000 resamples of the queries, seed 300
-    model_mode: local models, no paid call
-  - id: m4.retrieval.hybrid
-    sentence: On the 35 test queries (not yet checked independently), hybrid had recall at 5 of 0.83 [0.69, 0.94].
-    value: {"recall_at_1": 0.7143, "recall_at_5": 0.8286, "recall_at_10": 0.9143, "mrr": 0.7639, "latency_p95_ms": 101.0606, "cost_per_1000": 0.0}
-    interval: {"recall_at_1": [0.5714, 0.8571], "recall_at_5": [0.6857, 0.9429], "recall_at_10": [0.8, 1.0], "mrr": [0.6337, 0.8881], "latency_p95_ms": [80.5392, 108.399], "cost_per_1000": [0.0, 0.0]}
-    arabic_or_mixed_recall_at_5: {"value": 0.5, "low": 0.125, "high": 0.875}
-    cases: the 35 test queries in evals/retrieval/queries.jsonl
-    runs: 1
-    sources: [results/retrieval/hybrid.json]
-    computed: evals/retrieval/run.py summarize; recall at k is any key document in the top k; 95% intervals from 10,000 resamples of the queries, seed 300
-    model_mode: local models, no paid call
-  - id: m4.retrieval.hybrid_rerank
-    sentence: On the 35 test queries (not yet checked independently), hybrid_rerank had recall at 5 of 0.91 [0.80, 1.00].
-    value: {"recall_at_1": 0.8571, "recall_at_5": 0.9143, "recall_at_10": 0.9143, "mrr": 0.8857, "latency_p95_ms": 2815.9847, "cost_per_1000": 0.0}
-    interval: {"recall_at_1": [0.7429, 0.9714], "recall_at_5": [0.8, 1.0], "recall_at_10": [0.8, 1.0], "mrr": [0.7714, 0.9714], "latency_p95_ms": [2567.149, 2926.311], "cost_per_1000": [0.0, 0.0]}
-    arabic_or_mixed_recall_at_5: {"value": 0.75, "low": 0.375, "high": 1.0}
-    cases: the 35 test queries in evals/retrieval/queries.jsonl
-    runs: 1
-    sources: [results/retrieval/hybrid_rerank.json]
-    computed: evals/retrieval/run.py summarize; recall at k is any key document in the top k; 95% intervals from 10,000 resamples of the queries, seed 300
-    model_mode: local models, no paid call
-  - id: m4.retrieval.choice
-    sentence: The rule chose dense, the cheapest retriever whose recall at 5 is within the best's interval (hybrid_rerank, [0.80, 1.00]).
-    value: dense
-    interval: null
-    sources: [results/retrieval/choice.json]
-    computed: evals/retrieval/run.py choose
-    model_mode: local models, no paid call
+    model_mode: no model call

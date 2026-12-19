@@ -1,5 +1,6 @@
-"""The four retrievers (WP 4.2; contracts section 9). Unit tests use a small corpus and stand-in
-models so `make check` stays fast; one test loads the real baked models with the network refused."""
+"""The four retrievers (WP 4.2; contracts section 9; decision 141). A small corpus and stand-in
+models: no test calls a paid API. The OpenRouter embedder, the LLM reranker, the committed index and
+recorded embeddings have their own tests in test_model_backed.py."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from teller.knowledge import models, retrievers
+from teller.knowledge import retrievers
 from teller.knowledge.corpus import Document, passages
 from teller.knowledge.retrievers import Corpus, Hit, RetrievalConfig, build
 
@@ -39,11 +40,14 @@ class HashEmbedder:
 
 
 class OverlapReranker:
+    """Keeps the candidates sharing at least one word with the query, most shared first."""
+
     name = "test-overlap"
 
-    def scores(self, query: str, texts: Sequence[str]) -> list[float]:
-        q = set(WORD.findall(query.lower()))
-        return [float(len(q & set(WORD.findall(t.lower())))) for t in texts]
+    def rank(self, query: str, candidates: Sequence[tuple[str, str]]) -> list[int]:
+        q = {w for w in WORD.findall(query.lower()) if len(w) > 2}
+        n = [len(q & set(WORD.findall(f"{t} {x}".lower()))) for t, x in candidates]
+        return sorted((i for i in range(len(n)) if n[i] > 0), key=lambda i: (-n[i], i))
 
 
 DOCS = [
@@ -59,7 +63,7 @@ DOCS = [
     Document("doc_e_001", "Unreviewed note", "Debit card freeze requests are handled by phone."),
 ]  # fmt: skip
 CFG = RetrievalConfig(passage_chars=120, passage_min_chars=20, dense_min_score=0.3,
-                      hybrid_depth=10, rrf_k=60, rerank_depth=5, rerank_min_score=1.0)  # fmt: skip
+                      hybrid_depth=10, rrf_k=60, rerank_depth=5)  # fmt: skip
 
 
 def corpus() -> Corpus:
@@ -138,54 +142,6 @@ def test_bm25_output_format_unchanged() -> None:
             for d, s in before[:5]
         ]  # fmt: skip
         assert search_policy(q, 5) == expected
-
-
-def test_no_network_at_run_time(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Models load from local files only, with the hub offline; the image bakes the configured
-    models; and, when the image has them, they load and run with the network refused."""
-    seen: dict[str, object] = {}
-
-    class Fake:
-        def __init__(self, name: str, **kw: object) -> None:
-            seen.update(kw, name=name)
-
-    import fastembed
-    import fastembed.rerank.cross_encoder as ce
-
-    monkeypatch.setattr(fastembed, "TextEmbedding", Fake)
-    models.FastEmbedder("some/model")
-    assert seen["local_files_only"] is True
-    import os
-
-    assert os.environ.get("HF_HUB_OFFLINE") == "1"
-    seen.clear()
-    monkeypatch.setattr(ce, "TextCrossEncoder", Fake)
-    models.FastReranker("some/reranker")
-    assert seen["local_files_only"] is True
-
-    cfg = RetrievalConfig.from_config()
-    for image in ("docker/dev.Dockerfile", "mcp_server/Dockerfile"):
-        dockerfile = (ROOT / image).read_text(encoding="utf-8")
-        for name in (cfg.dense_model, cfg.rerank_model):
-            assert name in dockerfile, f"{name} is configured but not baked into {image}"
-
-
-def test_baked_models_run_offline() -> None:
-    cfg = RetrievalConfig.from_config()
-    try:
-        emb = models.FastEmbedder(cfg.dense_model)
-        rr = models.FastReranker(cfg.rerank_model)
-    except models.ModelMissing as e:
-        pytest.skip(f"this dev image predates the model stage: {e}")
-    v = emb.documents(["Freezing a debit card", "تجميد بطاقة الخصم"])
-    assert v.shape[0] == 2 and float(np.dot(v[0], v[1])) > 0
-    assert len(rr.scores("freeze my card", ["Freezing a debit card", "Wire fees"])) == 2
-
-
-def test_missing_model_says_how_to_get_it(tmp_path: Path) -> None:
-    with pytest.raises(models.ModelMissing, match="make setup"):
-        models.FastEmbedder("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-                            folder=tmp_path)  # fmt: skip
 
 
 def test_default_is_the_measured_choice(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -90,6 +90,9 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /run/teller-secrets/postgres_password
       TELLER_GATE_KEY_FILE: /run/teller-secrets/gate_hmac_key
+      # No route out (back network only), so it can't ask OpenRouter for a query embedding: its own
+      # search_policy uses BM25. Hosts answer search with the chosen retriever (decision 144).
+      TELLER_RETRIEVER: bm25
     volumes:
       - secrets:/run/teller-secrets:ro
     read_only: true
@@ -98,7 +101,7 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    mem_limit: 3g  # 1g until M4: the dense model runs here; peak about 2.1 GB (decision 144)
+    mem_limit: 1g
     cpus: 1.0
     pids_limit: 256
     healthcheck:

@@ -22,9 +22,10 @@ class RecordingError(Exception):
 
 
 def _summary(request: dict[str, Any]) -> str:
-    """The model and the last message: what `closest` compares first."""
+    """The model and the last message (or, for embeddings, the input): what `closest` compares
+    first."""
     messages = request.get("messages") or []
-    last = messages[-1] if messages else {}
+    last = messages[-1] if messages else request.get("input", {})
     return json.dumps(
         {"model": request.get("model"), "last": last}, sort_keys=True, ensure_ascii=False
     )

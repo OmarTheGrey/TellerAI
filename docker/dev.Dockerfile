@@ -67,15 +67,3 @@ RUN npm install -g "playwright@${PLAYWRIGHT_VERSION}" \
  && rm -rf /root/.npm /var/lib/apt/lists/*
 
 WORKDIR /work
-
-# M4: the local retrieval models (contracts section 9; decisions 005 and 141), downloaded once here
-# into /opt/models so nothing is fetched at run time and the no-key start keeps working. fastembed
-# lives only in a throwaway virtual environment for the download; the project's own pinned copy
-# (uv.lock) loads the files with local_files_only. The names must match limits.yaml `retrieval`
-# (tests/knowledge/test_retrievers.py checks it).
-ARG FASTEMBED_VERSION=0.10.0
-ARG TELLER_MODELS="sentence-transformers/paraphrase-multilingual-mpnet-base-v2 BAAI/bge-reranker-v2-m3-int8"
-RUN set -eu; uv venv -q /tmp/fe; uv pip install -q --python /tmp/fe/bin/python "fastembed==${FASTEMBED_VERSION}"; \
-    /tmp/fe/bin/python -c "import sys; from fastembed import TextEmbedding; from fastembed.rerank.cross_encoder import TextCrossEncoder; r = {m['model'] for m in TextCrossEncoder.list_supported_models()}; [(TextCrossEncoder if n in r else TextEmbedding)(n, cache_dir='/opt/models') for n in sys.argv[1:]]" ${TELLER_MODELS}; \
-    rm -rf /tmp/fe /root/.cache/uv; chmod -R a+rX /opt/models
-ENV TELLER_MODEL_DIR=/opt/models

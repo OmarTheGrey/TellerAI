@@ -30,6 +30,7 @@ ROLE_VARS = {
     "executor": "TELLER_MODEL_STRONG",
     "single": "TELLER_MODEL_STRONG",
     "reader": "TELLER_MODEL_CHEAP",
+    "cheap": "TELLER_MODEL_CHEAP",  # the retrieval reranker (M4)
     "verifier": "TELLER_MODEL_CHEAP",
     "user_sim": "TELLER_MODEL_USER_SIM",
     "judge": "TELLER_MODEL_JUDGE",
@@ -75,6 +76,8 @@ class Settings(BaseModel):
     # M4: the retriever search_policy uses (bm25, dense, hybrid, hybrid_rerank); decision 005.
     retriever: Literal["bm25", "dense", "hybrid", "hybrid_rerank"] = "bm25"
     retrieval: dict[str, Any] = Field(default_factory=dict)
+    # The OpenRouter embedding model the dense retrievers use (limits.yaml retrieval).
+    embedding_model: str = ""
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -125,6 +128,7 @@ class Settings(BaseModel):
             "retrieval": limits.get("retrieval") or {},
             "retriever": get("TELLER_RETRIEVER")
             or str((limits.get("retrieval") or {}).get("default") or "bm25"),
+            "embedding_model": str((limits.get("retrieval") or {}).get("embedding_model") or ""),
         }
         defaults.update(data)
         return defaults

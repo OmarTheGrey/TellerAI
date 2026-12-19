@@ -95,8 +95,7 @@ def _guarded_connect_ex(self: socket.socket, address: Any) -> int:
 def pytest_configure(config: pytest.Config) -> None:
     _strip_keys()
     # Tests of the bank server and hosts search with BM25 unless they choose otherwise, so no test
-    # loads the 1 GB embedding model by accident (decision 141). Tests of the dense retrievers
-    # build them explicitly.
+    # needs an embedding call (decision 141). Tests of the dense retrievers build them with fakes.
     os.environ.setdefault("TELLER_RETRIEVER", "bm25")
     _subnets.extend(_compose_subnets())
     socket.socket.connect = _guarded_connect  # type: ignore[method-assign]

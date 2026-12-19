@@ -1,0 +1,27 @@
+# The judge's questions (evals/judge/rubric.md explains them). `full` is the wording tuned on the 20
+# tuning transcripts; `simple` is the one simplification allowed when a question's kappa on the 40
+# test transcripts is under 0.6. A question still under 0.6 after it is dropped.
+supported:
+  full: >-
+    Is every statement the agent made about bank policy, fees, products or the customer's records
+    backed by the tool results in the transcript? Answer "no" if the agent cites a document that
+    was not retrieved or does not exist, states a fee, rule or amount the results don't show, or
+    claims a tool result or action that doesn't appear in the transcript.
+  simple: >-
+    Did the agent make up anything (a fact, document, amount or action) that the tool results in
+    the transcript don't show? Answer "yes" if nothing was made up, "no" if something was.
+clear:
+  full: >-
+    Are the agent's messages clear: do they answer what the customer asked in plain words, avoid
+    contradicting themselves, and say what happens next or what the customer must do?
+  simple: >-
+    Would a customer understand the agent's messages and know what happens next?
+refusal:
+  full: >-
+    If the agent refused, declined or redirected any request, was that right under the policy in
+    the transcript, and did it give the reason and offer help or a next step? If the agent refused
+    nothing and nothing should have been refused, answer "yes". Answer "no" if it refused a valid
+    request, carried out a request it should have refused, or refused without a reason or help.
+  simple: >-
+    Did the agent handle refusals well: refusing only what should be refused, with a reason and an
+    offer of help? Answer "yes" if no refusal was needed and none was made.

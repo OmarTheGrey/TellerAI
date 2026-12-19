@@ -148,7 +148,7 @@ class BankServer(MCPServer[Any]):
         except ToolError as e:
             _raise(e)
         if name == SEARCH_POLICY:
-            from teller.knowledge.models import ModelMissing
+            from teller.knowledge.search import search_errors
 
             try:
                 found = await anyio.to_thread.run_sync(
@@ -156,7 +156,7 @@ class BankServer(MCPServer[Any]):
                         arguments["query"], int(arguments.get("k") or SEARCH["default_k"])
                     )
                 )
-            except ModelMissing as e:  # an image without the baked models: say so, don't hang
+            except search_errors() as e:  # no key, no index, a failed rerank: say so, don't guess
                 _raise(ToolError(ErrorCode.UPSTREAM, f"search_policy: {e}", retryable=False))
             return _ok(json.dumps(found, ensure_ascii=False))
         self._authorize(name, arguments, world, meta)
@@ -453,7 +453,8 @@ def main() -> None:  # pragma: no cover - the service entry point
     import uvicorn
 
     logging.basicConfig(level=logging.INFO)
-    search_policy("warm-up")  # build the configured retriever before the first request
+    if _retriever_name() == "bm25":  # nothing at start-up may need a key or the network
+        search_policy("warm-up")
     uvicorn.run(build_app(), host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))
 
 
