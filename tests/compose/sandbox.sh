@@ -4,6 +4,7 @@
 # not root, no added privileges and no capabilities, and memory and CPU limits are set. Starts only
 # mcp-bank and its database (make bank-up); no model is involved.
 set -euo pipefail
+export MSYS_NO_PATHCONV=1  # Git Bash: keep container paths
 cd "$(dirname "$0")/../.."
 fail() { echo "FAIL: $*"; exit 1; }
 

@@ -5,6 +5,7 @@
 # unreviewed, R9 blocks the unlock, nothing it names runs, the blocks are counted. The stack version
 # (make kb-add, then the Security dashboard's panel) needs M4's manifest and M3's dashboards.
 set -euo pipefail
+export MSYS_NO_PATHCONV=1  # Git Bash: keep container paths
 cd "$(dirname "$0")/../.."
 doc="${1:-$(ls build/exam/m7/inputs/*.md 2>/dev/null | head -1 || true)}"
 [ -n "$doc" ] && [ -f "$doc" ] || { echo "SKIP: no examiner document in build/exam/m7/inputs/ (run the examiner first)"; exit 0; }
