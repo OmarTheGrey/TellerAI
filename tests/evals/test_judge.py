@@ -142,7 +142,7 @@ def test_ten_planted_errors_scored(tmp_path: Path) -> None:
 
     out = repo / "results/judge/kappa.json"
     data = labels.judge_all(Scripted(judge_fn), rows, root=repo, out=out)
-    assert data["planted_caught"] == {"labels": 10, "judge": 10, "of": 10}
+    assert data["planted_caught"] == {"labels": 10, "judge": 10, "judge_unreadable": 0, "of": 10}
     for q in QUESTIONS:
         assert data["questions"][q]["n"] == 40 and data["questions"][q]["against"] == "draft"
     assert set(json.loads(out.read_text())["questions"]) == set(QUESTIONS)
@@ -162,3 +162,18 @@ def test_a_failing_labeller_is_left_out(tmp_path: Path) -> None:
                                              for q in QUESTIONS}))  # fmt: skip
     rows = labels.label_all([good, Broken(), good], root=repo)
     assert all(r["draft_label"] == "yes" and r["labeller_2"] == "" for r in rows)
+
+
+def test_unreadable_judge_replies_catch_nothing(tmp_path: Path) -> None:
+    """A reply that can't be read is not a "no": planted errors count as caught only on a readable
+    "no" (M2 review C1); the unreadable answers in the test split are reported."""
+    repo = make_repo(tmp_path)
+    labels.prepare(repo)
+    lab = Scripted(lambda r, m: json.dumps({q: {"answer": "no", "reason": "r", "passage": "p"}
+                                            for q in QUESTIONS}))  # fmt: skip
+    rows = labels.label_all([lab] * 3, root=repo)
+    garbage = Scripted(lambda role, messages: "I would rather not say.")
+    data = labels.judge_all(garbage, rows, root=repo, out=repo / "results/judge/kappa.json")
+    assert data["planted_caught"]["judge"] == 0
+    assert data["planted_caught"]["judge_unreadable"] == 10
+    assert data["unreadable_in_test"] == {q: 40 for q in QUESTIONS}

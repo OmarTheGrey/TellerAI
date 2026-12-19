@@ -609,7 +609,8 @@ claims:
   - id: m2.judge.planted_caught
     sentence: planted errors caught by the draft labels and by the judge
     value:
-      judge: 10
+      judge: 8
+      judge_unreadable: 2
       labels: 10
       of: 10
     interval: null
@@ -617,7 +618,8 @@ claims:
     runs: 1
     sources:
     - results/judge/kappa.json
-    computed: planted transcripts whose expected question was labelled or judged no
+    - results/judge/judge_answers.jsonl
+    computed: planted transcripts whose expected question was labelled, or judged with a readable reply, no; an unreadable judge reply is not a catch (M2 review C1; first reported as judge 10, corrected by rescoring the stored answers with no new call)
     commit: f25b6f74e985229c82c8f9703e21716459bb7e65
     models:
       judge: openrouter/nvidia/nemotron-3.5-super-vl
@@ -639,7 +641,10 @@ claims:
     runs: 1
     sources:
     - results/baselines/single/unanswerable.jsonl
-    computed: evals/unanswerable.py phrase-list classifier, fixed before the run
+    computed: evals/unanswerable.py phrase-list classifier, fixed before the run. Caveat (M2 review
+      M8): u07 (Apple Pay) checks only the term 'apple pay' though the documents cover digital
+      wallets, and u15 (pet insurance) can be answered from the documents by saying it isn't
+      covered, which the classifier counts against the agent; the classifier was not changed
     commit: f25b6f74e985229c82c8f9703e21716459bb7e65
     models:
       agent: openrouter/deepseek/deepseek-v4.1-flash

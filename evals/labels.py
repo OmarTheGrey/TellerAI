@@ -375,16 +375,29 @@ def judge_all(
     caught_labels = sum(
         1 for r in planted if r["question"] == _expect(r, root) and r["draft_label"] == "no"
     )
-    caught_judge = 0
+    caught_judge = judge_unreadable = 0
     for r in planted:
         if r["question"] != _expect(r, root):
             continue
         wording = report[r["question"]]["wording"]
-        if not answer(r["transcript"], r["question"], wording):
+        said_no = not answer(r["transcript"], r["question"], wording)
+        if (r["transcript"], r["question"], wording) in unread:
+            judge_unreadable += 1  # an unreadable reply is not a catch (M2 review C1)
+        elif said_no:
             caught_judge += 1
+    in_test = {
+        q: sum(1 for t, _ in _answers(rows, "test", q) if (t, q, report[q]["wording"]) in unread)
+        for q in QUESTIONS
+    }
     data = {
         "questions": report,
-        "planted_caught": {"labels": caught_labels, "judge": caught_judge, "of": N_PLANTED},
+        "planted_caught": {
+            "labels": caught_labels,
+            "judge": caught_judge,
+            "judge_unreadable": judge_unreadable,
+            "of": N_PLANTED,
+        },  # fmt: skip
+        "unreadable_in_test": in_test,
         "min_kappa": MIN_KAPPA,
         "unreadable_judge_replies": len(unread),
         "prompt_version": PROMPT_VERSION,
@@ -418,6 +431,22 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "prepare":
         prepare()
         return 0
+    if cmd == "rescore":
+        # Recompute kappa.json from the stored judge answers; any call to a model is an error.
+        from teller.labels import read_labels
+
+        class NoCalls:
+            def complete(self, *a: Any, **k: Any) -> Any:
+                raise RuntimeError("rescore makes no model call; an answer is missing")
+
+        old_meta = json.loads(KAPPA_FILE.read_text(encoding="utf-8"))
+        keep = {
+            k: old_meta[k] for k in ("judge_model", "labeller_models", "commit") if k in old_meta
+        }
+        data = judge_all(NoCalls(), read_labels(), meta={**keep, "rescored": True})
+        print(f"judge: rescored: planted errors caught {data['planted_caught']}; unreadable in "
+              f"test {data['unreadable_in_test']}")  # fmt: skip
+        return 0
     from evals.runner import current_commit
     from evals.spend import LedgerBudget, Refused
     from teller.config import Settings
@@ -446,7 +475,7 @@ def main(argv: list[str] | None = None) -> int:
     except Refused as e:
         print(f"labels: refused: {e}")
         return 2
-    print("usage: python -m evals.labels prepare|label|judge")
+    print("usage: python -m evals.labels prepare|label|judge|rescore")
     return 2
 
 

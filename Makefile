@@ -149,10 +149,12 @@ unanswerable: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) 
 record: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.record_cli $(SET)
 # The judge's reliability check (evals/labels.py): prepare is unpaid; label and judge are paid
 # (rows labelling and judge, reserved first).
-.PHONY: labels-prepare labels-label labels-judge
+.PHONY: labels-prepare labels-label labels-judge labels-rescore
 labels-prepare: dev-image ; $(DEV) uv run python -m evals.labels prepare
 labels-label: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.labels label
 labels-judge: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.labels judge
+# Recompute results/judge/kappa.json from the stored judge answers (no model call).
+labels-rescore: dev-image ; $(DEV) uv run python -m evals.labels rescore
 # Summarize an experiment's runs with intervals (results/<experiment>/summary.json). Unpaid.
 .PHONY: summary
 summary: dev-image ; $(DEV) uv run python -m evals.summary $(or $(EXP),baselines)

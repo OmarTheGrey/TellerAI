@@ -30,5 +30,19 @@ On the 20 tuning transcripts the full wording gave kappa 0.43 (supported), 0.49 
 test transcripts the simple wording gave 0.55, 0.46 and 0.52. All three are dropped: `in_use()` is
 empty and `judge()` refuses every question. As spec/02-milestones.md says for this case, citation
 checks rest on code alone (the cited document exists and was retrieved in the conversation), and the
-report says the support question was dropped. The draft labels and the judge each caught all 10
-planted errors. 8 judge replies could not be read after three tries and counted as "no".
+report says the support question was dropped. The draft labels caught all 10 planted errors; the
+judge caught 8, and its replies on the other 2 could not be read. 8 judge replies in all could not be
+read after three tries and counted as "no" for kappa, 5 of them among the 120 test-split answers
+(supported 1, clear 2, refusal 2).
+
+**Correction (M2 review C1).** This outcome first said the judge caught all 10, because an
+unreadable reply was stored as "no" and counted as a catch. Only a readable "no" counts now
+(`tests/evals/test_judge.py::test_unreadable_judge_replies_catch_nothing`), and `kappa.json` was
+recomputed from `results/judge/judge_answers.jsonl` with `make labels-rescore`, no new call; the
+kappa values did not change.
+
+**Independence of the labellers (M2 review M7).** Two of the three labellers are the agent's own
+model (DeepSeek V4.1 Flash and its 2026-12-14 snapshot) and the third is the simulated customer's
+(GLM 5.3 Flash), as SPEC.md A22 assigned them; only the judge is from another family. Their votes
+may share the agent's blind spots, so agreement with the drafts is weaker evidence than labels from
+unrelated models would be.
