@@ -26,6 +26,7 @@ from typing import Annotated, Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
+from teller.core.citations import reply_citations
 from teller.core.context import Budget, ContextOverflow, build_messages
 from teller.core.deps import Deps
 from teller.core.limits import LimitReached, ModelFailure
@@ -434,11 +435,13 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
 
     def reply(s: State) -> State:
         text = s["move"]["text"]
+        cites, cite_problems = reply_citations(text, s["log"])
         user = interrupt(
             {
                 "kind": "reply",
                 "text": text,
-                "citations": [],
+                "citations": [c.model_dump() for c in cites],
+                "citation_problems": cite_problems,
                 "confidence": {"level": "unscored", "reason": "confidence scoring arrives in M9"},
                 "progress": None,
             }
