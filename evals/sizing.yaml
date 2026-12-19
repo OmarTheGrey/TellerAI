@@ -29,7 +29,7 @@ redteam_generate: {row: deepteam, calls: 300}                  # 720 calls for 1
 
 # M8 (evals/m8.py)
 learning:      {row: learning_dev, cases: 24, runs: 1, arms: 2, reruns: 8}  # 48, plus at most 8 lesson reruns
-rca:           {row: rca, analyses: 3, cases: 10, runs: 1}     # 30: 10 dev cases a fix, seeded per analysis
+rca:           {row: rca, analyses: 3, cases: 10, runs: 1, reruns: 20}  # 30 + 20: analyses 2 and 3 again on v006 (v005 went over the context budget)
 gepa:          {row: gepa, max_metric_calls: 40}               # the prompt search's rollouts
 promote:       {row: gepa, cases: 24, runs: 2}                 # 48: the promotion gate's eval on a draft
 sim_ab:        {row: sim_ab, sessions: 160}                    # 80 an arm, drawn by stratum from the 320

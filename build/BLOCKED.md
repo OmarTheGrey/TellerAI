@@ -11,6 +11,7 @@
    - **Cause found:** τ-bench loads its documents in filesystem order, which differs between machines, and BM25 breaks score ties by that order. The fix is decision 140: documents are loaded in ID order.
    - Both recordings are re-recorded under the fix.
    - **The owner asked to stop the CI work, so no further CI run was made.** Every later milestone's acceptance also requires CI evidence, so none of them can pass or be tagged until CI runs green.
+   - **2026-12-19, the owner's ruling: "no ci, just do it."** All work is merged into `main` and pushed (to `main` and `build/base`). The remaining milestones are built without waiting on CI. The CI-evidence checks stay failing, and the locked close script won't tag a milestone while they fail. That is left as it is, not worked around.
 2. **300+ sessions visible in Prometheus:** the clean stack's replay counted 232 in the time the check allows.
    - The compose simulator now runs 2 processes of 8 sessions each.
    - This hasn't been re-measured in a clean stack.

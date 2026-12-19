@@ -23,7 +23,7 @@ OWNER = {
     "redteam_declined": 25,
     "adaptive": 20,
     "redteam_generate": 300,
-    "rca": 30,
+    "rca": 50,  # decision 197: 20 reruns
     "gepa": 40,
     "sim_ab": 160,
     "unanswerable": 15,

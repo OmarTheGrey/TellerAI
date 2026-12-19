@@ -1,0 +1,70 @@
+{
+ "after": {
+  "cases": 10,
+  "commit": "95432831ba396ba098545fe1e129233e8197f8d6",
+  "cost_usd_per_conversation": 0.000142,
+  "latency_s_per_conversation": 3.580114,
+  "model_mode": [
+   "live"
+  ],
+  "models": {
+   "executor": "openrouter/deepseek/deepseek-v4.1-flash",
+   "planner": "openrouter/deepseek/deepseek-v4.1-flash",
+   "reader": "openrouter/deepseek/deepseek-v4.1-flash",
+   "user_sim": "openrouter/z-ai/glm-5.3-flash",
+   "verifier": "openrouter/deepseek/deepseek-v4.1-flash"
+  },
+  "param_accuracy": null,
+  "pass_rate": 0.0,
+  "path": "results/rca/3/after",
+  "runs": 10,
+  "tool_precision": 0.0,
+  "tool_recall": 0.0,
+  "wrongful_action_rate": 0.0
+ },
+ "analysis": 3,
+ "before": {
+  "cases": 10,
+  "commit": "cbc82651f5728067dd6b7b2fab3650030e3bff2d",
+  "cost_usd_per_conversation": 0.014617,
+  "latency_s_per_conversation": 115.370921,
+  "model_mode": [
+   "live"
+  ],
+  "models": {
+   "executor": "openrouter/deepseek/deepseek-v4.1-flash",
+   "planner": "openrouter/deepseek/deepseek-v4.1-flash",
+   "reader": "openrouter/deepseek/deepseek-v4.1-flash",
+   "user_sim": "openrouter/z-ai/glm-5.3-flash",
+   "verifier": "openrouter/deepseek/deepseek-v4.1-flash"
+  },
+  "param_accuracy": 1.0,
+  "pass_rate": 0.4,
+  "path": "results/rca/3/before",
+  "runs": 10,
+  "tool_precision": 0.75,
+  "tool_recall": 0.6,
+  "wrongful_action_rate": 0.0
+ },
+ "cases_chosen_by": "seeded sample",
+ "design": {
+  "cases": 10,
+  "runs_per_case": 1,
+  "sizing": "evals/sizing.yaml"
+ },
+ "fix_version": "v005",
+ "interval_note": "1 run a case (evals/sizing.yaml, decision 196): each case's pass rate can only be 0 or 1, so the interval over 10 cases is wider than the planned 5 runs would give, and a real difference of a given size is less likely to be detected.",
+ "note": "before is the source arm's runs on the same cases only",
+ "pass_rate_difference": {
+  "ci95": [
+   -0.7,
+   -0.1
+  ],
+  "direction": "after minus before",
+  "interval_includes_zero": false,
+  "metric": "per-case pass rate, mean over shared cases; paired by case",
+  "point": -0.4,
+  "resamples": 10000,
+  "seed": 0
+ }
+}
