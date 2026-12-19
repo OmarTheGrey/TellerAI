@@ -356,3 +356,18 @@ def test_spent_rows_project_their_actual_ledger_figures(
 
 def test_pilot_row_is_for_both_baselines(rows: dict[str, Any]) -> None:
     assert rows["pilot"]["system"] == "baselines"
+
+
+def test_ci_row_moves_only_with_the_ci_secret(run: Run, monkeypatch: Any) -> None:
+    """blocked_pr funds CI through the TELLER_CI_BUDGET_USD secret, so it is reserved and released
+    only through make ci-reserve / ci-release, which also update the secret (M2 review I4)."""
+    monkeypatch.delenv("TELLER_CI_SECRET_SYNC", raising=False)
+    r = run("reserve", "--row", "blocked_pr", "--conversations", "2", ceiling="100")
+    assert r.code == 2 and "make ci-reserve" in r.stderr
+    monkeypatch.setenv("TELLER_CI_SECRET_SYNC", "1")
+    assert run("reserve", "--row", "blocked_pr", "--conversations", "2", ceiling="100").code == 0
+    monkeypatch.delenv("TELLER_CI_SECRET_SYNC")
+    r = run("release", "--row", "blocked_pr", ceiling="100")
+    assert r.code == 2 and "make ci-release" in r.stderr
+    monkeypatch.setenv("TELLER_CI_SECRET_SYNC", "1")
+    assert run("release", "--row", "blocked_pr", ceiling="100").code == 0

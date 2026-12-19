@@ -161,3 +161,7 @@ summary: dev-image ; $(DEV) uv run python -m evals.summary $(or $(EXP),baselines
 # Protected files change only with a decision record (evals/protected.py; pr.yml runs it).
 .PHONY: protected-check
 protected-check: dev-image ; $(DEV) uv run python -m evals.protected "$(BASE)" "$(HEAD)"
+# The CI-funding row (blocked_pr) moves only with its GitHub secret (scripts/supervisor/ci_row.sh).
+.PHONY: ci-reserve ci-release
+ci-reserve: ; bash scripts/supervisor/ci_row.sh reserve
+ci-release: ; bash scripts/supervisor/ci_row.sh release

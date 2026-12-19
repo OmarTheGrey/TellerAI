@@ -264,7 +264,19 @@ class _Lock:
         self.fh.close()
 
 
+def _ci_row_guard(row: str, spec: dict[str, Any], verb: str) -> None:
+    """A row that funds CI (`ci: true`) moves only with its GitHub secret (M2 review I4)."""
+    if spec.get("ci") and os.environ.get("TELLER_CI_SECRET_SYNC") != "1":
+        raise refuse(
+            f"{row} funds CI through TELLER_CI_BUDGET_USD; use make ci-{verb}, which also updates "
+            "that secret"
+        )
+
+
 def cmd_reserve(args: argparse.Namespace) -> int:
+    rows, _ = load_rows()
+    if args.row in rows:
+        _ci_row_guard(args.row, rows[args.row], "reserve")
     with _Lock():
         return _reserve(args)
 
@@ -344,6 +356,7 @@ def cmd_release(args: argparse.Namespace) -> int:
     rows, _ = load_rows()
     if args.row not in rows:
         raise refuse(f"unknown row {args.row}")
+    _ci_row_guard(args.row, rows[args.row], "release")
     event("release", args.row, rows[args.row]["system"], 0, 0.0)
     return DONE
 

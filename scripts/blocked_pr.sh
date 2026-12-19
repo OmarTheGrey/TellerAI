@@ -3,7 +3,7 @@
 # blocked by the eval gate. Pushes build/base (this commit) and build/bad-prompt (this commit plus a
 # broken prompt version), opens the pull request between them, tries to require the eval-gate check
 # on build/base, waits for the gate, and saves docs/evidence/blocked-pr.json. Never a force push.
-# Paid: the gate spends from the blocked_pr row (reserve it and run make ci-secrets first).
+# Paid: the gate spends from the blocked_pr row (make ci-reserve first, make ci-release after).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 base=build/base; bad=build/bad-prompt; check=eval-gate
