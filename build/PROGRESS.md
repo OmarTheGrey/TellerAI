@@ -120,3 +120,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 - 24 cases in `evals/cases/dev/` (8 ordinary, 4 edge, 3 refuse, 3 injection, 2 social engineering, 4 Arabic or mixed; S1 3, S2 5, S3 7, S4 5, S5 4), each seeding its own customer.
 - `make solve-dev` (`scripts/solve_dev.sh`): one separate `claude -p` session on `claude-sonnet-5-5` in a scratch folder outside the repo, with the unverified cases stripped of answers, the catalogue, the policy and the 698 documents. First solve: 23 of 24 agreed. `dev_close_empty_checking` disagreed (the solver passed a free-text `reason` to `close_bank_account_7392`, which the benchmark stores, so no single right state exists); it was dropped and replaced by `dev_close_unused_debit_card`, which the second solve (that case only) agreed with. All 24 `verified: true`, set by `make validate ARGS=--verify`; solutions in `evals/cases/dev_solutions/`.
 - `evals/cases/DATASET_CARD.md`; `tests/evals/test_dev_cases.py`.
+
+### [x] Task 5: Vault tooling
+
+- `evals/vault.py`: `author-kit`, `solver-kit`, `seal`, `unseal`, `heldout`; kit files in `evals/kit/`; `docker/kit.Dockerfile` (`make kit-image`); compose service `vault`; decision 119. Dry run against a scratch folder: author-kit, the kit's `make validate`, solver-kit and seal (failed as expected with one probe case, printing counts only).

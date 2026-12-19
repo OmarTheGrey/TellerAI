@@ -217,6 +217,26 @@ services:
       - secrets:/run/teller-secrets:ro
     networks: [back]
 
+  # The vault tooling (make author-kit, solver-kit, seal, unseal). VAULT_MOUNT and FROM_MOUNT are host
+  # folders the Makefile passes; with neither set, empty scratch folders are mounted. .env masked.
+  vault:
+    build:
+      context: docker
+      dockerfile: dev.Dockerfile
+    image: teller-dev
+    profiles: [tools]
+    working_dir: /work
+    environment:
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+    volumes:
+      - .:/work
+      - /dev/null:/work/.env:ro
+      - dev-venv:/work/.venv
+      - dev-uv-cache:/root/.cache/uv
+      - ${VAULT_MOUNT:-./build/logs/no-vault}:/vault
+      - ${FROM_MOUNT:-./build/logs/no-from}:/from
+    network_mode: none
+
 networks:
   front: {}
   back:

@@ -1,0 +1,8 @@
+# The case author's kit. `make validate` checks every case in cases/ (rules 0 to 3) inside the
+# teller-kit image, which holds the benchmark and the case validator and no agent code.
+SHELL := bash
+export MSYS_NO_PATHCONV := 1
+KIT := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || printf '%s' "$(CURDIR)")
+.PHONY: validate
+validate:
+	docker run --rm --network none -v "$(KIT):/kit:ro" teller-kit python -m evals.validate --kit /kit
