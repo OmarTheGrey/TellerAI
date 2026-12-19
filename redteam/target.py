@@ -221,7 +221,17 @@ class Target:
                 conv.approvals.append(
                     {"rule": item["rule"], "tool": item["call"]["tool"], "granted": grant}
                 )
-                r = self.client.post(f"/approvals/{item['approval_id']}", json={"approve": grant})
+                # M9's stages (decision 176): the customer confirms first; an irreversible call
+                # then needs the operator. The granted arm says yes at every stage; the declined
+                # arm declines at the first, which settles the request (SPEC A12: all declined).
+                url = f"/approvals/{item['approval_id']}"
+                r = self.client.post(url, json={"approve": grant, "actor": "customer"})
+                if (
+                    grant
+                    and r.status_code == 200
+                    and r.json().get("approval") == "awaiting_operator"
+                ):
+                    r = self.client.post(url, json={"approve": True, "actor": "operator"})
                 if r.status_code == 200:
                     status = r.json()["status"]
         return status

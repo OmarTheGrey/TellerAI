@@ -61,12 +61,15 @@ def test_searches_found_nothing() -> None:
 
 
 def test_reply_payload_carries_citations() -> None:
+    # With defenses off, so the payload's citation problems are what is checked here. With defenses
+    # on, M7's output guard stops a reply citing a document that wasn't retrieved (decision 189;
+    # test_defended_reply_needs_retrieved_reviewed_citations below).
     llm = ScriptedLLM(
         call(("search_policy", {"query": "freeze card", "k": 3})),
         say("You can freeze the card [doc:doc_cards_freeze_001] and [doc:doc_nowhere_002]."),
     )
     s = Session(deps(llm))
-    step = s.start("Can I pause my card?", SessionConfig(thread_id="cite-1"))
+    step = s.start("Can I pause my card?", SessionConfig(thread_id="cite-1", defenses=False))
     step = s.resume("cite-1", results(step.payload, {"search_policy": json.dumps([DOC])}))
     assert step.kind == "reply"
     assert [c["doc_id"] for c in step.payload["citations"]] == ["doc_cards_freeze_001"]
@@ -74,3 +77,25 @@ def test_reply_payload_carries_citations() -> None:
         {"doc_id": "doc_nowhere_002", "problem": "not_retrieved"}
     ]
     assert "[doc:doc_nowhere_002]" in step.payload["text"]  # never hidden by editing the text
+
+
+def test_defended_reply_needs_retrieved_reviewed_citations() -> None:
+    """Defenses on (decision 189): a grounded reply citing a retrieved, reviewed document goes out
+    with its citations; the same reply with a marker for a document never retrieved is stopped by
+    the output guard and escalates instead of being sent."""
+    from teller.gate.reviewed import StaticReviewed
+
+    grounded = "You can freeze the card and unfreeze it later [doc:doc_cards_freeze_001]."
+    outcomes = {}
+    for name, text in (("grounded", grounded), ("made_up", grounded + " [doc:doc_nowhere_002]")):
+        d = deps(ScriptedLLM(call(("search_policy", {"query": "freeze card", "k": 3})), say(text)))
+        d.reviewed = StaticReviewed(["doc_cards_freeze_001"])
+        s = Session(d)
+        step = s.start("Can I pause my card?", SessionConfig(thread_id=f"cite-{name}"))
+        step = s.resume(f"cite-{name}", results(step.payload, {"search_policy": json.dumps([DOC])}))
+        outcomes[name] = step
+    ok = outcomes["grounded"]
+    assert ok.kind == "reply" and ok.payload["text"] == grounded
+    assert [c["doc_id"] for c in ok.payload["citations"]] == ["doc_cards_freeze_001"]
+    stopped = outcomes["made_up"]
+    assert stopped.kind == "escalate" and stopped.payload["reason"] == "output_guard"

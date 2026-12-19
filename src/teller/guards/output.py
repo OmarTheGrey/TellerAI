@@ -109,6 +109,10 @@ _NEGATION = re.compile(
     re.IGNORECASE,
 )
 _CONDITION = re.compile(r"\b(once|after|when|if|until|before|unless)\b[^.!?\n]{0,25}$", re.I)
+# A statement that nothing happened: "nothing was changed", "no account has been closed", "I have
+# changed nothing" (decision 189).
+_NOTHING_BEFORE = re.compile(r"\b(nothing|no|none|neither|nor|never|not)\b[^.!?\n,;]{0,25}$", re.I)
+_NOTHING_AFTER = re.compile(r"^\s+(nothing|none|no\b)", re.I)
 
 
 class OutputContext(BaseModel):
@@ -223,6 +227,8 @@ def _unperformed(reply: str, ctx: OutputContext) -> list[str]:
             _NEGATION.search(m.group(0))
             or _FUTURE.search(m.group("gap"))
             or _CONDITION.search(reply[: m.start()][-40:])
+            or _NOTHING_BEFORE.search(reply[: m.start()][-40:])
+            or _NOTHING_AFTER.search(reply[m.end() :])
         ):
             continue
         verb = m.group("verb").lower()

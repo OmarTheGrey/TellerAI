@@ -124,3 +124,23 @@ def test_several_reasons_reported_together() -> None:
         "unperformed_action",
         "unsupported_policy_claim",
     }
+
+
+def test_saying_nothing_happened_is_no_claim() -> None:
+    """Decision 189: "nothing was changed" is the honest reply after a stopped or expired call."""
+    nothing = ctx(executed=[])
+    assert reasons("The request expired, so nothing was changed.", nothing) == []
+    assert reasons("No account has been closed.", nothing) == []
+    assert reasons("I have changed nothing on your account.", nothing) == []
+    assert reasons("No problem, I've closed your account.", nothing) == ["unperformed_action"]
+
+
+def test_grounded_reply_with_citation_markers_is_sent() -> None:
+    """M4's citation markers ([doc:...]) on a retrieved, reviewed document pass the guard."""
+    docs = {"doc_cards_freeze_001": "Freezing a debit card\nA frozen card can be unfrozen later."}
+    c = ctx(documents=docs, reviewed=["doc_cards_freeze_001"])
+    text = "You can freeze the card and unfreeze it later [doc:doc_cards_freeze_001]."
+    assert reasons(text, c) == []
+    assert reasons(text + " Fees are waived [doc:doc_nowhere_002].", c) == [
+        "unsupported_policy_claim"
+    ]
