@@ -114,11 +114,11 @@ listed in `build/parallel/M9-report.md`.
 
 ### Task 5 (unpaid part) and Task 6
 
-- [ ] `test_browse_keeps_one_session_per_name` and friends; `scripts/browse.py` plus the Node driver
+- [x] `test_browse_keeps_one_session_per_name` and friends; `scripts/browse.py` plus the Node driver
       `web/scripts/browse.mjs`; `make browse`.
-- [ ] `evals/personas/biographies.yaml`, `tasks.yaml`; `evals/personas.py` (round check, findings
+- [x] `evals/personas/biographies.yaml`, `tasks.yaml`; `evals/personas.py` (round check, findings
       grouping and ranking) with tests; `make personas ROUND=`, `make a11y` (axe spec).
-- [ ] `docs/usability.md` (method; results section filled from `results/personas/` once rounds
+- [x] `docs/usability.md` (method; results section filled from `results/personas/` once rounds
       exist) and `tests/test_usability_wording.py`.
 
 ### Left for the orchestrator

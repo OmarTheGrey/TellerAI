@@ -234,6 +234,29 @@ services:
       - secrets:/run/teller-secrets:ro
     networks: [back]
 
+  # The browser behind make browse (M9, scripts/browse.py): one session per persona, kept between
+  # commands. Needs Playwright's Chromium in the dev image. Not started by `docker compose up`.
+  browse:
+    build:
+      context: docker
+      dockerfile: dev.Dockerfile
+    image: teller-dev
+    profiles: [tools]
+    working_dir: /work
+    command: ["node", "web/scripts/browse.mjs", "serve", "--port", "9333"]
+    environment:
+      BROWSE_BASE: http://web:3000
+    volumes:
+      - .:/work
+      - /dev/null:/work/.env:ro
+      - dev-node-modules:/work/web/node_modules
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9333/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [front]
+
   # The vault tooling (make author-kit, solver-kit, seal, unseal). VAULT_MOUNT and FROM_MOUNT are host
   # folders the Makefile passes; with neither set, empty scratch folders are mounted. .env masked.
   vault:

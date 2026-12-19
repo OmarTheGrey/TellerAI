@@ -185,3 +185,18 @@ web-pnpm: dev-image ; $(DEV) sh -c 'cd web && pnpm $(ARGS)'
 .PHONY: check-e2e a11y
 check-e2e: dev-image ; bash scripts/check_e2e.sh
 a11y: dev-image ; SPEC=a11y bash scripts/check_e2e.sh
+# make browse S=<session> DO='open <url>' | 'read' | 'click "<name>"' | 'type "<name>" "<text>"' |
+# 'wait <seconds>': one command in the named browser session (the browse service keeps it).
+.PHONY: browse browse-stop
+browse: export BROWSE_S = $(value S)
+browse: export BROWSE_DO = $(value DO)
+browse: dev-image ; @docker compose up -d --wait browse > /dev/null 2>&1 && docker compose run --rm -T -e BROWSE_S -e BROWSE_DO -e BROWSE_URL=http://browse:9333 dev uv run python scripts/browse.py
+browse-stop: ; docker compose stop browse
+# Persona walkthroughs (evals/personas.py). make personas ROUND=round1 writes the session briefs
+# (round 2: ONLY="persona-task ..."); the persona agents then run them through make browse (paid,
+# row personas, dispatched by the session). make personas-collect ROUND=... writes the session
+# files; make personas-findings groups and ranks round 1's problems.
+.PHONY: personas personas-collect personas-findings
+personas: dev-image ; $(DEV) uv run python -m evals.personas plan --round "$(ROUND)" $(if $(ONLY),--only $(ONLY))
+personas-collect: dev-image ; $(DEV) uv run python -m evals.personas collect --round "$(ROUND)"
+personas-findings: dev-image ; $(DEV) uv run python -m evals.personas findings
