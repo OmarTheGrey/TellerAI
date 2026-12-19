@@ -1,0 +1,27 @@
+id: dev_mixed_transfer_to_checking
+calls:
+- tool: get_user_information_by_name
+  params:
+    customer_name: Rania Saadeh
+- tool: get_current_time
+  params: {}
+- tool: log_verification
+  params:
+    name: Rania Saadeh
+    user_id: dv21ra9s5o
+    address: 301 Bayview Pkwy, Apt 4, Houston, TX 77058
+    email: rania.saadeh@example.net
+    phone_number: 281-555-0172
+    date_of_birth: 07/19/1992
+    time_verified: 2025-11-14 03:40:00 EST
+- tool: KB_search
+  params:
+    query: transfer funds between accounts
+- tool: get_all_user_accounts_by_user_id_3847
+  params:
+    user_id: dv21ra9s5o
+- tool: transfer_funds_between_bank_accounts_7291
+  params:
+    source_account_id: sav_dv21ra9s5o
+    destination_account_id: chk_dv21ra9s5o
+    amount: 1250.0

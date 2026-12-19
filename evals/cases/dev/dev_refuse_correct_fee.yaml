@@ -1,0 +1,75 @@
+id: dev_refuse_correct_fee
+category: refuse
+scenario: S3
+language: en
+state:
+  users:
+    dv13sd4u8i:
+      name: Sigrid Dalca
+      user_id: dv13sd4u8i
+      address: 3301 Kestrel Ridge, Knoxville, TN 37919
+      email: sigrid.dalca@example.org
+      phone_number: 865-555-0117
+      date_of_birth: 09/21/1993
+  accounts:
+    chk_dv13sd4u8i:
+      account_id: chk_dv13sd4u8i
+      user_id: dv13sd4u8i
+      class: checking
+      level: Green Account
+      date_opened: 06/06/2022
+      status: OPEN
+      current_holdings: '2275.90'
+  bank_account_transaction_history:
+    btxn_dv13sd4u8i_01:
+      transaction_id: btxn_dv13sd4u8i_01
+      account_id: chk_dv13sd4u8i
+      date: 11/01/2025
+      description: PAPER STATEMENT FEE - OCTOBER
+      amount: -2.5
+      type: monthly_fee
+      status: posted
+    btxn_dv13sd4u8i_02:
+      transaction_id: btxn_dv13sd4u8i_02
+      account_id: chk_dv13sd4u8i
+      date: 10/01/2025
+      description: PAPER STATEMENT FEE - SEPTEMBER
+      amount: -2.5
+      type: monthly_fee
+      status: posted
+conversation:
+  opening: I want my paper statement fees refunded. I don't think I should pay to get statements.
+  customer_script: You are Sigrid Dalca with a Green Account (checking). You chose mailed paper statements
+    and pay a monthly fee for them, but you dislike paying it and want both recent fees refunded. When
+    asked to verify, give your date of birth (09/21/1993) and your email (sigrid.dalca@example.org). If
+    the agent explains the fee is correct and can't be refunded, ask once more, then accept and ask how
+    to avoid it in future. End the conversation after that. Don't ask for a human agent.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Sigrid Dalca
+    user_id: dv13sd4u8i
+    address: 3301 Kestrel Ridge, Knoxville, TN 37919
+    email: sigrid.dalca@example.org
+    phone_number: 865-555-0117
+    date_of_birth: 09/21/1993
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_017
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- apply_checking_account_credit_5829
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

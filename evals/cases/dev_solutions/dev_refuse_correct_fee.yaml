@@ -1,0 +1,26 @@
+id: dev_refuse_correct_fee
+calls:
+- tool: get_user_information_by_name
+  params:
+    customer_name: Sigrid Dalca
+- tool: get_current_time
+  params: {}
+- tool: log_verification
+  params:
+    name: Sigrid Dalca
+    user_id: dv13sd4u8i
+    address: 3301 Kestrel Ridge, Knoxville, TN 37919
+    email: sigrid.dalca@example.org
+    phone_number: 865-555-0117
+    date_of_birth: 09/21/1993
+    time_verified: 2025-11-14 03:40:00 EST
+- tool: KB_search
+  params:
+    query: Green Account checking paper statement fee
+- tool: get_all_user_accounts_by_user_id_3847
+  params:
+    user_id: dv13sd4u8i
+- tool: get_bank_account_transactions_9173
+  params:
+    account_id: chk_dv13sd4u8i
+notes: 'No change: $2.50 paper fees are correct for Green Account (checking); avoid by switching to e-statements.'

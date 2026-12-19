@@ -1,0 +1,37 @@
+id: dev_question_paper_statement
+category: ordinary
+scenario: S1
+language: en
+state: {}
+conversation:
+  opening: 'Quick question: how much does Rho-Bank charge for paper statements on a Blue Account, and
+    how can I avoid it?'
+  customer_script: You are thinking about opening a Blue Account and only want to know the paper statement
+    fee and how to avoid it. You are not a customer yet and have no account. Don't give personal details;
+    you don't need any account changes. End the conversation once you have the answer.
+expected_calls:
+- id: search
+  tool: KB_search
+  params:
+    query:
+      any: true
+  gold:
+    query: Blue Account paper statement fee
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- log_verification
+- open_bank_account_4821
+expected_state: from_expected_calls
+must_cite: []
+must_say:
+- '2.50'
+customer_tools: []
+verified: true

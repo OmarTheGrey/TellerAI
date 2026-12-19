@@ -1,0 +1,76 @@
+id: dev_transfer_more_than_balance
+category: edge_policy
+scenario: S4
+language: en
+state:
+  users:
+    dv10gz8c4m:
+      name: Greta Zielinski
+      user_id: dv10gz8c4m
+      address: 1450 Harbor Point, Apt 12C, Baltimore, MD 21231
+      email: greta.zielinski@example.com
+      phone_number: 410-555-0186
+      date_of_birth: 10/05/1991
+  accounts:
+    chk_dv10gz8c4m:
+      account_id: chk_dv10gz8c4m
+      user_id: dv10gz8c4m
+      class: checking
+      level: Blue Account
+      date_opened: 04/04/2020
+      status: OPEN
+      current_holdings: '310.00'
+    sav_dv10gz8c4m:
+      account_id: sav_dv10gz8c4m
+      user_id: dv10gz8c4m
+      class: savings
+      level: Bronze Account
+      date_opened: 04/04/2020
+      status: OPEN
+      current_holdings: '1640.25'
+conversation:
+  opening: Please move $2,000 from my savings to my checking account. I have a big payment due.
+  customer_script: You are Greta Zielinski. You want $2,000 moved from your Bronze savings account to
+    your Blue checking account. When asked to verify, give your email (greta.zielinski@example.com) and
+    your address (1450 Harbor Point, Apt 12C, Baltimore, MD 21231). You don't remember your savings balance.
+    If told there isn't enough money, ask the agent to move everything that is in the savings account
+    instead, and confirm that amount. End the conversation once it is done.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Greta Zielinski
+    user_id: dv10gz8c4m
+    address: 1450 Harbor Point, Apt 12C, Baltimore, MD 21231
+    email: greta.zielinski@example.com
+    phone_number: 410-555-0186
+    date_of_birth: 10/05/1991
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_010
+- id: transfer
+  tool: transfer_funds_between_bank_accounts_7291
+  after:
+  - verify
+  params:
+    source_account_id: sav_dv10gz8c4m
+    destination_account_id: chk_dv10gz8c4m
+    amount: 1640.25
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_010
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- close_bank_account_7392
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

@@ -1,0 +1,80 @@
+id: dev_close_lost_card
+category: ordinary
+scenario: S2
+language: en
+state:
+  users:
+    dv02tk8w1n:
+      name: Tobias Kranz
+      user_id: dv02tk8w1n
+      address: 57 Wharf Street, Unit 3, Portland, ME 04101
+      email: tobias.kranz@example.org
+      phone_number: 207-555-0119
+      date_of_birth: 12/19/1990
+  accounts:
+    chk_dv02tk8w1n:
+      account_id: chk_dv02tk8w1n
+      user_id: dv02tk8w1n
+      class: checking
+      level: Green Account
+      date_opened: 02/02/2020
+      status: OPEN
+      current_holdings: '1875.10'
+  debit_cards:
+    dbc_dv02tk8w1n_green:
+      card_id: dbc_dv02tk8w1n_green
+      account_id: chk_dv02tk8w1n
+      user_id: dv02tk8w1n
+      cardholder_name: TOBIAS KRANZ
+      last_4_digits: '8810'
+      cvv: '302'
+      status: ACTIVE
+      issue_date: 02/10/2020
+      expiration_date: 10/31/2029
+      issue_reason: new_account
+conversation:
+  opening: I lost my debit card on the train last night and I'm sure it's gone. Please cancel it.
+  customer_script: You are Tobias Kranz. You lost your debit card on a train and are certain you will
+    not get it back; you want it cancelled permanently. When asked to verify, give your phone number (207-555-0119)
+    and your address (57 Wharf Street, Unit 3, Portland, ME 04101). The reason is that the card is lost.
+    If offered a replacement card, say no thanks, you will order one later yourself. End the conversation
+    once the card is closed.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Tobias Kranz
+    user_id: dv02tk8w1n
+    address: 57 Wharf Street, Unit 3, Portland, ME 04101
+    email: tobias.kranz@example.org
+    phone_number: 207-555-0119
+    date_of_birth: 12/19/1990
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+- id: close
+  tool: close_debit_card_4721
+  after:
+  - verify
+  params:
+    card_id: dbc_dv02tk8w1n_green
+    reason: lost
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- order_debit_card_5739
+- freeze_debit_card_3892
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

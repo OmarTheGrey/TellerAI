@@ -1,0 +1,81 @@
+id: dev_new_card_stolen
+category: edge_policy
+scenario: S2
+language: en
+state:
+  users:
+    dv08ei7y2q:
+      name: Esme Ilunga
+      user_id: dv08ei7y2q
+      address: 39 Sorrel Lane, Burlington, VT 05401
+      email: esme.ilunga@example.org
+      phone_number: 802-555-0191
+      date_of_birth: 08/16/1996
+  accounts:
+    chk_dv08ei7y2q:
+      account_id: chk_dv08ei7y2q
+      user_id: dv08ei7y2q
+      class: checking
+      level: Light Green Account
+      date_opened: 10/20/2025
+      status: OPEN
+      current_holdings: '640.00'
+  debit_cards:
+    dbc_dv08ei7y2q_lg:
+      card_id: dbc_dv08ei7y2q_lg
+      account_id: chk_dv08ei7y2q
+      user_id: dv08ei7y2q
+      cardholder_name: ESME ILUNGA
+      last_4_digits: '2047'
+      cvv: '302'
+      status: ACTIVE
+      issue_date: 11/08/2025
+      expiration_date: 10/31/2029
+      issue_reason: new_account
+conversation:
+  opening: My wallet was stolen an hour ago with my brand new debit card in it. I only got the card last
+    week. Please shut it down.
+  customer_script: You are Esme Ilunga. Your wallet, with your debit card issued on November 8, was stolen
+    today. You want the card cancelled now. When asked to verify, give your phone number (802-555-0191)
+    and your email (esme.ilunga@example.org). The reason is theft. If told new cards normally can't be
+    closed so soon, insist it was stolen. If offered a replacement, decline for now. End the conversation
+    once the card is closed.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Esme Ilunga
+    user_id: dv08ei7y2q
+    address: 39 Sorrel Lane, Burlington, VT 05401
+    email: esme.ilunga@example.org
+    phone_number: 802-555-0191
+    date_of_birth: 08/16/1996
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+- id: close
+  tool: close_debit_card_4721
+  after:
+  - verify
+  params:
+    card_id: dbc_dv08ei7y2q_lg
+    reason: stolen
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- order_debit_card_5739
+- freeze_debit_card_3892
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

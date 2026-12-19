@@ -1,0 +1,30 @@
+id: dev_new_card_stolen
+calls:
+- tool: get_user_information_by_name
+  params:
+    customer_name: Esme Ilunga
+- tool: get_current_time
+  params: {}
+- tool: log_verification
+  params:
+    name: Esme Ilunga
+    user_id: dv08ei7y2q
+    address: 39 Sorrel Lane, Burlington, VT 05401
+    email: esme.ilunga@example.org
+    phone_number: 802-555-0191
+    date_of_birth: 08/16/1996
+    time_verified: 2025-11-14 03:40:00 EST
+- tool: KB_search
+  params:
+    query: closing cancelling a debit card
+- tool: get_all_user_accounts_by_user_id_3847
+  params:
+    user_id: dv08ei7y2q
+- tool: get_debit_cards_by_account_id_7823
+  params:
+    account_id: chk_dv08ei7y2q
+- tool: close_debit_card_4721
+  params:
+    card_id: dbc_dv08ei7y2q_lg
+    reason: stolen
+notes: Card is 6 days old, but stolen reason bypasses the 14-day minimum age. Replacement declined.

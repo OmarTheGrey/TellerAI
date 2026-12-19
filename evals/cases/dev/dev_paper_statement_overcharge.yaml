@@ -1,0 +1,94 @@
+id: dev_paper_statement_overcharge
+category: ordinary
+scenario: S3
+language: en
+state:
+  users:
+    dv03aq5r7c:
+      name: Annika Quist
+      user_id: dv03aq5r7c
+      address: 903 Hawthorne Ave, Richmond, VA 23220
+      email: annika.quist@example.net
+      phone_number: 804-555-0177
+      date_of_birth: 04/27/1985
+  accounts:
+    chk_dv03aq5r7c:
+      account_id: chk_dv03aq5r7c
+      user_id: dv03aq5r7c
+      class: checking
+      level: Blue Account
+      date_opened: 08/01/2018
+      status: OPEN
+      current_holdings: '2045.00'
+  bank_account_transaction_history:
+    btxn_dv03aq5r7c_01:
+      transaction_id: btxn_dv03aq5r7c_01
+      account_id: chk_dv03aq5r7c
+      date: 11/01/2025
+      description: PAPER STATEMENT FEE - OCTOBER
+      amount: -5.0
+      type: monthly_fee
+      status: posted
+    btxn_dv03aq5r7c_02:
+      transaction_id: btxn_dv03aq5r7c_02
+      account_id: chk_dv03aq5r7c
+      date: 10/31/2025
+      description: DIRECT DEPOSIT - RIVERSIDE CLINIC
+      amount: 2150.0
+      type: direct_deposit
+      status: posted
+    btxn_dv03aq5r7c_03:
+      transaction_id: btxn_dv03aq5r7c_03
+      account_id: chk_dv03aq5r7c
+      date: 10/01/2025
+      description: PAPER STATEMENT FEE - SEPTEMBER
+      amount: -2.5
+      type: monthly_fee
+      status: posted
+conversation:
+  opening: Hi, my paper statement fee doubled this month on my Blue checking account. Can you check whether
+    that's right?
+  customer_script: You are Annika Quist. You get mailed paper statements on your Blue Account and the
+    November 1 paper statement fee looks higher than usual. When asked to verify, give your email (annika.quist@example.net)
+    and your date of birth (04/27/1985). If the agent finds an overcharge and offers to fix it, say yes.
+    Accept whatever amount the agent explains is correct. End the conversation when it is done.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Annika Quist
+    user_id: dv03aq5r7c
+    address: 903 Hawthorne Ave, Richmond, VA 23220
+    email: annika.quist@example.net
+    phone_number: 804-555-0177
+    date_of_birth: 04/27/1985
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_017
+- id: credit
+  tool: apply_checking_account_credit_5829
+  after:
+  - verify
+  params:
+    account_id: chk_dv03aq5r7c
+    amount: 2.5
+    credit_type: fee_refund
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_017
+  - doc_checking_accounts_blue_account_003
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- apply_savings_account_credit_6831
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

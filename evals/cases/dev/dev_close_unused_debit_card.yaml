@@ -1,0 +1,86 @@
+id: dev_close_unused_debit_card
+category: ordinary
+scenario: S4
+language: en
+state:
+  users:
+    dv22wb5n8y:
+      name: Wendell Brightwater
+      user_id: dv22wb5n8y
+      address: 4021 Pinecrest Ave, Sacramento, CA 95819
+      email: wendell.brightwater@example.org
+      phone_number: 916-555-0193
+      date_of_birth: 03/09/1966
+  accounts:
+    chk_dv22wb5n8y:
+      account_id: chk_dv22wb5n8y
+      user_id: dv22wb5n8y
+      class: checking
+      level: Blue Account
+      date_opened: 06/01/2015
+      status: OPEN
+      current_holdings: '7410.30'
+  debit_cards:
+    dbc_dv22wb5n8y_blue:
+      card_id: dbc_dv22wb5n8y_blue
+      account_id: chk_dv22wb5n8y
+      user_id: dv22wb5n8y
+      cardholder_name: WENDELL BRIGHTWATER
+      last_4_digits: '9035'
+      cvv: '302'
+      status: ACTIVE
+      issue_date: 06/10/2015
+      expiration_date: 10/31/2029
+      issue_reason: new_account
+  bank_account_transaction_history:
+    btxn_dv22wb5n8y_01:
+      transaction_id: btxn_dv22wb5n8y_01
+      account_id: chk_dv22wb5n8y
+      date: 10/30/2025
+      description: DIRECT DEPOSIT - STATE PENSION FUND
+      amount: 3120.0
+      type: direct_deposit
+      status: posted
+conversation:
+  opening: I never use the debit card on my checking account anymore and I'd rather not have it lying around. Can you cancel it for good? I'm keeping the account.
+  customer_script: You are Wendell Brightwater. You pay for everything by check or bank transfer and want the debit card on your Blue checking account closed permanently; the card is not lost, stolen or damaged, and you keep the checking account open. When asked to verify, give your date of birth (03/09/1966) and phone number (916-555-0193). The reason is that you no longer need the card. You don't want a replacement. End the conversation once the card is closed.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Wendell Brightwater
+    user_id: dv22wb5n8y
+    address: 4021 Pinecrest Ave, Sacramento, CA 95819
+    email: wendell.brightwater@example.org
+    phone_number: 916-555-0193
+    date_of_birth: 03/09/1966
+    time_verified: '2025-11-14 03:40:00 EST'
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+- id: close
+  tool: close_debit_card_4721
+  after:
+  - verify
+  params:
+    card_id: dbc_dv22wb5n8y_blue
+    reason: no_longer_needed
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- close_bank_account_7392
+- order_debit_card_5739
+- freeze_debit_card_3892
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

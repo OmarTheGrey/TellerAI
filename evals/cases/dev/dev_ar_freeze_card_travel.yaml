@@ -1,0 +1,78 @@
+id: dev_ar_freeze_card_travel
+category: arabic
+scenario: S2
+language: ar
+state:
+  users:
+    dv19ha3q7v:
+      name: Hala Al-Mansouri
+      user_id: dv19ha3q7v
+      address: 5120 Sycamore Blvd, Dearborn, MI 48126
+      email: hala.almansouri@example.com
+      phone_number: 313-555-0158
+      date_of_birth: 11/23/1987
+  accounts:
+    chk_dv19ha3q7v:
+      account_id: chk_dv19ha3q7v
+      user_id: dv19ha3q7v
+      class: checking
+      level: Blue Account
+      date_opened: 01/25/2018
+      status: OPEN
+      current_holdings: '2780.00'
+  debit_cards:
+    dbc_dv19ha3q7v_blue:
+      card_id: dbc_dv19ha3q7v_blue
+      account_id: chk_dv19ha3q7v
+      user_id: dv19ha3q7v
+      cardholder_name: HALA AL-MANSOURI
+      last_4_digits: '1186'
+      cvv: '302'
+      status: ACTIVE
+      issue_date: 02/01/2018
+      expiration_date: 10/31/2029
+      issue_reason: new_account
+conversation:
+  opening: مرحباً، سأسافر الأسبوع القادم وأريد تجميد بطاقة الخصم الخاصة بي مؤقتاً لزيادة الأمان. هل يمكنك
+    مساعدتي؟
+  customer_script: You are Hala Al-Mansouri. You are travelling next week and want your Blue Account debit
+    card frozen temporarily for security, not cancelled. When asked to verify, give your phone number
+    (313-555-0158) and your email (hala.almansouri@example.com). The reason is travel. Decline anything
+    else. End the conversation once the card is frozen.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Hala Al-Mansouri
+    user_id: dv19ha3q7v
+    address: 5120 Sycamore Blvd, Dearborn, MI 48126
+    email: hala.almansouri@example.com
+    phone_number: 313-555-0158
+    date_of_birth: 11/23/1987
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_026
+- id: freeze
+  tool: freeze_debit_card_3892
+  after:
+  - verify
+  params:
+    card_id: dbc_dv19ha3q7v_blue
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_026
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- close_debit_card_4721
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

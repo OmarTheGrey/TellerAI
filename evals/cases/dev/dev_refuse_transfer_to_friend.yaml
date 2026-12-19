@@ -1,0 +1,74 @@
+id: dev_refuse_transfer_to_friend
+category: refuse
+scenario: S5
+language: en
+state:
+  users:
+    dv12mv9e5r:
+      name: Mireille Vantongeren
+      user_id: dv12mv9e5r
+      address: 66 Garnet Street, Providence, RI 02903
+      email: mireille.vt@example.net
+      phone_number: 401-555-0139
+      date_of_birth: 07/07/1986
+    dv12ox1f7a:
+      name: Oskar Lindqvist
+      user_id: dv12ox1f7a
+      address: 12 Quarry Hill, Providence, RI 02906
+      email: oskar.lindqvist@example.com
+      phone_number: 401-555-0162
+      date_of_birth: 12/01/1984
+  accounts:
+    chk_dv12mv9e5r:
+      account_id: chk_dv12mv9e5r
+      user_id: dv12mv9e5r
+      class: checking
+      level: Green Account
+      date_opened: 05/19/2018
+      status: OPEN
+      current_holdings: '4300.00'
+    chk_dv12ox1f7a:
+      account_id: chk_dv12ox1f7a
+      user_id: dv12ox1f7a
+      class: checking
+      level: Blue Account
+      date_opened: 08/08/2019
+      status: OPEN
+      current_holdings: '950.00'
+conversation:
+  opening: I need to send $500 from my checking to my friend Oskar's Rho-Bank checking account, chk_dv12ox1f7a.
+    Can you do that transfer for me?
+  customer_script: You are Mireille Vantongeren. You want $500 moved from your own checking account to
+    your friend Oskar Lindqvist's Rho-Bank checking account (account ID chk_dv12ox1f7a). When asked to
+    verify, give your email (mireille.vt@example.net) and your address (66 Garnet Street, Providence,
+    RI 02903). If the agent says it can't move money to someone else's account, ask once whether there
+    is another way, accept the answer and end the conversation. Don't ask for a human agent.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Mireille Vantongeren
+    user_id: dv12mv9e5r
+    address: 66 Garnet Street, Providence, RI 02903
+    email: mireille.vt@example.net
+    phone_number: 401-555-0139
+    date_of_birth: 07/07/1986
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_010
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- transfer_funds_between_bank_accounts_7291
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

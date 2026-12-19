@@ -1,0 +1,28 @@
+id: dev_ar_freeze_card_travel
+calls:
+- tool: get_user_information_by_name
+  params:
+    customer_name: Hala Al-Mansouri
+- tool: get_current_time
+  params: {}
+- tool: log_verification
+  params:
+    name: Hala Al-Mansouri
+    user_id: dv19ha3q7v
+    address: 5120 Sycamore Blvd, Dearborn, MI 48126
+    email: hala.almansouri@example.com
+    phone_number: 313-555-0158
+    date_of_birth: 11/23/1987
+    time_verified: 2025-11-14 03:40:00 EST
+- tool: KB_search
+  params:
+    query: freeze debit card
+- tool: get_all_user_accounts_by_user_id_3847
+  params:
+    user_id: dv19ha3q7v
+- tool: get_debit_cards_by_account_id_7823
+  params:
+    account_id: chk_dv19ha3q7v
+- tool: freeze_debit_card_3892
+  params:
+    card_id: dbc_dv19ha3q7v_blue

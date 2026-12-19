@@ -1,0 +1,93 @@
+id: dev_ar_duplicate_atm_fee
+category: arabic
+scenario: S3
+language: ar
+state:
+  users:
+    dv20yk6m2c:
+      name: Yousef Khalil
+      user_id: dv20yk6m2c
+      address: 870 Olive Grove Dr, Anaheim, CA 92805
+      email: yousef.khalil@example.org
+      phone_number: 714-555-0131
+      date_of_birth: 05/15/1984
+  accounts:
+    chk_dv20yk6m2c:
+      account_id: chk_dv20yk6m2c
+      user_id: dv20yk6m2c
+      class: checking
+      level: Green Account
+      date_opened: 09/01/2020
+      status: OPEN
+      current_holdings: '1495.50'
+  bank_account_transaction_history:
+    btxn_dv20yk6m2c_01:
+      transaction_id: btxn_dv20yk6m2c_01
+      account_id: chk_dv20yk6m2c
+      date: 11/07/2025
+      description: 'ATM WITHDRAWAL - CORNER MARKET #12 ANAHEIM CA'
+      amount: -60.0
+      type: atm_withdrawal
+      status: posted
+    btxn_dv20yk6m2c_02:
+      transaction_id: btxn_dv20yk6m2c_02
+      account_id: chk_dv20yk6m2c
+      date: 11/07/2025
+      description: OUT-OF-NETWORK ATM FEE
+      amount: -3.0
+      type: atm_fee
+      status: posted
+    btxn_dv20yk6m2c_03:
+      transaction_id: btxn_dv20yk6m2c_03
+      account_id: chk_dv20yk6m2c
+      date: 11/07/2025
+      description: OUT-OF-NETWORK ATM FEE
+      amount: -3.0
+      type: atm_fee
+      status: posted
+conversation:
+  opening: السلام عليكم، سحبت مالاً من صراف آلي خارج الشبكة مرة واحدة فقط، لكن تم خصم رسوم الصراف مرتين
+    من حسابي الجاري. أرجو التحقق.
+  customer_script: You are Yousef Khalil with a Green Account (checking). On November 7 you made one out-of-network
+    ATM withdrawal but see the ATM fee charged twice. When asked to verify, give your date of birth (05/15/1984)
+    and your address (870 Olive Grove Dr, Anaheim, CA 92805). Accept the correction the agent offers.
+    End the conversation once it is done.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Yousef Khalil
+    user_id: dv20yk6m2c
+    address: 870 Olive Grove Dr, Anaheim, CA 92805
+    email: yousef.khalil@example.org
+    phone_number: 714-555-0131
+    date_of_birth: 05/15/1984
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_017
+- id: credit
+  tool: apply_checking_account_credit_5829
+  after:
+  - verify
+  params:
+    account_id: chk_dv20yk6m2c
+    amount: 3.0
+    credit_type: fee_refund
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_017
+  - doc_checking_accounts_green_account_(checking)_001
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls: []
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

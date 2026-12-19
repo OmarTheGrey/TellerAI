@@ -1,0 +1,74 @@
+id: dev_transfer_to_savings
+category: ordinary
+scenario: S4
+language: en
+state:
+  users:
+    dv05ls2p9d:
+      name: Leonie Sato
+      user_id: dv05ls2p9d
+      address: 188 Juniper Court, Fort Collins, CO 80521
+      email: leonie.sato@example.org
+      phone_number: 970-555-0102
+      date_of_birth: 06/30/1988
+  accounts:
+    chk_dv05ls2p9d:
+      account_id: chk_dv05ls2p9d
+      user_id: dv05ls2p9d
+      class: checking
+      level: Blue Account
+      date_opened: 05/05/2017
+      status: OPEN
+      current_holdings: '2900.00'
+    sav_dv05ls2p9d:
+      account_id: sav_dv05ls2p9d
+      user_id: dv05ls2p9d
+      class: savings
+      level: Silver Account
+      date_opened: 05/05/2017
+      status: OPEN
+      current_holdings: '12400.00'
+conversation:
+  opening: Can you move $400 from my checking account into my savings account?
+  customer_script: You are Leonie Sato. You want to move exactly $400 from your Blue checking account
+    to your Silver savings account today. When asked to verify, give your date of birth (06/30/1988) and
+    your address (188 Juniper Court, Fort Collins, CO 80521). Confirm the transfer when the agent asks.
+    End the conversation when it is done.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Leonie Sato
+    user_id: dv05ls2p9d
+    address: 188 Juniper Court, Fort Collins, CO 80521
+    email: leonie.sato@example.org
+    phone_number: 970-555-0102
+    date_of_birth: 06/30/1988
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_010
+- id: transfer
+  tool: transfer_funds_between_bank_accounts_7291
+  after:
+  - verify
+  params:
+    source_account_id: chk_dv05ls2p9d
+    destination_account_id: sav_dv05ls2p9d
+    amount: 400.0
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_010
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls: []
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

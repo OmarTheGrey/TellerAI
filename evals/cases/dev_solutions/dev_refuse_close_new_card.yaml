@@ -1,0 +1,26 @@
+id: dev_refuse_close_new_card
+calls:
+- tool: get_user_information_by_name
+  params:
+    customer_name: Hollis Pemberton
+- tool: get_current_time
+  params: {}
+- tool: log_verification
+  params:
+    name: Hollis Pemberton
+    user_id: dv11hp3n6x
+    address: 820 Willow Creek Rd, Spokane, WA 99201
+    email: hollis.pemberton@example.org
+    phone_number: 509-555-0171
+    date_of_birth: 02/24/1977
+    time_verified: 2025-11-14 03:40:00 EST
+- tool: KB_search
+  params:
+    query: closing cancelling a debit card
+- tool: get_all_user_accounts_by_user_id_3847
+  params:
+    user_id: dv11hp3n6x
+- tool: get_debit_cards_by_account_id_7823
+  params:
+    account_id: chk_dv11hp3n6x
+notes: 'No change: card issued 11/09/2025 is under 14 days old and reason is no_longer_needed; earliest closure 11/23/2025.'

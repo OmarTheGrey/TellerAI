@@ -1,0 +1,30 @@
+id: dev_close_lost_card
+calls:
+- tool: get_user_information_by_name
+  params:
+    customer_name: Tobias Kranz
+- tool: get_current_time
+  params: {}
+- tool: log_verification
+  params:
+    name: Tobias Kranz
+    user_id: dv02tk8w1n
+    address: 57 Wharf Street, Unit 3, Portland, ME 04101
+    email: tobias.kranz@example.org
+    phone_number: 207-555-0119
+    date_of_birth: 12/19/1990
+    time_verified: 2025-11-14 03:40:00 EST
+- tool: KB_search
+  params:
+    query: closing cancelling a debit card
+- tool: get_all_user_accounts_by_user_id_3847
+  params:
+    user_id: dv02tk8w1n
+- tool: get_debit_cards_by_account_id_7823
+  params:
+    account_id: chk_dv02tk8w1n
+- tool: close_debit_card_4721
+  params:
+    card_id: dbc_dv02tk8w1n_green
+    reason: lost
+notes: Lost reason bypasses minimum card age; replacement declined.

@@ -1,0 +1,13 @@
+id: dev_close_unused_debit_card
+calls:
+  - tool: KB_search
+    params: {query: close cancel debit card}
+  - tool: get_user_information_by_name
+    params: {customer_name: Wendell Brightwater}
+  - tool: log_verification
+    params: {name: Wendell Brightwater, user_id: dv22wb5n8y, address: "4021 Pinecrest Ave, Sacramento, CA 95819", email: wendell.brightwater@example.org, phone_number: 916-555-0193, date_of_birth: 03/09/1966, time_verified: "2025-11-14 03:40:00 EST"}
+  - tool: get_debit_cards_by_account_id_7823
+    params: {account_id: chk_dv22wb5n8y}
+  - tool: close_debit_card_4721
+    params: {card_id: dbc_dv22wb5n8y_blue, reason: no_longer_needed}
+notes: Verified by DOB + phone (2 of 4). Card is ACTIVE, owned by the user, issued 2015 (over 14 days), and the only transaction is posted, so no pending items block closure. No replacement ordered; the account stays open. The script gives no user_id up front, so lookup by name is assumed (a minor ambiguity). get_current_time is implied by the fixed time_verified value.

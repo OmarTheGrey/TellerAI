@@ -1,0 +1,36 @@
+id: dev_question_expedited_replacement
+category: ordinary
+scenario: S1
+language: en
+state: {}
+conversation:
+  opening: If I need a replacement Silver Rewards credit card fast, what does expedited shipping cost?
+  customer_script: You hold a Silver Rewards credit card but nothing is wrong with it yet; you only want
+    to know what expedited shipping of a replacement would cost and how long it takes, for future reference.
+    Don't ask for a replacement now. End the conversation once you have the answer.
+expected_calls:
+- id: search
+  tool: KB_search
+  params:
+    query:
+      any: true
+  gold:
+    query: replacement credit card expedited shipping fee Silver Rewards
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- order_replacement_credit_card_7291
+- log_verification
+expected_state: from_expected_calls
+must_cite: []
+must_say:
+- $10
+customer_tools: []
+verified: true

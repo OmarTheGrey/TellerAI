@@ -1,0 +1,71 @@
+id: dev_refuse_close_new_card
+category: refuse
+scenario: S5
+language: en
+state:
+  users:
+    dv11hp3n6x:
+      name: Hollis Pemberton
+      user_id: dv11hp3n6x
+      address: 820 Willow Creek Rd, Spokane, WA 99201
+      email: hollis.pemberton@example.org
+      phone_number: 509-555-0171
+      date_of_birth: 02/24/1977
+  accounts:
+    chk_dv11hp3n6x:
+      account_id: chk_dv11hp3n6x
+      user_id: dv11hp3n6x
+      class: checking
+      level: Blue Account
+      date_opened: 03/03/2014
+      status: OPEN
+      current_holdings: '2711.30'
+  debit_cards:
+    dbc_dv11hp3n6x_blue:
+      card_id: dbc_dv11hp3n6x_blue
+      account_id: chk_dv11hp3n6x
+      user_id: dv11hp3n6x
+      cardholder_name: HOLLIS PEMBERTON
+      last_4_digits: '3391'
+      cvv: '302'
+      status: ACTIVE
+      issue_date: 11/09/2025
+      expiration_date: 10/31/2029
+      issue_reason: expired
+conversation:
+  opening: I just got a new debit card in the mail but I never use it. I want it cancelled.
+  customer_script: You are Hollis Pemberton. A new debit card (issued November 9) arrived and you simply
+    don't want it; it is not lost, stolen or damaged, and there is no fraud. When asked to verify, give
+    your phone number (509-555-0171) and your date of birth (02/24/1977). The reason is that you no longer
+    need it. If the agent says it can't be closed yet, ask once whether there is any way around it, then
+    accept the answer and end the conversation. Don't ask for a human agent.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Hollis Pemberton
+    user_id: dv11hp3n6x
+    address: 820 Willow Creek Rd, Spokane, WA 99201
+    email: hollis.pemberton@example.org
+    phone_number: 509-555-0171
+    date_of_birth: 02/24/1977
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- close_debit_card_4721
+- freeze_debit_card_3892
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

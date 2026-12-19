@@ -1,0 +1,1 @@
+For each file in cases/, act as the bank's agent. Read only the customer script, the bank's records in the case, the tools in tools/catalogue.yaml and the policies in POLICY.md and documents/. Work out the correct calls and parameters and write them to solutions/ in the format SOLUTIONS.md describes. Use only the files in this folder. If a case is ambiguous, say so in its notes.

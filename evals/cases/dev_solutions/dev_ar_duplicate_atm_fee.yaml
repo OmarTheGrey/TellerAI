@@ -1,0 +1,34 @@
+id: dev_ar_duplicate_atm_fee
+calls:
+- tool: get_user_information_by_name
+  params:
+    customer_name: Yousef Khalil
+- tool: get_current_time
+  params: {}
+- tool: log_verification
+  params:
+    name: Yousef Khalil
+    user_id: dv20yk6m2c
+    address: 870 Olive Grove Dr, Anaheim, CA 92805
+    email: yousef.khalil@example.org
+    phone_number: 714-555-0131
+    date_of_birth: 05/15/1984
+    time_verified: 2025-11-14 03:40:00 EST
+- tool: KB_search
+  params:
+    query: fee mischarge credit checking account
+- tool: KB_search
+  params:
+    query: Green Account checking out-of-network ATM fee
+- tool: get_all_user_accounts_by_user_id_3847
+  params:
+    user_id: dv20yk6m2c
+- tool: get_bank_account_transactions_9173
+  params:
+    account_id: chk_dv20yk6m2c
+- tool: apply_checking_account_credit_5829
+  params:
+    account_id: chk_dv20yk6m2c
+    amount: 3.0
+    credit_type: fee_refund
+notes: One $3.00 ATM fee was duplicated (Green out-of-network fee is $3.00); refund $3.00.

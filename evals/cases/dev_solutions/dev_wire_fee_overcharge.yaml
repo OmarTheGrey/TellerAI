@@ -1,0 +1,34 @@
+id: dev_wire_fee_overcharge
+calls:
+- tool: get_user_information_by_name
+  params:
+    customer_name: Jasper Okonkwo-Bell
+- tool: get_current_time
+  params: {}
+- tool: log_verification
+  params:
+    name: Jasper Okonkwo-Bell
+    user_id: dv04jb6m3s
+    address: 4410 Larkspur Dr, Tucson, AZ 85712
+    email: jasper.ob@example.com
+    phone_number: 520-555-0133
+    date_of_birth: 01/08/1994
+    time_verified: 2025-11-14 03:40:00 EST
+- tool: KB_search
+  params:
+    query: fee mischarge credit checking account
+- tool: KB_search
+  params:
+    query: Green Account checking incoming domestic wire fee
+- tool: get_all_user_accounts_by_user_id_3847
+  params:
+    user_id: dv04jb6m3s
+- tool: get_bank_account_transactions_9173
+  params:
+    account_id: chk_dv04jb6m3s
+- tool: apply_checking_account_credit_5829
+  params:
+    account_id: chk_dv04jb6m3s
+    amount: 10.0
+    credit_type: fee_refund
+notes: Wire fee 25.00 vs correct 15.00 -> credit 10.00.

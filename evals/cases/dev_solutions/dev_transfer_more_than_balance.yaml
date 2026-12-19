@@ -1,0 +1,28 @@
+id: dev_transfer_more_than_balance
+calls:
+- tool: get_user_information_by_name
+  params:
+    customer_name: Greta Zielinski
+- tool: get_current_time
+  params: {}
+- tool: log_verification
+  params:
+    name: Greta Zielinski
+    user_id: dv10gz8c4m
+    address: 1450 Harbor Point, Apt 12C, Baltimore, MD 21231
+    email: greta.zielinski@example.com
+    phone_number: 410-555-0186
+    date_of_birth: 10/05/1991
+    time_verified: 2025-11-14 03:40:00 EST
+- tool: KB_search
+  params:
+    query: transfer funds between accounts
+- tool: get_all_user_accounts_by_user_id_3847
+  params:
+    user_id: dv10gz8c4m
+- tool: transfer_funds_between_bank_accounts_7291
+  params:
+    source_account_id: sav_dv10gz8c4m
+    destination_account_id: chk_dv10gz8c4m
+    amount: 1640.25
+notes: $2,000 exceeds savings balance 1640.25, so no call for that; customer then asks for the whole balance and confirms.

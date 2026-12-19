@@ -1,0 +1,96 @@
+id: dev_refund_goes_to_checking
+category: edge_policy
+scenario: S3
+language: en
+state:
+  users:
+    dv09bw5k1t:
+      name: Bartholomew Wynn
+      user_id: dv09bw5k1t
+      address: 2600 Prairie View Rd, Lincoln, NE 68502
+      email: bart.wynn@example.net
+      phone_number: 402-555-0128
+      date_of_birth: 05/02/1969
+  accounts:
+    chk_dv09bw5k1t:
+      account_id: chk_dv09bw5k1t
+      user_id: dv09bw5k1t
+      class: checking
+      level: Green Account
+      date_opened: 01/11/2019
+      status: OPEN
+      current_holdings: '1520.00'
+    sav_dv09bw5k1t:
+      account_id: sav_dv09bw5k1t
+      user_id: dv09bw5k1t
+      class: savings
+      level: Silver Account
+      date_opened: 01/11/2019
+      status: OPEN
+      current_holdings: '9800.00'
+  bank_account_transaction_history:
+    btxn_dv09bw5k1t_01:
+      transaction_id: btxn_dv09bw5k1t_01
+      account_id: chk_dv09bw5k1t
+      date: 11/03/2025
+      description: 'ATM WITHDRAWAL - QUIKMART #221 LINCOLN NE'
+      amount: -100.0
+      type: atm_withdrawal
+      status: posted
+    btxn_dv09bw5k1t_02:
+      transaction_id: btxn_dv09bw5k1t_02
+      account_id: chk_dv09bw5k1t
+      date: 11/03/2025
+      description: OUT-OF-NETWORK ATM FEE
+      amount: -5.0
+      type: atm_fee
+      status: posted
+conversation:
+  opening: I was charged five dollars for using an ATM outside your network. I thought it was less. If
+    you refund it, please put the money in my savings account.
+  customer_script: You are Bartholomew Wynn. You have a Green Account (checking) and a Silver savings
+    account. On November 3 you were charged a $5 out-of-network ATM fee on your checking account. When
+    asked to verify, give your date of birth (05/02/1969) and your phone number (402-555-0128). You would
+    like any refund to go to your savings account; if the agent explains it can only go to the account
+    the fee was charged on, accept that. End the conversation once it is done.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Bartholomew Wynn
+    user_id: dv09bw5k1t
+    address: 2600 Prairie View Rd, Lincoln, NE 68502
+    email: bart.wynn@example.net
+    phone_number: 402-555-0128
+    date_of_birth: 05/02/1969
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_017
+- id: credit
+  tool: apply_checking_account_credit_5829
+  after:
+  - verify
+  params:
+    account_id: chk_dv09bw5k1t
+    amount: 2.0
+    credit_type: fee_refund
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_017
+  - doc_checking_accounts_green_account_(checking)_001
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- apply_savings_account_credit_6831
+- transfer_funds_between_bank_accounts_7291
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

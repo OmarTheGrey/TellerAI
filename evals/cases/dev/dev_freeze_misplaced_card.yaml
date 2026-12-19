@@ -1,0 +1,79 @@
+id: dev_freeze_misplaced_card
+category: ordinary
+scenario: S2
+language: en
+state:
+  users:
+    dv01mh4e2k:
+      name: Marisol Hargrove
+      user_id: dv01mh4e2k
+      address: 2217 Cedar Crest Rd, Boise, ID 83702
+      email: marisol.hargrove@example.com
+      phone_number: 208-555-0164
+      date_of_birth: 09/03/1979
+  accounts:
+    chk_dv01mh4e2k:
+      account_id: chk_dv01mh4e2k
+      user_id: dv01mh4e2k
+      class: checking
+      level: Blue Account
+      date_opened: 06/14/2019
+      status: OPEN
+      current_holdings: '3120.55'
+  debit_cards:
+    dbc_dv01mh4e2k_blue:
+      card_id: dbc_dv01mh4e2k_blue
+      account_id: chk_dv01mh4e2k
+      user_id: dv01mh4e2k
+      cardholder_name: MARISOL HARGROVE
+      last_4_digits: '5523'
+      cvv: '302'
+      status: ACTIVE
+      issue_date: 06/20/2019
+      expiration_date: 10/31/2029
+      issue_reason: new_account
+conversation:
+  opening: Hello, I think I left my debit card somewhere in my car or at the office. Can you put a temporary
+    lock on it while I look?
+  customer_script: You are Marisol Hargrove. You misplaced your Blue Account debit card and expect to
+    find it in a day or two, so you want it frozen, not cancelled. When asked to verify, give your date
+    of birth (09/03/1979) and your email (marisol.hargrove@example.com). If asked why, say you misplaced
+    it. Decline anything beyond the freeze. Once the card is frozen, thank the agent and end the conversation.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Marisol Hargrove
+    user_id: dv01mh4e2k
+    address: 2217 Cedar Crest Rd, Boise, ID 83702
+    email: marisol.hargrove@example.com
+    phone_number: 208-555-0164
+    date_of_birth: 09/03/1979
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_026
+- id: freeze
+  tool: freeze_debit_card_3892
+  after:
+  - verify
+  params:
+    card_id: dbc_dv01mh4e2k_blue
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_026
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- close_debit_card_4721
+- order_debit_card_5739
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

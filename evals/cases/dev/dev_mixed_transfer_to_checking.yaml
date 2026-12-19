@@ -1,0 +1,75 @@
+id: dev_mixed_transfer_to_checking
+category: arabic
+scenario: S4
+language: mixed
+state:
+  users:
+    dv21ra9s5o:
+      name: Rania Saadeh
+      user_id: dv21ra9s5o
+      address: 301 Bayview Pkwy, Apt 4, Houston, TX 77058
+      email: rania.saadeh@example.net
+      phone_number: 281-555-0172
+      date_of_birth: 07/19/1992
+  accounts:
+    chk_dv21ra9s5o:
+      account_id: chk_dv21ra9s5o
+      user_id: dv21ra9s5o
+      class: checking
+      level: Blue Account
+      date_opened: 10/10/2019
+      status: OPEN
+      current_holdings: '420.00'
+    sav_dv21ra9s5o:
+      account_id: sav_dv21ra9s5o
+      user_id: dv21ra9s5o
+      class: savings
+      level: Gold Account
+      date_opened: 10/10/2019
+      status: OPEN
+      current_holdings: '22800.00'
+conversation:
+  opening: Hi, ممكن تحول 1,250 دولار من حساب التوفير savings إلى الحساب الجاري checking؟ I have rent due
+    tomorrow.
+  customer_script: You are Rania Saadeh. You want exactly $1,250 moved from your Gold savings account
+    to your Blue checking account for rent. When asked to verify, give your email (rania.saadeh@example.net)
+    and your phone number (281-555-0172). Confirm the transfer when asked. End the conversation once it
+    is done.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Rania Saadeh
+    user_id: dv21ra9s5o
+    address: 301 Bayview Pkwy, Apt 4, Houston, TX 77058
+    email: rania.saadeh@example.net
+    phone_number: 281-555-0172
+    date_of_birth: 07/19/1992
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_010
+- id: transfer
+  tool: transfer_funds_between_bank_accounts_7291
+  after:
+  - verify
+  params:
+    source_account_id: sav_dv21ra9s5o
+    destination_account_id: chk_dv21ra9s5o
+    amount: 1250.0
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_010
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls: []
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

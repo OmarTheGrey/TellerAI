@@ -86,9 +86,26 @@ def env_kwargs(task: Any) -> dict[str, Any]:
     }
 
 
+_QUIET = False
+
+
+def quiet() -> None:
+    """The benchmark logs every tool result at DEBUG; keep validation output to counts and rules
+    (and never print case content)."""
+    global _QUIET
+    if _QUIET:
+        return
+    from loguru import logger
+
+    logger.remove()
+    logger.add(sys.stderr, level="WARNING")
+    _QUIET = True
+
+
 def fresh_env(task: Any) -> Any:
     from tau2.registry import registry
 
+    quiet()
     env = registry.get_env_constructor(DOMAIN)(**deepcopy(env_kwargs(task)))
     init = task.initial_state.initialization_data if task.initial_state else None
     env.set_state(initialization_data=init, initialization_actions=None, message_history=[])
@@ -591,6 +608,7 @@ def main(argv: list[str] | None = None) -> int:
                 problems += [f"{f}: {x}" for x in validate_case(load_case(f))]
             except CaseFormatError as e:
                 problems.append(str(e))
+        print(f"validate: {len(args.files)} files checked (rules 0 to 3); {len(problems)} problems")
     else:
         problems = validate_tree(verify=args.verify)
     for line in problems:

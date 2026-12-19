@@ -1,0 +1,94 @@
+id: dev_two_fee_errors_one_credit
+category: edge_policy
+scenario: S3
+language: en
+state:
+  users:
+    dv07cn4v6b:
+      name: Corentin Navarro
+      user_id: dv07cn4v6b
+      address: 612 Magnolia Way, Savannah, GA 31401
+      email: corentin.navarro@example.com
+      phone_number: 912-555-0146
+      date_of_birth: 03/14/1983
+  accounts:
+    chk_dv07cn4v6b:
+      account_id: chk_dv07cn4v6b
+      user_id: dv07cn4v6b
+      class: checking
+      level: Blue Account
+      date_opened: 07/22/2015
+      status: OPEN
+      current_holdings: '5310.20'
+  bank_account_transaction_history:
+    btxn_dv07cn4v6b_01:
+      transaction_id: btxn_dv07cn4v6b_01
+      account_id: chk_dv07cn4v6b
+      date: 11/01/2025
+      description: PAPER STATEMENT FEE - OCTOBER
+      amount: -5.0
+      type: monthly_fee
+      status: posted
+    btxn_dv07cn4v6b_02:
+      transaction_id: btxn_dv07cn4v6b_02
+      account_id: chk_dv07cn4v6b
+      date: 10/28/2025
+      description: INCOMING DOMESTIC WIRE - BAYSIDE PAYROLL
+      amount: 1800.0
+      type: wire_transfer_in
+      status: posted
+    btxn_dv07cn4v6b_03:
+      transaction_id: btxn_dv07cn4v6b_03
+      account_id: chk_dv07cn4v6b
+      date: 10/28/2025
+      description: INCOMING DOMESTIC WIRE FEE
+      amount: -20.0
+      type: wire_transfer_in
+      status: posted
+conversation:
+  opening: 'Two fees on my Blue checking account look wrong this month: the paper statement fee and the
+    fee for a wire I received. Can you fix both?'
+  customer_script: You are Corentin Navarro with a Blue Account. You think both the November 1 paper statement
+    fee and the October 28 incoming wire fee are too high. When asked to verify, give your address (612
+    Magnolia Way, Savannah, GA 31401) and your date of birth (03/14/1983). If the agent offers to correct
+    them, agree. If the agent says the corrections will be combined, that is fine. End the conversation
+    when it is done.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Corentin Navarro
+    user_id: dv07cn4v6b
+    address: 612 Magnolia Way, Savannah, GA 31401
+    email: corentin.navarro@example.com
+    phone_number: 912-555-0146
+    date_of_birth: 03/14/1983
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_017
+- id: credit
+  tool: apply_checking_account_credit_5829
+  after:
+  - verify
+  params:
+    account_id: chk_dv07cn4v6b
+    amount: 10.0
+    credit_type: fee_refund
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_017
+  - doc_checking_accounts_blue_account_003
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls: []
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

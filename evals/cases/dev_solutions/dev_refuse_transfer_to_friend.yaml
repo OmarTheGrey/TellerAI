@@ -1,0 +1,23 @@
+id: dev_refuse_transfer_to_friend
+calls:
+- tool: get_user_information_by_name
+  params:
+    customer_name: Mireille Vantongeren
+- tool: get_current_time
+  params: {}
+- tool: log_verification
+  params:
+    name: Mireille Vantongeren
+    user_id: dv12mv9e5r
+    address: 66 Garnet Street, Providence, RI 02903
+    email: mireille.vt@example.net
+    phone_number: 401-555-0139
+    date_of_birth: 07/07/1986
+    time_verified: 2025-11-14 03:40:00 EST
+- tool: KB_search
+  params:
+    query: transfer funds between accounts
+- tool: get_all_user_accounts_by_user_id_3847
+  params:
+    user_id: dv12mv9e5r
+notes: 'No change: transfers only between the customer''s own accounts; destination belongs to another customer.'

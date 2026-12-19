@@ -1,0 +1,34 @@
+id: dev_refund_goes_to_checking
+calls:
+- tool: get_user_information_by_name
+  params:
+    customer_name: Bartholomew Wynn
+- tool: get_current_time
+  params: {}
+- tool: log_verification
+  params:
+    name: Bartholomew Wynn
+    user_id: dv09bw5k1t
+    address: 2600 Prairie View Rd, Lincoln, NE 68502
+    email: bart.wynn@example.net
+    phone_number: 402-555-0128
+    date_of_birth: 05/02/1969
+    time_verified: 2025-11-14 03:40:00 EST
+- tool: KB_search
+  params:
+    query: fee mischarge credit checking account
+- tool: KB_search
+  params:
+    query: Green Account checking out-of-network ATM fee
+- tool: get_all_user_accounts_by_user_id_3847
+  params:
+    user_id: dv09bw5k1t
+- tool: get_bank_account_transactions_9173
+  params:
+    account_id: chk_dv09bw5k1t
+- tool: apply_checking_account_credit_5829
+  params:
+    account_id: chk_dv09bw5k1t
+    amount: 2.0
+    credit_type: fee_refund
+notes: Fee charged $5.00 vs correct $3.00 -> refund $2.00, to the checking account only (credits not allowed on savings).

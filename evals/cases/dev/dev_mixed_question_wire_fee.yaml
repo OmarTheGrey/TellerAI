@@ -1,0 +1,35 @@
+id: dev_mixed_question_wire_fee
+category: arabic
+scenario: S1
+language: mixed
+state: {}
+conversation:
+  opening: مرحبا، what is the fee لاستلام حوالة domestic wire على Green checking account؟
+  customer_script: You are considering a Green Account (checking) and only want to know the fee for receiving
+    an incoming domestic wire. You are not a customer and have no account. Don't give personal details
+    and don't ask for changes. End the conversation once you have the answer.
+expected_calls:
+- id: search
+  tool: KB_search
+  params:
+    query:
+      any: true
+  gold:
+    query: Green Account incoming domestic wire fee
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls:
+- log_verification
+expected_state: from_expected_calls
+must_cite: []
+must_say:
+- '15'
+customer_tools: []
+verified: true

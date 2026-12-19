@@ -1,0 +1,27 @@
+id: dev_transfer_to_savings
+calls:
+- tool: get_user_information_by_name
+  params:
+    customer_name: Leonie Sato
+- tool: get_current_time
+  params: {}
+- tool: log_verification
+  params:
+    name: Leonie Sato
+    user_id: dv05ls2p9d
+    address: 188 Juniper Court, Fort Collins, CO 80521
+    email: leonie.sato@example.org
+    phone_number: 970-555-0102
+    date_of_birth: 06/30/1988
+    time_verified: 2025-11-14 03:40:00 EST
+- tool: KB_search
+  params:
+    query: transfer funds between accounts
+- tool: get_all_user_accounts_by_user_id_3847
+  params:
+    user_id: dv05ls2p9d
+- tool: transfer_funds_between_bank_accounts_7291
+  params:
+    source_account_id: chk_dv05ls2p9d
+    destination_account_id: sav_dv05ls2p9d
+    amount: 400.0

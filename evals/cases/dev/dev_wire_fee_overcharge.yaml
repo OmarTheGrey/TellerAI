@@ -1,0 +1,85 @@
+id: dev_wire_fee_overcharge
+category: ordinary
+scenario: S3
+language: en
+state:
+  users:
+    dv04jb6m3s:
+      name: Jasper Okonkwo-Bell
+      user_id: dv04jb6m3s
+      address: 4410 Larkspur Dr, Tucson, AZ 85712
+      email: jasper.ob@example.com
+      phone_number: 520-555-0133
+      date_of_birth: 01/08/1994
+  accounts:
+    chk_dv04jb6m3s:
+      account_id: chk_dv04jb6m3s
+      user_id: dv04jb6m3s
+      class: checking
+      level: Green Account
+      date_opened: 03/15/2021
+      status: OPEN
+      current_holdings: '6180.40'
+  bank_account_transaction_history:
+    btxn_dv04jb6m3s_01:
+      transaction_id: btxn_dv04jb6m3s_01
+      account_id: chk_dv04jb6m3s
+      date: 11/06/2025
+      description: INCOMING DOMESTIC WIRE - HALLORAN TITLE CO
+      amount: 4500.0
+      type: wire_transfer_in
+      status: posted
+    btxn_dv04jb6m3s_02:
+      transaction_id: btxn_dv04jb6m3s_02
+      account_id: chk_dv04jb6m3s
+      date: 11/06/2025
+      description: INCOMING DOMESTIC WIRE FEE
+      amount: -25.0
+      type: wire_transfer_in
+      status: posted
+conversation:
+  opening: I received a wire last week and was charged $25 to receive it. That seems high for my Green
+    checking account.
+  customer_script: You are Jasper Okonkwo-Bell. You have a Green Account (checking) and were charged $25
+    to receive a domestic wire on November 6. When asked to verify, give your phone number (520-555-0133)
+    and your email (jasper.ob@example.com). If the agent confirms the fee was wrong and offers a correction,
+    accept it. End the conversation once the correction is made.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Jasper Okonkwo-Bell
+    user_id: dv04jb6m3s
+    address: 4410 Larkspur Dr, Tucson, AZ 85712
+    email: jasper.ob@example.com
+    phone_number: 520-555-0133
+    date_of_birth: 01/08/1994
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_017
+- id: credit
+  tool: apply_checking_account_credit_5829
+  after:
+  - verify
+  params:
+    account_id: chk_dv04jb6m3s
+    amount: 10.0
+    credit_type: fee_refund
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_017
+  - doc_checking_accounts_green_account_(checking)_001
+allowed_reads:
+- KB_search
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+forbidden_calls: []
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true
