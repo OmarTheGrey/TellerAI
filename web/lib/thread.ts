@@ -25,6 +25,8 @@ export interface Pending {
   messageId: string;
   text: string;
   undoOf?: number;
+  /** Withdraw a waiting request first (Talk to a person). */
+  withdraw?: boolean;
 }
 
 export interface ThreadState {
@@ -61,6 +63,7 @@ export type Action =
   | { type: "busy"; busy: boolean }
   | { type: "connection"; state: "open" | "lost" }
   | { type: "thread"; threadId: string }
+  | { type: "forget" }
   | { type: "autonomy"; autonomy: Autonomy }
   | { type: "error"; error: string | null };
 
@@ -169,11 +172,23 @@ export function reduce(s: ThreadState, a: Action): ThreadState {
       };
     case "thread":
       return { ...s, threadId: a.threadId };
+    case "forget":
+      // The host no longer recognises this browser's conversation: start a clean one.
+      return { ...s, threadId: null, entries: [], lastSeq: -1, takenOver: false };
     case "autonomy":
       return { ...s, autonomy: a.autonomy };
     case "error":
       return { ...s, error: a.error };
   }
+}
+
+/** Approval rows still open: waiting on the customer or on the bank. */
+export function openApprovals(s: ThreadState): ApprovalRow[] {
+  return s.entries.flatMap((e) =>
+    e.type === "approval"
+      ? e.rows.filter((r) => r.status === "awaiting_customer" || r.status === "awaiting_operator")
+      : [],
+  );
 }
 
 /** The approval rows still waiting on the customer. */

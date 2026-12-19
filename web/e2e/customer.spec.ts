@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 import { flows } from "./flows";
-import { newConversation, operatorSignIn, say, tellerAnswered, threadId } from "./helpers";
+import { confirmIdentity, newConversation, operatorSignIn, say, tellerAnswered, threadId } from "./helpers";
 
 test("normal request", async ({ page }) => {
   await newConversation(page);
@@ -27,6 +27,7 @@ test("citation opens the passage", async ({ page }) => {
 test("approval", async ({ page, browser }) => {
   await newConversation(page);
   await say(page, flows.approval);
+  await confirmIdentity(page);
   const card = page.getByRole("group", { name: /Teller wants to: close bank account/ });
   await expect(card).toBeVisible({ timeout: 45_000 });
   await card.getByRole("button", { name: /^Yes/ }).click();
@@ -80,6 +81,7 @@ test("autonomy setting changes reversible behaviour", async ({ page }) => {
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("radio", { name: /Ask me first/ }).click();
   await say(page, flows.freeze);
+  await confirmIdentity(page);
   // Ask me first: a reversible change is asked about, not just done.
   await expect(page.getByRole("group", { name: /freeze debit card/ })).toBeVisible({ timeout: 45_000 });
   await expect(page.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
@@ -88,6 +90,7 @@ test("autonomy setting changes reversible behaviour", async ({ page }) => {
 test("undo reverses a reversible action", async ({ page }) => {
   await newConversation(page);
   await say(page, flows.freeze);
+  await confirmIdentity(page);
   const undo = page.getByRole("button", { name: "Undo freeze debit card" });
   await expect(undo).toBeVisible({ timeout: 45_000 });
   await undo.click();
@@ -99,6 +102,7 @@ test("undo reverses a reversible action", async ({ page }) => {
 test("handed-over tool shows as a card", async ({ page }) => {
   await newConversation(page);
   await say(page, flows.handover);
+  await confirmIdentity(page);
   const card = page.getByRole("group", { name: /^Your step:/ });
   await expect(card).toBeVisible({ timeout: 45_000 });
   await card.getByRole("button", { name: /^Do it now/ }).click();
@@ -109,6 +113,7 @@ test("expired approval says so", async ({ page }) => {
   // The e2e stack runs with TELLER_APPROVAL_EXPIRY_S=20 (make check-e2e).
   await newConversation(page);
   await say(page, flows.approval);
+  await confirmIdentity(page);
   const card = page.getByRole("group", { name: /Teller wants to: close bank account/ });
   await expect(card).toBeVisible({ timeout: 45_000 });
   await page.waitForTimeout(21_000);

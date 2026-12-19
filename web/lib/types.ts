@@ -35,6 +35,8 @@ export interface ToolData {
   ok: boolean;
   attempt: number;
   writes: boolean;
+  /** A change to the customer's accounts (not a read, a search or a conversation tool). */
+  account_change?: boolean;
   reversible: boolean;
   undo_tool: string | null;
   code?: string;
@@ -58,6 +60,7 @@ export interface ApprovalRow {
   reason: string;
   reversible: boolean;
   needs_operator: boolean;
+  approver?: "operator" | "customer";
   requested_at: number;
   expires_at: number;
   status: ApprovalStatus;
@@ -85,6 +88,8 @@ export interface ChatResult {
   duplicate?: boolean;
   approval?: string;
   ok?: boolean;
+  /** The customer's proof that the thread is theirs; sent back with every request about it. */
+  thread_token?: string;
 }
 
 export interface ChatRequest {
@@ -93,6 +98,8 @@ export interface ChatRequest {
   message_id: string;
   autonomy?: Autonomy;
   undo_of?: number;
+  /** Withdraw the request waiting for an answer before this message (decision 177). */
+  withdraw_pending?: boolean;
 }
 
 export interface Packet {

@@ -9,7 +9,7 @@ import { CitedText, PassageDialog } from "@/components/chat/Citations";
 import { ConfidenceBadge } from "@/components/chat/ConfidenceBadge";
 import { ConnectionBanner } from "@/components/chat/ConnectionBanner";
 import { HandoverCard } from "@/components/chat/HandoverCard";
-import { type ListActions, MessageList } from "@/components/chat/MessageList";
+import { EntryBoundary, type ListActions, MessageList } from "@/components/chat/MessageList";
 import { ToolCard } from "@/components/chat/ToolCard";
 import { PacketView } from "@/components/operator/PacketView";
 import { applyEvent, initialThread, type ThreadState } from "@/lib/thread";
@@ -243,5 +243,65 @@ describe("operator packet", () => {
       expect(within(region).getByText(part, { selector: "dt" })).toBeInTheDocument();
     }
     expect(within(region).getByRole("link", { name: /Open trace/ })).toHaveAttribute("href", expect.stringContaining("trace-1"));
+  });
+});
+
+describe("decision 177: the persona round's fixes", () => {
+  it("never reports a search or an identity record as a change", () => {
+    const { container, rerender } = render(
+      <ToolCard data={tool({ tool: "search_policy", writes: false, account_change: false, reversible: false })} seq={1} autonomy="ask_important" onUndo={vi.fn()} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    rerender(
+      <ToolCard data={tool({ tool: "log_verification", writes: true, account_change: false, reversible: false })} seq={2} autonomy="ask_important" onUndo={vi.fn()} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    expect(container.textContent).not.toMatch(/can't be undone/);
+  });
+
+  it("says what happens next while the bank decides, with the expiry, and offers a way out", async () => {
+    const onDecide = vi.fn();
+    const onAskPerson = vi.fn();
+    const expires = new Date(2025, 0, 1, 14, 35).getTime() / 1000;
+    render(<ApprovalCard row={row({ status: "awaiting_operator", expires_at: expires })} onDecide={onDecide} onAskPerson={onAskPerson} />);
+    const card = screen.getByRole("group", { name: /close bank account/ });
+    expect(card).toHaveTextContent("What happens next");
+    expect(card).toHaveTextContent(new Date(expires * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    expect(card).toHaveTextContent("nothing is changed");
+    await userEvent.click(within(card).getByRole("button", { name: "Cancel this request" }));
+    expect(onDecide).toHaveBeenCalledWith("t:c1", false);
+    await userEvent.click(within(card).getByRole("button", { name: "Talk to a person" }));
+    expect(onAskPerson).toHaveBeenCalled();
+  });
+
+  it("asks only the customer to confirm the identity check, in plain words, without repeating their details", () => {
+    render(
+      <ApprovalCard
+        row={row({ tool: "log_verification", approver: "customer", needs_operator: false, call: { tool: "log_verification", args: { address: "742 Maple Street" } } })}
+        onDecide={vi.fn()}
+      />,
+    );
+    const card = screen.getByRole("group", { name: "Teller wants to: record that your identity was checked" });
+    expect(card).toHaveTextContent(words.customerApproves);
+    expect(card).not.toHaveTextContent("person at the bank");
+    expect(card).not.toHaveTextContent("Maple");
+  });
+
+  it("shows a plain line instead of blanking the page when one entry can't be drawn", () => {
+    const Broken = () => {
+      throw new Error("bad event");
+    };
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(
+      <div>
+        <EntryBoundary>
+          <Broken />
+        </EntryBoundary>
+        <p>still here</p>
+      </div>,
+    );
+    spy.mockRestore();
+    expect(screen.getByRole("status")).toHaveTextContent(words.entryUnreadable);
+    expect(screen.getByText("still here")).toBeInTheDocument();
   });
 });

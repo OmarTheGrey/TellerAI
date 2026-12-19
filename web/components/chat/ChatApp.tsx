@@ -19,8 +19,9 @@ import { ConnectionBanner } from "./ConnectionBanner";
 import { MessageList } from "./MessageList";
 
 export function ChatApp({ api, retry, mock }: { api: CustomerApi; retry?: RetryPolicy; mock?: boolean }) {
-  const { state, send, decide, setAutonomy, runHandover, reset } = useThread(api, retry);
+  const { state, send, decide, setAutonomy, runHandover, reset, askPerson } = useThread(api, retry);
   const [draft, setDraft] = useState("");
+  const [hint, setHint] = useState("");
   const [citation, setCitation] = useState<Citation | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [customers, setCustomers] = useState<{ user_id: string; name: string }[]>([]);
@@ -35,8 +36,13 @@ export function ChatApp({ api, retry, mock }: { api: CustomerApi; retry?: RetryP
     end.current?.scrollIntoView?.({ block: "end" });
   }, [state.entries.length, state.pending.length]);
 
+  // Send is never disabled: while Teller works, a new message waits its turn (decision 177).
   const submit = () => {
-    if (!draft.trim()) return;
+    if (!draft.trim()) {
+      setHint(words.emptyMessage);
+      return;
+    }
+    setHint("");
     send(draft);
     setDraft("");
   };
@@ -75,7 +81,7 @@ export function ChatApp({ api, retry, mock }: { api: CustomerApi; retry?: RetryP
           >
             <Settings className="h-4 w-4" aria-hidden /> Settings
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => send(words.askPerson)} disabled={state.busy}>
+          <Button variant="secondary" size="sm" onClick={askPerson}>
             <UserRound className="h-4 w-4" aria-hidden /> Talk to a person
           </Button>
           <Button variant="ghost" size="sm" onClick={reset}>
@@ -116,7 +122,7 @@ export function ChatApp({ api, retry, mock }: { api: CustomerApi; retry?: RetryP
             undo: (seq, tool) => send(words.undoMessage(tool), seq),
             runHandover: (id) => void runHandover(id),
             openCitation: setCitation,
-            askPerson: () => send(words.askPerson),
+            askPerson,
           }}
         />
         <div ref={end} />
@@ -148,10 +154,13 @@ export function ChatApp({ api, retry, mock }: { api: CustomerApi; retry?: RetryP
             }
           }}
         />
-        <Button type="submit" disabled={!draft.trim()}>
-          Send
-        </Button>
+        <Button type="submit">Send</Button>
       </form>
+      {hint ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
 
       <PassageDialog api={api} citation={citation} onClose={() => setCitation(null)} />
     </div>

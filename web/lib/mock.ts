@@ -128,12 +128,14 @@ export class MockApi implements TellerApi {
 
   private tool(t: MockThread, tool: string, ok: boolean, extra: Record<string, unknown> = {}) {
     const reversible = ok && tool.startsWith("freeze_");
+    const writes = !tool.startsWith("get_") && tool !== "search_policy";
     return this.emit(t, "tool", {
       call_id: `c${++this.n}`,
       tool,
       ok,
       attempt: 1,
-      writes: !tool.startsWith("get_"),
+      writes,
+      account_change: writes && tool !== "log_verification",
       reversible,
       undo_tool: reversible ? "unfreeze_debit_card_3893" : null,
       ...extra,
@@ -164,6 +166,7 @@ export class MockApi implements TellerApi {
       return;
     }
     if (/fee|charge|رسوم|رسم/.test(lower)) {
+      this.tool(t, "search_policy", true);
       const body = ar
         ? "رسوم الصيانة الشهرية تُلغى للطلاب دون 25 سنة [doc:doc_fee_waiver]. Fee refunds are a credit to your account."
         : "The monthly maintenance fee is waived for students under 25 [doc:doc_fee_waiver]. If it was charged in error, it can be refunded as a credit.";
@@ -270,12 +273,38 @@ export class MockApi implements TellerApi {
     }
   }
 
-  async chat(req: ChatRequest): Promise<ChatResult> {
-    const id = req.thread_id ?? `mock-${++this.n}`;
+  /** The thread's token: required for everything about an existing thread, as on the host. */
+  token(id: string): string {
+    return `tok-${id}`;
+  }
+
+  private own(id: string, token: string | null | undefined) {
+    if (token !== this.token(id)) throw new ApiError(403, "this conversation isn't yours");
+  }
+
+  async chat(req: ChatRequest, token?: string | null): Promise<ChatResult> {
+    const id = req.thread_id ?? `mock-${++this.n}-${Math.random().toString(36).slice(2, 10)}`;
+    if (req.thread_id && this.threads.has(id)) this.own(id, token);
     const t = this.thread(id);
     const seen = t.messages.get(req.message_id);
     if (seen) return { ...seen, duplicate: true };
-    if (!t.takenOver && t.batch.length) throw new ApiError(409, "approval_pending: answer the waiting request");
+    if (!t.takenOver && t.batch.length && req.withdraw_pending) {
+      for (const a of t.batch) {
+        const row = this.approvals.get(a)!;
+        if (row.status === "awaiting_customer" || row.status === "awaiting_operator") {
+          row.status = "declined";
+          this.emit(t, "approval_update", { ...row, withdrawn: true });
+        }
+      }
+      this.settle(t);
+    }
+    if (!t.takenOver && t.batch.length) {
+      const bank = t.batch.some((a) => this.approvals.get(a)?.status === "awaiting_operator");
+      throw new ApiError(
+        409,
+        bank ? "approval_waiting_operator: cancel it or talk to a person" : "approval_pending: answer the waiting request",
+      );
+    }
     if (req.undo_of !== undefined) {
       const ev = t.events[req.undo_of];
       if (!ev || ev.kind !== "tool" || !ev.data.reversible) throw new ApiError(409, "that action can't be undone from here");
@@ -286,7 +315,7 @@ export class MockApi implements TellerApi {
     }
     this.emit(t, "customer", { text: req.message, message_id: req.message_id, undo_of: req.undo_of });
     if (!t.takenOver) this.agent(t, req.message, req.undo_of);
-    const out = { thread_id: id, status: t.takenOver ? "operator" : t.status };
+    const out = { thread_id: id, status: t.takenOver ? "operator" : t.status, thread_token: this.token(id) };
     t.messages.set(req.message_id, out);
     return out;
   }
@@ -302,8 +331,9 @@ export class MockApi implements TellerApi {
       throw new ApiError(410, "expired: this request expired before it was decided");
     }
     if (actor === "customer") {
-      if (row.status !== "awaiting_customer") throw new ApiError(409, "stage: already confirmed");
-      row.status = !approve ? "declined" : row.needs_operator ? "awaiting_operator" : "approved";
+      if (!approve) row.status = "declined"; // withdraw at any open stage
+      else if (row.status !== "awaiting_customer") throw new ApiError(409, "stage: already confirmed");
+      else row.status = row.needs_operator ? "awaiting_operator" : "approved";
     } else if (!approve) row.status = "declined";
     else if (row.status !== "awaiting_operator") throw new ApiError(409, "stage: the customer has not confirmed");
     else row.status = "approved";
@@ -321,18 +351,22 @@ export class MockApi implements TellerApi {
     return { thread_id: t.id, status: t.status, approval: row.status };
   }
 
-  async decide(approvalId: string, approve: boolean) {
+  async decide(approvalId: string, approve: boolean, token: string | null) {
+    const row = this.approvals.get(approvalId);
+    if (row) this.own(row.thread_id, token);
     return this.decideRow(approvalId, approve, "customer");
   }
 
-  async setAutonomy(threadId: string, autonomy: Autonomy) {
+  async setAutonomy(threadId: string, autonomy: Autonomy, token: string | null) {
+    this.own(threadId, token);
     const t = this.thread(threadId);
     t.autonomy = autonomy;
     this.emit(t, "autonomy", { autonomy });
   }
 
-  async runHandover(handoverId: string): Promise<ChatResult> {
+  async runHandover(handoverId: string, token: string | null): Promise<ChatResult> {
     const threadId = handoverId.slice(0, handoverId.lastIndexOf("-h"));
+    this.own(threadId, token);
     const t = this.thread(threadId);
     const card = t.events.find((e) => e.kind === "handover" && e.data.handover_id === handoverId);
     if (!card) throw new ApiError(404, "no such hand-over");
@@ -357,7 +391,17 @@ export class MockApi implements TellerApi {
     ];
   }
 
-  subscribe(threadId: string, after: number, onEvent: Listener, onState: (s: StreamState) => void) {
+  subscribe(
+    threadId: string,
+    after: number,
+    token: string | null,
+    onEvent: Listener,
+    onState: (s: StreamState) => void,
+  ) {
+    if (token !== this.token(threadId)) {
+      queueMicrotask(() => onState("reconnecting"));
+      return () => undefined;
+    }
     const t = this.thread(threadId);
     let set = this.listeners.get(threadId);
     if (!set) this.listeners.set(threadId, (set = new Set()));

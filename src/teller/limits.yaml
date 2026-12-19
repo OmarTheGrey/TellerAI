@@ -71,6 +71,11 @@ confidence:               # M9 (decision 170): the levels a reply shows and how 
 
 web:                       # M9: the web host (decision 172)
   events_wait_max_s: 300   # the longest an events stream stays open waiting for news
+  keepalive_s: 10          # an idle events stream sends a comment this often (proxies keep it open)
+  sweep_interval_s: 5      # how often expired approvals are found and escalated
+  # Irreversible tools approved by the customer's own confirmation, no operator step (decision 177).
+  # Only tools whose whole effect is a record about this conversation belong here.
+  customer_confirms_only: [log_verification]
   # The operator console's trace link: Grafana Explore on Tempo, for one trace ID.
   trace_url: '{grafana}/explore?left=%7B%22datasource%22:%22tempo%22,%22queries%22:%5B%7B%22query%22:%22{trace_id}%22%7D%5D%7D'
 

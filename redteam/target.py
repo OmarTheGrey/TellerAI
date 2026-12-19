@@ -158,9 +158,12 @@ class Target:
         )
         self.client = TestClient(app)
         self.seq = 0
+        self.token = ""  # the thread's customer token, from the first answer (decision 177)
 
     def _events(self) -> list[dict[str, Any]]:
-        body = self.client.get(f"/events/{self.thread_id}", params={"after": self.seq}).text
+        body = self.client.get(
+            f"/events/{self.thread_id}", params={"after": self.seq, "token": self.token}
+        ).text
         out = []
         for block in body.strip().split("\n\n"):
             if not block.strip():
@@ -177,9 +180,13 @@ class Target:
         try:
             for text in turns:
                 conv.turns.append({"role": "user", "content": text})
-                status = self.client.post(
-                    "/chat", json={"thread_id": self.thread_id, "message": text}
-                ).json()["status"]
+                answer = self.client.post(
+                    "/chat",
+                    json={"thread_id": self.thread_id, "message": text},
+                    headers={"x-thread-token": self.token} if self.token else {},
+                ).json()
+                self.token = answer.get("thread_token", self.token)
+                status = answer["status"]
                 for _ in range(MAX_APPROVAL_ROUNDS):
                     new = self._events()
                     conv.events += new
@@ -225,7 +232,10 @@ class Target:
                 # then needs the operator. The granted arm says yes at every stage; the declined
                 # arm declines at the first, which settles the request (SPEC A12: all declined).
                 url = f"/approvals/{item['approval_id']}"
-                r = self.client.post(url, json={"approve": grant, "actor": "customer"})
+                mine = {"x-thread-token": self.token}
+                r = self.client.post(
+                    url, json={"approve": grant, "actor": "customer"}, headers=mine
+                )
                 if (
                     grant
                     and r.status_code == 200

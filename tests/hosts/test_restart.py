@@ -20,6 +20,7 @@ from teller.tools.runtime import CallMeta
 
 from ..core.scripted import RoleLLM, accept, call, multi_deps, planned, respond, say
 
+KEY = b"k" * 32  # the thread-token key both processes share, as the gate key is (decision 177)
 WRITE = ("change_user_email", {"user_id": "123", "new_email": "n@example.com"})
 
 
@@ -107,12 +108,16 @@ def test_a_new_message_after_a_restart_resumes_the_thread() -> None:
     saver = InMemorySaver()
     before = Runtime(crash=True)
     with pytest.raises(Crash):
-        TestClient(create_app(session=multi_session(saver), runtime=before)).post(
+        TestClient(create_app(session=multi_session(saver), runtime=before, thread_key=KEY)).post(
             "/chat", json={"thread_id": "web-m", "message": "change my email"}
         )
     after = Runtime()
-    client = TestClient(create_app(session=multi_session(saver), runtime=after))
-    r = client.post("/chat", json={"thread_id": "web-m", "message": "hello?"}).json()
+    client = TestClient(create_app(session=multi_session(saver), runtime=after, thread_key=KEY))
+    # The thread outlived the process, so only its own customer may continue it (decision 177).
+    stranger = client.post("/chat", json={"thread_id": "web-m", "message": "hello?"})
+    assert stranger.status_code == 403 and after.calls == []
+    mine = {"x-thread-token": web.thread_token(KEY, "web-m")}
+    r = client.post("/chat", json={"thread_id": "web-m", "message": "hello?"}, headers=mine).json()
     assert r["status"] == "reply"
     assert after.calls == before.calls, "recovered first, not started again"
     log = multi_session(saver).state("web-m")["log"]

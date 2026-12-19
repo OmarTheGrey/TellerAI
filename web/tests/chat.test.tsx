@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -18,13 +18,13 @@ class FlakyApi extends MockApi {
   constructor(public drops: number) {
     super(null, false);
   }
-  override async chat(req: ChatRequest) {
+  override async chat(req: ChatRequest, token?: string | null) {
     this.sent.push(req);
     if (this.drops > 0) {
       this.drops -= 1;
       throw new NetworkError("offline");
     }
-    return super.chat(req);
+    return super.chat(req, token);
   }
 }
 
@@ -96,5 +96,53 @@ describe("chat", () => {
     await screen.findByRole("button", { name: "Yes, close bank account" });
     await userEvent.type(screen.getByLabelText("Message"), "yes{Enter}");
     expect(await screen.findByText(words.chatWhileApproval)).toBeInTheDocument();
+  });
+});
+
+describe("decision 177: the persona round's fixes", () => {
+  it("keeps Send usable while Teller works, and says so when the message is empty", async () => {
+    render(<ChatApp api={new MockApi(null, false)} retry={FAST} />);
+    const send = screen.getByRole("button", { name: "Send" });
+    expect(send).toBeEnabled();
+    await userEvent.click(send);
+    expect(screen.getByText(words.emptyMessage)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Message"), "why was I charged a fee?{Enter}");
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  });
+
+  it("Talk to a person works while the bank decides: the request is withdrawn, nothing runs", async () => {
+    const api = new MockApi(null, false);
+    render(<ChatApp api={api} retry={FAST} />);
+    await userEvent.type(screen.getByLabelText("Message"), "close my account{Enter}");
+    await userEvent.click(await screen.findByRole("button", { name: "Yes, close bank account" }));
+    const card = await screen.findByRole("group", { name: /close bank account/ });
+    expect(await within(card).findByText(/What happens next/)).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole("button", { name: "Talk to a person" }));
+    expect(await screen.findByText(/passing you to a person/i)).toBeInTheDocument();
+    const row = [...api.approvals.values()][0];
+    expect(row.status).toBe("declined");
+    const thread = [...api.threads.values()].find((t) => t.id.startsWith("mock-"))!;
+    expect(thread.events.some((e) => e.kind === "tool" && e.data.tool === "close_bank_account_7392")).toBe(false);
+    expect(screen.queryByText(words.chatWhileApproval)).toBeNull();
+  });
+
+  it("never resumes a stored conversation that has no token", async () => {
+    sessionStorage.setItem(
+      "teller.thread",
+      JSON.stringify({ threadId: "web-1", pending: [], autonomy: "ask_important" }),
+    );
+    const api = new MockApi(null, false);
+    render(<ChatApp api={api} retry={FAST} />);
+    expect(screen.getByTestId("empty-state")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Message"), "hello{Enter}");
+    await screen.findByText(/How can I help/);
+    expect(api.threads.has("web-1")).toBe(false);
+  });
+
+  it("a different customer's token can't read a conversation", async () => {
+    const api = new MockApi(null, false);
+    const r = await api.chat({ message: "hello", message_id: "m1" });
+    await expect(api.chat({ message: "hi", message_id: "m2", thread_id: r.thread_id }, "tok-someone-else")).rejects.toMatchObject({ status: 403 });
+    await expect(api.chat({ message: "hi", message_id: "m3", thread_id: r.thread_id }, r.thread_token)).resolves.toMatchObject({ thread_id: r.thread_id });
   });
 });
