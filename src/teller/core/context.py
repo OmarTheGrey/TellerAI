@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -205,3 +205,274 @@ def build_messages(
     if omitted:
         system = system + "\n\n" + v.t["omitted"].strip()
     return [{"role": "system", "content": system}, *view]
+
+
+# ---------------------------------------------------------------------------------------------
+# The multi-agent pattern's prompts (plan 06 task 4; decision 152)
+# ---------------------------------------------------------------------------------------------
+#
+# Every multi-agent model call is laid out by `build_prompt` in the hand-off's six sections, each
+# held to its share of `total_input`:
+#
+# | Section                   | Share | When too long                                          |
+# | instructions_and_policy   | 3,000 | Fixed: `BudgetExceeded`; never truncated                |
+# | plan_and_state            | 2,000 | Finished steps collapse to one line; then BudgetExceeded |
+# | facts                     | 4,000 | The best-ranked are kept (the caller orders them)       |
+# | recent_turns              | 4,000 | Older turns are shortened, then left out (with a count) |
+# | lessons_and_exemplars     | 1,500 | The top matches are kept                                |
+# | tool_schemas              | 1,500 | Only the step's tools are shown (`select_tools`); the   |
+# |                           |       | most relevant kept; BudgetExceeded if even one won't fit |
+#
+# Verification status, approvals and the plan come from typed state (`PromptInput.state`), so
+# shortening turns can't lose them. The shortening is done in code, without a model call.
+
+SECTIONS = (
+    "instructions_and_policy",
+    "plan_and_state",
+    "facts",
+    "recent_turns",
+    "lessons_and_exemplars",
+    "tool_schemas",
+)
+
+
+class BudgetExceeded(ContextOverflow):
+    """A section that can't be shortened by its rule is over its share."""
+
+    def __init__(self, section: str, tokens: int, share: int) -> None:
+        super().__init__(f"{section}: about {tokens} tokens, over its share of {share}")
+        self.section = section
+        self.tokens = tokens
+        self.share = share
+
+
+@dataclass(frozen=True)
+class ContextBudget:
+    total_input: int
+    instructions_and_policy: int
+    plan_and_state: int
+    facts: int
+    recent_turns: int
+    lessons_and_exemplars: int
+    tool_schemas: int
+
+    @classmethod
+    def from_config(cls, path: Path = LIMITS_FILE) -> ContextBudget:
+        cb = yaml.safe_load(path.read_text(encoding="utf-8"))["context_budget"]
+        return cls(**{k: int(cb[k]) for k in cls.__dataclass_fields__})
+
+    def share(self, section: str) -> int:
+        return int(getattr(self, section))
+
+
+@dataclass
+class PromptInput:
+    """What one agent's call is built from. `templates` is the prompt version's `multi` notices
+    block; `state` is typed state (plan, verification, approvals) and is never shortened past
+    collapsing finished steps; `facts`, `lessons` and `tools` come best first."""
+
+    instructions: str
+    templates: dict[str, Any]
+    task: str = ""
+    state: dict[str, Any] = field(default_factory=dict)
+    facts: list[dict[str, Any]] = field(default_factory=list)
+    turns: list[dict[str, Any]] = field(default_factory=list)
+    lessons: list[str] = field(default_factory=list)
+    tools: list[dict[str, Any]] = field(default_factory=list)  # schemas passed as `tools=`
+    tool_list: list[str] = field(default_factory=list)  # tools described in text (the planner)
+    summary_chars: int = 120
+
+
+class Prompt(list):  # type: ignore[type-arg]
+    """The messages, plus the tool schemas kept and each section's estimated tokens."""
+
+    tools: list[dict[str, Any]]
+    sections: dict[str, int]
+
+
+def _fit_prefix(items: list[str], share: int, wrap: Any) -> tuple[list[str], int]:
+    """The longest prefix of items whose wrapped text fits the share; and how many were left out."""
+    kept: list[str] = []
+    for item in items:
+        if estimate_tokens(wrap(kept + [item], len(items) - len(kept) - 1)) > share:
+            break
+        kept.append(item)
+    return kept, len(items) - len(kept)
+
+
+def _fact_line(f: dict[str, Any], t: dict[str, Any]) -> str:
+    doc = t["fact_doc"].format(doc_id=f["doc_id"]) if f.get("doc_id") else ""
+    return str(t["fact"]).format(id=f["id"], origin=f["origin"], doc=doc, text=f["text"])
+
+
+def _plan_body(state: dict[str, Any], t: dict[str, Any], collapse: bool) -> str:
+    s = json.loads(json.dumps(state, sort_keys=True, default=str))
+    plan = s.get("plan")
+    if collapse and isinstance(plan, dict) and plan.get("steps"):
+        done = [st for st in plan["steps"] if st.get("status") == "done"]
+        if done:
+            ids = ", ".join(str(st.get("id")) for st in done)
+            plan["steps"] = [st for st in plan["steps"] if st.get("status") != "done"]
+            plan["finished"] = str(t["collapsed_steps"]).format(n=len(done), ids=ids)
+    return json.dumps(s, sort_keys=True, ensure_ascii=False, indent=1)
+
+
+def build_prompt(role: str, state: PromptInput, budget: ContextBudget) -> Prompt:
+    """The messages for one agent's call (`role` is planner, reader, executor or verifier), every
+    section within its share and the whole within `total_input`."""
+    t = state.templates
+    sec = t["sections"]
+    sizes: dict[str, int] = {}
+
+    instructions = state.instructions
+    sizes["instructions_and_policy"] = estimate_tokens(instructions)
+    if sizes["instructions_and_policy"] > budget.instructions_and_policy:
+        raise BudgetExceeded(
+            "instructions_and_policy",
+            sizes["instructions_and_policy"],
+            budget.instructions_and_policy,
+        )
+
+    def plan_text(collapse: bool) -> str:
+        body = _plan_body(state.state, t, collapse)
+        if state.task:
+            body += "\n" + str(t["task"]).format(task=state.task)
+        return str(sec["plan_and_state"]).format(body=body)
+
+    plan = plan_text(False)
+    if estimate_tokens(plan) > budget.plan_and_state:
+        plan = plan_text(True)
+    sizes["plan_and_state"] = estimate_tokens(plan)
+    if sizes["plan_and_state"] > budget.plan_and_state:
+        raise BudgetExceeded("plan_and_state", sizes["plan_and_state"], budget.plan_and_state)
+
+    def facts_wrap(lines: list[str], left: int) -> str:
+        body = "\n".join(lines) if lines else str(t["no_facts"])
+        if left > 0:
+            body += "\n" + str(t["facts_omitted"]).format(n=left)
+        return str(sec["facts"]).format(body=body)
+
+    fact_lines = [_fact_line(f, t) for f in state.facts]
+
+    def facts_block(share: int) -> str:
+        kept, left = _fit_prefix(fact_lines, share, facts_wrap)
+        return facts_wrap(kept, left)
+
+    facts = facts_block(budget.facts)
+
+    turns = _turns_block(state, budget.recent_turns) if state.turns else ""
+
+    lessons = ""
+    if state.lessons:
+
+        def lessons_wrap(items: list[str], left: int) -> str:
+            body = "\n".join(items)
+            if left > 0:
+                body += "\n" + str(t["lessons_omitted"]).format(n=left)
+            return str(sec["lessons_and_exemplars"]).format(body=body)
+
+        kept, left = _fit_prefix(state.lessons, budget.lessons_and_exemplars, lessons_wrap)
+        lessons = lessons_wrap(kept, left) if kept else ""
+
+    tools: list[dict[str, Any]] = []
+    for schema in state.tools:
+        if estimate_tokens(tools + [schema]) > budget.tool_schemas:
+            break
+        tools.append(schema)
+    if state.tools and not tools:
+        raise BudgetExceeded("tool_schemas", estimate_tokens(state.tools[:1]), budget.tool_schemas)
+    tool_text = ""
+    if state.tool_list:
+
+        def list_wrap(items: list[str], left: int) -> str:
+            return str(sec["tool_list"]).format(body="\n".join(items))
+
+        kept_lines, _ = _fit_prefix(state.tool_list, budget.tool_schemas, list_wrap)
+        if not kept_lines:
+            raise BudgetExceeded(
+                "tool_schemas", estimate_tokens(state.tool_list[:1]), budget.tool_schemas
+            )
+        tool_text = list_wrap(kept_lines, 0)
+    sizes["tool_schemas"] = estimate_tokens(tools) if tools else estimate_tokens(tool_text)
+
+    def assemble(facts_text: str, turns_text: str) -> list[dict[str, Any]]:
+        parts = [p for p in (plan, facts_text, turns_text, lessons, tool_text) if p]
+        return [
+            {"role": "system", "content": instructions},
+            {"role": "user", "content": "\n\n".join(parts)},
+        ]
+
+    messages = assemble(facts, turns)
+    over = estimate_tokens(messages) + (estimate_tokens(tools) if tools else 0) - budget.total_input
+    if over > 0:  # the sections' wrapping pushed the whole a little over: shorten facts further
+        facts = facts_block(max(budget.facts - over - 8, 0))
+        messages = assemble(facts, turns)
+        total = estimate_tokens(messages) + (estimate_tokens(tools) if tools else 0)
+        if total > budget.total_input:
+            raise BudgetExceeded("total_input", total, budget.total_input)
+    sizes["facts"] = estimate_tokens(facts)
+    sizes["recent_turns"] = estimate_tokens(turns) if turns else 0
+    sizes["lessons_and_exemplars"] = estimate_tokens(lessons) if lessons else 0
+    out = Prompt(messages)
+    out.tools = tools
+    out.sections = sizes
+    return out
+
+
+def _turns_block(state: PromptInput, share: int) -> str:
+    """The newest turns as they are; older ones shortened to `summary_chars`; the oldest left out
+    with a count when even the shortened lines don't fit."""
+    t = state.templates
+    sec = t["sections"]
+    who = t["who"]
+
+    def line(m: dict[str, Any], short: bool) -> str:
+        text = str(m.get("content") or "")
+        if short and len(text) > state.summary_chars:
+            text = text[: state.summary_chars] + str(t["summary_cut"])
+        if short:
+            text = " ".join(text.split())
+        return str(t["turn"]).format(who=who.get(m.get("role"), m.get("role")), text=text)
+
+    def wrap(full: list[str], short: list[str], left: int) -> str:
+        parts: list[str] = []
+        if left > 0:
+            parts.append(str(t["turns_omitted"]).format(n=left))
+        if short:
+            parts.append(str(t["turns_summary"]))
+            parts += short
+        parts += full
+        return str(sec["recent_turns"]).format(body="\n".join(parts))
+
+    turns = state.turns
+    n = len(turns)
+    full: list[str] = []
+    split = n  # turns[split:] are shown in full
+    for i in range(n - 1, -1, -1):
+        candidate = [line(turns[i], False)] + full
+        if estimate_tokens(wrap(candidate, [], i)) > share:
+            break
+        full, split = candidate, i
+    short: list[str] = []
+    start = split  # turns[start:split] are shown shortened
+    for i in range(split - 1, -1, -1):
+        candidate = [line(turns[i], True)] + short
+        if estimate_tokens(wrap(full, candidate, i)) > share:
+            break
+        short, start = candidate, i
+    if not full and not short:
+        raise BudgetExceeded("recent_turns", estimate_tokens(line(turns[-1], True)), share)
+    return wrap(full, short, start)
+
+
+def select_tools(step: Any, catalogue: dict[str, Any]) -> list[Any]:
+    """The catalogue entries a plan step may use: the agent-side tools it names, in its order.
+    `search_policy` is Teller's name for the benchmark's `KB_search`. Hidden tools are included
+    (the executor shows them directly and its calls are wrapped in code)."""
+    out: list[Any] = []
+    for name in getattr(step, "tools", None) or []:
+        key = "KB_search" if name == "search_policy" else str(name)
+        spec = catalogue.get(key)
+        if spec is not None and spec.side == "agent" and spec not in out:
+            out.append(spec)
+    return out

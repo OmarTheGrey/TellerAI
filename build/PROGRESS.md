@@ -172,3 +172,9 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 - Unanswerable: 15 of 15 not "I don't know + help" by the pre-set classifier (13 escalation notices, 2 answers with claims).
 - ci12 recorded; `make check` replays it with no miss (`make check` now runs pytest with `-n 3`, about 90 s). No `e2e` set exists until M9.
 - After M2's tasks: `bash scripts/heldout.sh write` (run by the session, not the implementer), then acceptance.
+
+## M5 Multi-agent and models (plans/06-m5-multi-agent.md; built in branch build/par-m5)
+
+### [x] Tasks 1-2: Four agents, prompts v003, the multi-agent graph
+
+- `src/teller/core/agents/` (planner, reader, executor, verifier, `sources.py`, `common.py`), `src/teller/core/multi.py` (`build_graph("multi")`), `prompts/v003/` with `manifest.json`, `teller.prompts.load() -> PromptSet`, `teller.sessions`, benchmark factory `teller_multi`, runner `--pattern multi`, `Settings.pattern` (single). Tests: `tests/core/test_agents.py`, `tests/core/test_graph_multi.py` (the single agent's request hash is pinned to the M2 build). Decisions 150, 151.

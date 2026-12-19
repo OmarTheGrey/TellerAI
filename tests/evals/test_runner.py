@@ -238,3 +238,31 @@ def test_rescore_keeps_measurements_and_recomputes_metrics(
     assert new["pass"] is True and new["tool_recall"] == 1.0
     assert new["cost_usd"] == rec["cost_usd"] and new["trace_id"] == rec["trace_id"]
     assert "rescored_at" in new
+
+
+def test_multi_agent_spend_per_role_is_recorded(tmp_path: Path) -> None:
+    by_role = {"planner": {"calls": 2, "cost_usd": 0.002}}
+
+    class MultiConverse(FakeConverse):
+        def __call__(self, spec_: ExperimentSpec, batch: list[tuple[Any, int]]) -> Any:
+            out = super().__call__(spec_, batch)
+            for conv in out:
+                conv["messages"][-1]["raw_data"]["teller_usage"] = by_role
+            return out
+
+    out = run_experiment(
+        spec(runs=1, pattern="multi", arm="multi"),
+        converse=MultiConverse(), budget=FakeBudget(1), out_root=tmp_path,
+    )  # fmt: skip
+    (rec,) = read_runs(out / "runs.jsonl")
+    assert rec["usage_by_role"] == by_role
+    single = run_experiment(
+        spec(runs=1), converse=FakeConverse(), budget=FakeBudget(1), out_root=tmp_path / "s"
+    )
+    assert "usage_by_role" not in read_runs(single / "runs.jsonl")[0]
+
+
+def test_runner_accepts_the_multi_pattern() -> None:
+    from evals.runner import AGENTS, PROMPT_VERSIONS
+
+    assert AGENTS["multi"] == "teller_multi" and PROMPT_VERSIONS["multi"] == "v003"

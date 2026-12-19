@@ -150,11 +150,12 @@ def transfer_summary(s: State, reason: str, notices: dict[str, Any]) -> str:
     )
 
 
-def _traced(name: str, fn: Any) -> Any:
+def _traced(name: str, fn: Any, agent: str = "single") -> Any:
     """The node inside a span (agent, plan revision, step). A pause for the host is not an error."""
 
     def run(s: State) -> State:
-        with node_span(name, agent="single", step=int(s.get("step") or 0)):
+        revision = int((s.get("plan") or {}).get("revision") or 0)  # type: ignore[attr-defined]
+        with node_span(name, agent=agent, plan_revision=revision, step=int(s.get("step") or 0)):
             result: State = fn(s)
             return result
 
@@ -165,7 +166,15 @@ def _traced(name: str, fn: Any) -> Any:
 def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
     """The uncompiled graph; `Session` compiles it with a checkpointer."""
     if pattern == "multi":
-        raise NotImplementedError("the multi-agent pattern arrives in M5 (plan 06)")
+        from teller.core.multi import build_multi
+
+        return build_multi(deps)
+    return _build_single(deps)[0]
+
+
+def _build_single(deps: Deps) -> tuple[Any, dict[str, Any]]:
+    """The single agent's graph and its node functions (the multi-agent graph reuses check,
+    approve and act, so the gate code is the same in both patterns)."""
     catalogue = load_catalogue()
     notices: dict[str, Any] = deps.prompts["notices"]
     budget = deps.budget or Budget.from_config()
@@ -540,16 +549,15 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         ("escalate", escalate),
     ):
         g.add_node(name, _traced(name, fn))
-    SINGLE_NODES.update(
-        {
-            "decide": decide,
-            "check": check,
-            "approve": approve,
-            "act": act,
-            "reply": reply,
-            "escalate": escalate,
-        }
-    )
+    nodes = {
+        "decide": decide,
+        "check": check,
+        "approve": approve,
+        "act": act,
+        "reply": reply,
+        "escalate": escalate,
+    }
+    SINGLE_NODES.update(nodes)
     g.add_edge(START, "decide")
     g.add_conditional_edges("decide", after_decide, ["check", "reply", "escalate"])
     g.add_conditional_edges("check", after_check, ["approve", "act", "escalate"])
@@ -558,7 +566,7 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
     g.add_edge("reply", "decide")
     g.add_conditional_edges("escalate", after_escalate, ["decide", "check"])
     _ = END
-    return g
+    return g, nodes
 
 
 # The node functions of the last single-agent graph built, for tests that inspect them.

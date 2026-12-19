@@ -62,6 +62,8 @@ class ExperimentSpec:
     max_steps: int = MAX_STEPS
     seed: int = SEED
     est_usd_per_conversation: float | None = None
+    tool_selection: str = "step"  # multi only: step (the step's tools) or all (every visible tool)
+    model_override: str = ""  # one model for every agent role (the model comparison)
 
 
 def current_commit() -> str:
@@ -85,6 +87,8 @@ def _estimate(spec: ExperimentSpec) -> float:
     costs = ROOT / "results" / "budget" / "costs.json"
     if costs.is_file():
         data = json.loads(costs.read_text(encoding="utf-8"))
+        if spec.pattern in data:  # measured (the M5 pilot measures the multi-agent)
+            return float(data[spec.pattern])
         system = "single" if spec.pattern == "multi" else spec.pattern
         if system in data:
             factor = 3.0 if spec.pattern == "multi" else 1.0
@@ -111,11 +115,24 @@ def escalations(messages: list[dict[str, Any]]) -> list[str]:
     return out
 
 
+def usage_by_role(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The multi-agent's spend per role at its last reply (the benchmark host puts it there)."""
+    out = None
+    for m in messages:
+        raw = m.get("raw_data") if isinstance(m, dict) else None
+        if isinstance(raw, dict) and isinstance(raw.get("teller_usage"), dict):
+            out = raw["teller_usage"]
+    return out
+
+
 def build_record(spec: ExperimentSpec, case: Case, conv: dict[str, Any]) -> dict[str, Any]:
     messages = conv["messages"]
     gate = gate_verdicts(messages)
     s = score_run(case, {"messages": messages, "tau_reward": conv.get("tau_reward"), "gate": gate})
+    by_role = usage_by_role(messages)
+    extra = {"usage_by_role": by_role} if by_role else {}
     return {
+        **extra,
         "experiment": spec.experiment,
         "arm": spec.arm,
         "case_id": case.id,
@@ -245,7 +262,9 @@ def _write_meta(out: Path, meta: dict[str, Any], runs_file: Path) -> None:
 # Live (and recorded) conversations through τ-bench
 # ---------------------------------------------------------------------------------------------
 
-AGENTS = {"single": "teller", "workflow": "teller_workflow"}
+AGENTS = {"single": "teller", "workflow": "teller_workflow", "multi": "teller_multi"}
+PROMPT_VERSIONS = {"single": "v001", "workflow": "v001", "multi": "v003"}
+AGENT_ROLES = ("single", "planner", "reader", "executor", "verifier")
 
 
 def user_sim(settings: Any) -> tuple[str, dict[str, Any]]:
@@ -272,18 +291,26 @@ def user_sim(settings: Any) -> tuple[str, dict[str, Any]]:
     return model, user_sim_args(settings)
 
 
-def install_agents(settings: Any) -> None:
-    """Register the benchmark agents with recording gates (their verdicts go to run records)."""
+def install_agents(settings: Any, multi: Any = None) -> None:
+    """Register the benchmark agents with recording gates (their verdicts go to run records).
+    `multi` overrides the multi-agent settings (the all-tools pass sets `tool_selection`)."""
     from teller.baselines.single import single_agent_session
     from teller.baselines.workflow import WorkflowAgent
     from teller.gate.policy import AllowAllGate, RecordingGate
     from teller.hosts import tau
     from teller.llm import LiteLLMClient
+    from teller.sessions import multi_agent_session
 
     tau.set_steps_factory(
         tau.AGENT_NAME,
         lambda policy: single_agent_session(
             policy, settings=settings, gate=RecordingGate(AllowAllGate())
+        ),
+    )
+    tau.set_steps_factory(
+        tau.MULTI_NAME,
+        lambda policy: multi_agent_session(
+            policy, settings=settings, gate=RecordingGate(AllowAllGate()), multi=multi
         ),
     )
     tau.set_steps_factory(
@@ -306,6 +333,10 @@ def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
     from teller.config import Settings
 
     settings = settings or Settings(model_mode=spec.model_mode)  # type: ignore[arg-type]
+    if spec.model_override:
+        settings.models = {
+            **settings.models, **{r: spec.model_override for r in AGENT_ROLES}
+        }  # fmt: skip
     agent_model = settings.model_for("single")
     if not agent_model or not settings.model_for("user_sim"):
         raise Refused("TELLER_MODEL_STRONG and TELLER_MODEL_USER_SIM must be set")
@@ -318,9 +349,15 @@ def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
         entry = {"input_cost_per_token": pin, "output_cost_per_token": pout,
                  "litellm_provider": "openrouter", "mode": "chat"}  # fmt: skip
         litellm.register_model({m: entry, m.removeprefix("openrouter/"): entry})
-    install_agents(settings)
+    from teller.core.agents.common import MultiConfig
+
+    install_agents(settings, multi=MultiConfig.from_config(tool_selection=spec.tool_selection))
     user_model, user_args = user_sim(settings)
-    spec.models = spec.models or {"agent": agent_model, "user_sim": settings.model_for("user_sim")}
+    if spec.pattern == "multi":
+        agents = {r: settings.model_for(r) for r in ("planner", "reader", "executor", "verifier")}
+    else:
+        agents = {"agent": agent_model}
+    spec.models = spec.models or {**agents, "user_sim": settings.model_for("user_sim")}
 
     def one(item: tuple[Case, int]) -> dict[str, Any]:
         from tau2.data_model.simulation import TextRunConfig
@@ -386,14 +423,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--runs", type=int, default=5)
     p.add_argument("--concurrency", type=int, default=3)
     p.add_argument("--cases", nargs="*", help="case IDs (default: every dev case)")
+    p.add_argument("--tool-selection", choices=("step", "all"), default="step")
+    p.add_argument("--model", default="", help="one model for every agent role")
     a = p.parse_args(argv)
     cases = dev_cases()
     if a.cases:
         cases = [c for c in cases if c.id in set(a.cases)]
     spec = ExperimentSpec(
         experiment=a.experiment, arm=a.arm, cases=cases, runs=a.runs, pattern=a.pattern,
-        prompt_version="v001", defenses=False, approvals="grant_all", budget_row=a.row,
-        concurrency=a.concurrency, model_mode="live",
+        prompt_version=PROMPT_VERSIONS[a.pattern], defenses=False, approvals="grant_all",
+        budget_row=a.row, concurrency=a.concurrency, model_mode="live",
+        tool_selection=a.tool_selection, model_override=a.model,
     )  # fmt: skip
     try:
         out = run_experiment(spec)

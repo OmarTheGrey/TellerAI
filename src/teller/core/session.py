@@ -20,6 +20,7 @@ from teller.core.types import HostStep, SessionConfig
 class Session:
     def __init__(self, deps: Deps, checkpointer: Any = None, pattern: str = "single") -> None:
         self.deps = deps
+        self.pattern = pattern
         saver = checkpointer if checkpointer is not None else InMemorySaver()
         self.graph: Any = build_graph(pattern, deps).compile(checkpointer=saver)  # type: ignore[arg-type]
 

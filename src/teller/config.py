@@ -70,6 +70,8 @@ class Settings(BaseModel):
     min_output_tokens: int = 256
     workflow: dict[str, int] = Field(default_factory=dict)
     search: dict[str, int] = Field(default_factory=dict)
+    # The shipped pattern (decision 007 settles it; single until the M5 ablation says otherwise).
+    pattern: Literal["single", "multi"] = "single"
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -116,6 +118,7 @@ class Settings(BaseModel):
             "min_output_tokens": int(limits["min_output_tokens"]),
             "workflow": limits["workflow"],
             "search": limits["search"],
+            "pattern": get("TELLER_PATTERN") or "single",
         }
         defaults.update(data)
         return defaults
