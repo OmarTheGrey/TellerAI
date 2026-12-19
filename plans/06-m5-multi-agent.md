@@ -70,3 +70,92 @@ Those in `plans/README.md`, plus:
 | 10 | Decision records, shipped pattern, re-record, CI | WP 5.10 | `docs/decisions/001` to `004`, `007`, `008`, `010`; `evals/thresholds.yaml` baseline with a note; recordings; `docs/evidence/ci/M5.json` | Each record has the five headings and a link that resolves under `results/`; `Settings.pattern` matches record 007 |
 
 **Paid runs:** rows `m5_pilot`, `ablation`, `models`, `rerecord_small`.
+
+## Steps
+
+Expanded when the milestone opened (built in worktree `build/par-m5`, in parallel with M3, M4 and
+M6; see the parallel brief). Paid steps are built and tested with scripted models; the runs
+themselves are left for the orchestrator. Deviations are in `docs/decisions/150` to `159`.
+
+### Task 1: Four agents and prompts
+
+- [ ] Write `tests/core/test_agents.py`: `test_reader_has_no_tools`,
+  `test_marker_in_record_free_text_reaches_reader_only`, `test_marker_in_document_reaches_reader_only`,
+  `test_facts_carry_origin_and_document`, `test_no_prompt_text_in_source`, plus `load()` tests. Run: fails.
+- [ ] Add `prompts/v003/` (v001 is released and can't change): `planner.md`, `reader.md`,
+  `executor.md`, `verifier.md`, `single.md` and `notices.yaml` copied from v001 with a `multi:` block,
+  `manifest.json` (parent v001, reason, content hash). `teller.prompts.load(version) -> PromptSet`.
+- [ ] `src/teller/core/agents/`: `common.py` (one metered model call, JSON reply parsing, the
+  multi-agent config from `limits.yaml`), `sources.py` (tool results split in code into structured
+  record facts, documents and free-text fields), `planner.py`, `reader.py`, `executor.py`,
+  `verifier.py`. Origins are set in code from where the input came from, never by the reader.
+- [ ] Run the tests, `make check`, commit, tick.
+
+### Task 2: Multi-agent graph
+
+- [ ] Write `tests/core/test_graph_multi.py`: every test of `test_graph_single.py` for the multi
+  pattern (several calls, tool error, approval yes/no, two sessions, never text and calls, one
+  interrupt per node, unlock, honest notice), `test_verifier_replan_then_escalate_after_two`,
+  `test_single_still_selectable` (single requests byte-identical to the M2 build). Run: fails.
+- [ ] `src/teller/core/multi.py`: plan, read, propose, check, approve, act, verify, reply, escalate.
+  check, approve and act are the single graph's nodes, so the gate code is shared. `graph.py` only
+  delegates (`build_graph("multi")`) and returns the single nodes from `_build_single`.
+- [ ] Benchmark host factory `teller_multi`; runner `--pattern multi`; `Settings.pattern`.
+- [ ] Run, `make check`, commit, tick.
+
+### Task 3: Shared state and restart
+
+- [ ] Tests: a thread survives a new `Session` on the same saver between a tool call and its result
+  and the write keeps its idempotency key; the web host re-runs a pending tools step after a restart
+  instead of starting the thread again; `checkpointer()` targets the `graph` schema.
+- [ ] `ops/sql/005_graph.sql`, `teller.hosts.web.checkpointer()`, recovery in the web host.
+- [ ] `tests/compose/restart.sh`: the web host process with a scripted model against the bank server,
+  killed between a write's call and its result, started again; the world hash equals a twin run.
+- [ ] `make check`, commit, tick. The stack run is left for the orchestrator.
+
+### Task 4: Context budget and tool selection
+
+- [ ] Tests in `tests/core/test_context.py`: `test_no_call_over_16000`,
+  `test_each_section_within_share`, `test_fixed_section_over_share_raises`,
+  `test_old_turns_summarized_state_intact`, `test_facts_keep_best_ranked`,
+  `test_only_relevant_tools_shown`. Run: fail.
+- [ ] `ContextBudget`, `BudgetExceeded`, `PromptInput`, `build_prompt`, `select_tools` in
+  `core/context.py` (additive; the single agent's `build_messages` is unchanged).
+- [ ] Every multi-agent model call is built by `build_prompt`. `make check`, commit, tick.
+
+### Task 5: Five-minute limit
+
+- [ ] `make case FILE=... PATTERN=multi`; `tests/compose/case_time.sh` times the dev case with the
+  most expected calls and fails over 300 s (paid: runs only with `LIVE=1`). Left for the orchestrator.
+
+### Task 6: Cost pilot and re-projection
+
+- [ ] `scripts/m5_pilot.py`, `make pilot-multi`: one command that reserves `m5_pilot`, runs the
+  multi-agent on 6 dev cases x 5, records, releases, writes `costs.json["multi"]` and re-projects
+  `docs/cost-projection.md`. Tested with a fake budget and a fake conversation. Run left for the
+  orchestrator.
+
+### Task 7: Single versus multi-agent
+
+- [ ] `evals/ablation.py`, `make ablation`: both arms on the 24 dev cases x 5 (row `ablation`), then
+  `results/ablation/summary.json` with the paired difference and its interval. Summary tested on
+  fixture runs. Run left for the orchestrator.
+
+### Task 8: Three models
+
+- [ ] `evals/models.py`, `make models`: each model in `TELLER_MODELS_COMPARE` on the winning pattern,
+  `results/models/<model>/`, `summary.json` (quality, latency, cost per task). Summary tested on
+  fixtures. Run left for the orchestrator.
+
+### Task 9: Tool selection evidence
+
+- [ ] `evals/tool_tokens.py`, `make tool-tokens`: token counts of all tools versus the selected
+  tools for every dev case's steps, no model; write `results/orchestration/tokens.json` now.
+- [ ] `TELLER_TOOL_SELECTION=all` and `make all-tools` for the paid accuracy pass (left).
+
+### Task 10: Decision records, shipped pattern, re-record, CI
+
+- [ ] Left for the orchestrator: records 001 to 004, 007, 008, 010 need the paid results, and this
+  builder may only write records 150 to 159. `Settings.pattern` stays `single` until 007 decides.
+  Re-recording `ci12`/`e2e` and `make ci-push` are paid or push.
+- [ ] Report `build/parallel/M5-report.md`.
