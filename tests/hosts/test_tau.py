@@ -174,3 +174,30 @@ def test_gate_verdicts_ride_on_the_reply() -> None:
     ]
     assert all(v["verdict"] == "allow" and v["call_id"] for v in first)
     assert not (msgs[1].raw_data or {}).get("teller_gate"), "each verdict is reported once"
+
+
+def test_multi_agent_runs_in_the_benchmark() -> None:
+    """The `teller_multi` factory against the real banking environment: a real lookup's record is
+    split in code, its structured fields reach the planner, and each reply carries the spend per
+    role in raw_data (which no model sees)."""
+    from tau2.registry import registry
+
+    from ..core.scripted import RoleLLM, accept, multi_deps, planned, respond
+
+    tau.register()
+    assert registry.get_agent_factory("teller_multi") is tau.create_multi_agent
+    env = _env()
+    llm = RoleLLM(
+        planner=[planned(("look up the time", ["get_current_time"])), respond("It is 2025.")],
+        executor=[call(("get_current_time", {}))],
+        verifier=[accept()],
+    )
+    tau.set_steps_factory("teller_multi", lambda policy: Session(multi_deps(llm), pattern="multi"))
+    agent = tau.create_multi_agent(tools=[], domain_policy="policy")
+    msgs, _ = converse(agent, env, "What time is it?")
+    assert msgs[0].tool_calls[0].name == "get_current_time"
+    assert msgs[-1].content == "It is 2025."
+    assert "2025" in llm.text_for("verifier"), "the bank's time line reached the verifier as a fact"
+    usage = msgs[-1].raw_data["teller_usage"]
+    assert usage["planner"]["calls"] == 2 and usage["verifier"]["calls"] == 1
+    assert sum(float(m.cost or 0) for m in msgs) > 0

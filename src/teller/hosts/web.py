@@ -7,6 +7,15 @@
 - `POST /approvals/{id}` `{approve}` answers a pending approval and continues the conversation.
 - `GET /events/{thread_id}` streams the thread's events as server-sent events. `?wait=N` keeps the
   stream open up to N seconds for new events; by default it sends what exists and closes.
+- `POST /threads/{thread_id}/resume` continues a thread whose pending step is `tools` (after a
+  restart between a tool call and its result).
+
+**State across restarts (plan 06 task 3; decision 153).** With `checkpointer()` (a `PostgresSaver`
+on the `graph` schema) the graph's state outlives the process. A thread that has state is never
+started again: a new message resumes it. If the thread was paused at a `tools` step (the process
+died after sending the calls and before their results came back), the host first runs that step
+again. The calls carry the same idempotency keys, so the bank returns the first results and no
+write repeats; then the conversation goes on.
 """
 
 from __future__ import annotations
@@ -16,6 +25,7 @@ import itertools
 import json
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 import anyio
@@ -31,6 +41,55 @@ from teller.tools.errors import ErrorCode
 from teller.tools.runtime import CallMeta
 
 UNAVAILABLE_CODES = (ErrorCode.TIMEOUT, ErrorCode.UPSTREAM)
+GRAPH_SCHEMA = "graph"
+GRAPH_SQL = Path(__file__).resolve().parents[3] / "ops" / "sql" / "005_graph.sql"
+
+
+def graph_dsn() -> str:
+    """The Postgres the web host keeps graph state in (the same settings as the bank server)."""
+    import os
+
+    pw_file = os.environ.get("POSTGRES_PASSWORD_FILE", "/run/teller-secrets/postgres_password")
+    password = Path(pw_file).read_text(encoding="utf-8").strip()
+    host = os.environ.get("POSTGRES_HOST", "postgres")
+    db = os.environ.get("POSTGRES_DB", "teller")
+    user = os.environ.get("POSTGRES_USER", "postgres")
+    return f"postgresql://{user}:{password}@{host}:5432/{db}"
+
+
+def checkpointer(dsn: str | None = None, *, connect: Any = None, pool: Any = None) -> Any:
+    """A `PostgresSaver` on the `graph` schema: applies `005_graph.sql`, then LangGraph's own
+    migrations, on a connection pool whose every connection has `search_path=graph`.
+    `connect` and `pool` replace psycopg's for tests."""
+    from langgraph.checkpoint.postgres import PostgresSaver
+    from psycopg.rows import dict_row
+
+    if connect is None:
+        import psycopg
+
+        connect = psycopg.connect
+    if pool is None:
+        from psycopg_pool import ConnectionPool
+
+        pool = ConnectionPool
+    dsn = dsn or graph_dsn()
+    with connect(dsn, autocommit=True) as conn:
+        conn.execute(GRAPH_SQL.read_text(encoding="utf-8"))
+    connections = pool(
+        dsn,
+        min_size=1,
+        max_size=4,
+        open=True,
+        kwargs={
+            "autocommit": True,
+            "prepare_threshold": 0,
+            "row_factory": dict_row,
+            "options": f"-c search_path={GRAPH_SCHEMA}",
+        },
+    )
+    saver = PostgresSaver(connections)
+    saver.setup()
+    return saver
 
 
 class ChatIn(BaseModel):
@@ -142,18 +201,34 @@ def create_app(
     def config(thread_id: str) -> SessionConfig:
         return SessionConfig(thread_id=thread_id, approvals="ask", defenses=True)
 
+    def known(thread_id: str) -> bool:
+        has = getattr(session, "has_thread", None)
+        return thread_id in hub.started or bool(has and has(thread_id))
+
+    def recover(thread_id: str, cfg: SessionConfig, handler: WebHandler) -> HostStep | None:
+        """Run a `tools` step left pending by a restart; None when nothing was pending."""
+        pending = getattr(session, "pending", None)
+        step = pending(thread_id) if pending else None
+        if step is None or step.kind != "tools":
+            return None
+        hub.publish(thread_id, "recovered", {"calls": len(step.payload["calls"])})
+        return drive(session, cfg, handler, resume=handler.on_tools(step))
+
     def run(thread_id: str, message: str | None, resume: Any, is_start: bool) -> HostStep:
         cfg = config(thread_id)
         handler = WebHandler(hub, cfg, runtime, world_id)
         if is_start:
             return drive(session, cfg, handler, message=message)
+        recovered = recover(thread_id, cfg, handler)
+        if recovered is not None and (message is None or recovered.kind != "reply"):
+            return recovered
         return drive(session, cfg, handler, resume=resume)
 
     @app.post("/chat")
     async def chat(body: ChatIn) -> dict[str, Any]:
         with threads_lock:
             thread_id = body.thread_id or f"web-{next(ids)}"
-            is_start = thread_id not in hub.started
+            is_start = not known(thread_id)
             hub.started.add(thread_id)
         hub.publish(thread_id, "customer", {"text": body.message})
         step = await run_in_threadpool(run, thread_id, body.message, body.message, is_start)
@@ -166,6 +241,17 @@ def create_app(
         if thread_id is None:
             raise HTTPException(status_code=404, detail="no pending approval with that ID")
         step = await run_in_threadpool(run, thread_id, None, {approval_id: body.approve}, False)
+        return {"thread_id": thread_id, "status": step.kind}
+
+    @app.post("/threads/{thread_id}/resume")
+    async def resume_thread(thread_id: str) -> dict[str, Any]:
+        if not known(thread_id):
+            raise HTTPException(status_code=404, detail="no such thread")
+        cfg = config(thread_id)
+        handler = WebHandler(hub, cfg, runtime, world_id)
+        step = await run_in_threadpool(recover, thread_id, cfg, handler)
+        if step is None:
+            raise HTTPException(status_code=409, detail="the thread is not waiting on tool results")
         return {"thread_id": thread_id, "status": step.kind}
 
     @app.get("/events/{thread_id}")
@@ -194,7 +280,6 @@ def _default_wiring(session: Any, runtime: Any) -> tuple[Any, Any]:
             f"the web host's default wiring uses the M1 allow-all gate, which would run "
             f"irreversible writes without approval; set {DEV_FLAG}=1 for development only"
         )
-    from teller.baselines.single import single_agent_session  # pragma: no cover
     from teller.gate.token import sign_token
     from teller.tools.runtime import PerCallMcpTransport, ToolRuntime
 
@@ -207,7 +292,16 @@ def _default_wiring(session: Any, runtime: Any) -> tuple[Any, Any]:
         return sign_token(key, call.tool, call.args, customer, world, time.time())
 
     if session is None:
-        session = single_agent_session(os.environ.get("TELLER_POLICY", ""), signer=signer)
+        from teller.config import Settings
+        from teller.sessions import agent_session
+
+        saver = checkpointer() if os.environ.get("TELLER_GRAPH_STATE") == "postgres" else None
+        session = agent_session(
+            Settings().pattern,
+            os.environ.get("TELLER_POLICY", ""),
+            signer=signer,
+            checkpointer=saver,
+        )
     if runtime is None:
         url = os.environ.get("TELLER_BANK_URL", "http://mcp-bank:8080").rstrip("/") + "/mcp/"
         runtime = ToolRuntime(PerCallMcpTransport(url))

@@ -62,3 +62,17 @@ workflow:
 search:
   default_k: 5             # documents search_policy returns when the model doesn't say
   max_k: 10                # the most it may ask for (the benchmark's KB_search returns 10)
+
+# The multi-agent pattern (plan 06; decisions 150 to 152). Read by teller.core.agents.common.
+multi_agent:
+  prompt_version: v003
+  spend_per_conversation_usd: 0.15 # the single agent's cap times the budget's multi factor (3); re-set from the M5 pilot
+  tool_selection: step             # step: only the step's tools (decision 003's question); all: every visible tool
+  max_fact_chars: 400              # the longest fact text an agent writes or sees
+  max_facts_per_read: 12           # facts kept from one reader call
+  reader_passage_chars: 2400       # of one document passage or free-text field shown to the reader
+  status_chars: 300                # of a bank status line (not a record, not a search) kept as a fact
+  summary_chars: 120               # of an older turn when recent turns are shortened
+  free_text_min_words: 12          # a record field with this many words is free text whatever its name
+  free_text_fields: [description, notes, note, memo, comment, comments, reason, message, details,
+                     remarks, narrative, dispute_reason, merchant_description, customer_note]

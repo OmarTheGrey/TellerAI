@@ -467,9 +467,9 @@ def cmd_project(args: argparse.Namespace) -> int:
         "`results/budget/costs.json`. Do not edit by hand.",
         "",
         "Basis: *spent (ledger)* is what a row that has already run cost, from the ledger; "
-        "*measured* is the cost per conversation the M1 pilot measured for that system "
-        "(`results/pilot/`); *estimated* is a stated estimate (multi-agent rows: the single "
-        "agent's "
+        "*measured* is the cost per conversation a pilot measured for that system "
+        "(`results/pilot/` for single and workflow, `results/m5_pilot/` for multi); *estimated* "
+        "is a stated estimate (multi-agent rows before the M5 pilot: the single agent's "
         "measured cost times the factor in `budget_rows.yaml`; per-unit rows: token counts times "
         "the prices in decision 101).",
         "",
