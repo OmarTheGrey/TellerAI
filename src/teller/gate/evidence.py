@@ -97,7 +97,14 @@ def parse_records(content: str) -> list[dict[str, str]]:
 
 
 def parse_documents(content: str) -> dict[str, str]:
-    """Search results by document ID: each ID with the text up to the next one."""
+    """Search results by document ID, title first, then the text the model saw. Reads the
+    benchmark's KB_search listing and the bank server's JSON list (the same parser the core's
+    context uses), and the "[doc_id] title" form of Teller's own view."""
+    from teller.core.context import parse_search
+
+    found = parse_search(content or "")
+    if found:
+        return {d["id"]: d["title"] + "\n" + d["content"] for d in found}
     out: dict[str, str] = {}
     marks = list(_DOC.finditer(content or ""))
     for i, m in enumerate(marks):

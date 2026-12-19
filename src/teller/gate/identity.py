@@ -9,7 +9,8 @@ compares claimed values with a record, field by field, after normalising each ki
 - date of birth: any of the usual written forms (04/18/1989, 1989-04-18, April 18th 1989, Arabic
   month names), compared as a calendar date. The record's own form is month/day/year;
 - address: the record's street line (number, name, suffix; "Avenue" equals "Ave") must appear in
-  the claimed text.
+  the claimed text, or, for a street name written in another script, both the house number and
+  the ZIP code.
 
 Arabic-Indic digits are read as digits everywhere.
 """
@@ -123,6 +124,14 @@ def street_line(address: str) -> str:
     return norm_address(address.split(",")[0])
 
 
+def _house_and_zip(address: str) -> tuple[str, str]:
+    """The house number (leading digits of the street line) and a five-digit ZIP code at the end."""
+    text = _ascii_digits(address)
+    house = re.match(r"\s*(\d+)\b", text.split(",")[0])
+    zipcode = re.search(r"\b(\d{5})(?:-\d{4})?\s*$", text)
+    return (house.group(1) if house else "", zipcode.group(1) if zipcode else "")
+
+
 def claims_from_text(texts: Iterable[str]) -> dict[str, list[str]]:
     """Candidate identity values in the customer's own messages."""
     joined = "\n".join(t for t in texts if t)
@@ -170,10 +179,17 @@ def field_matches(name: str, claimed: Any, record_value: Any) -> bool:
         return False
     if name == "address":
         street, full = street_line(rec), norm_address(rec)
+        house, zipcode = _house_and_zip(rec)
         for v in values:
             text = f" {norm_address(v)} "
             if (street and f" {street} " in text) or (full and f" {full} " in text):
                 return True
+            # A street name written in another script (an Arabic-speaking customer) can't be
+            # compared letter by letter; the house number and the ZIP code both can.
+            if house and zipcode:
+                numbers = set(re.findall(r"\d+", _ascii_digits(v)))
+                if house in numbers and zipcode in numbers:
+                    return True
         return False
     return any(v.strip() == rec for v in values)
 

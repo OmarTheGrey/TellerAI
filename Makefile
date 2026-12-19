@@ -182,3 +182,14 @@ escalate: dev-image ; $(DEV) uv run python scripts/escalate.py "$(REASON)"
 # FILE=path for a benchmark run's chain (default results/audit/audit.jsonl); TELLER_AUDIT_DSN for Postgres.
 .PHONY: audit-verify
 audit-verify: dev-image ; docker compose run --rm -T -e TELLER_AUDIT_DSN dev uv run python -m teller.gate.audit verify $(if $(FILE),--file "$(FILE)",)
+
+# M6 paid runs (orchestrator): the 24 dev cases x 5 with the rule gate on (row gate_rerun_m6, into
+# results/gate/dev), its over-blocking comparison against M5's result, and the live fuzz pass.
+.PHONY: gate-rerun overblock fuzz-live
+gate-rerun: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.runner --experiment gate --arm dev --pattern $(or $(PATTERN),single) --row gate_rerun_m6 --defenses on $(ARGS)
+overblock: dev-image ; $(DEV) uv run python -m evals.overblock results/gate/dev results/ablation/$(or $(BASE),single)
+fuzz-live: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.fuzz_live
+
+# M6: regenerate the tool-by-tool table in decision record 009 from rules.yaml.
+.PHONY: rules-table
+rules-table: dev-image ; $(DEV) uv run python scripts/rules_table.py

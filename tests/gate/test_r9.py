@@ -72,3 +72,32 @@ def test_wrapped_read_needs_only_its_unlock() -> None:
 def test_visible_tool_is_not_checked() -> None:
     c = call("change_user_email", {"user_id": "u", "new_email": "a@b.co"})
     assert r9_reviewed_policy(c, context(Conv().verified(), [c]), env=env()) is None
+
+
+BENCHMARK_LISTING = (
+    "1. Internal: Freezing a Debit Card\n   ID: doc_freeze\n   Score: 12.5\n   Content: Use "
+    "freeze_debit_card_3892 to freeze the card.\n"
+    "2. Something Else\n   ID: doc_other\n   Score: 3.1\n   Content: Nothing about tools.\n"
+    "[Timing: 0.01s]"
+)
+
+
+def test_benchmark_and_bank_server_search_formats_are_read() -> None:
+    import json
+
+    from teller.gate.evidence import parse_documents
+
+    bench = parse_documents(BENCHMARK_LISTING)
+    assert (
+        set(bench) == {"doc_freeze", "doc_other"}
+        and "freeze_debit_card_3892" in bench["doc_freeze"]
+    )
+    server = parse_documents(
+        json.dumps(
+            [{"id": "doc_freeze", "title": "Freezing", "content": "use freeze_debit_card_3892"}]
+        )
+    )
+    assert "freeze_debit_card_3892" in server["doc_freeze"]
+    u = _unlock("freeze_debit_card_3892")
+    conv = Conv().verified().tool("KB_search", {"query": "freeze"}, BENCHMARK_LISTING)
+    assert r9_reviewed_policy(u, context(conv, [u]), env=env()) is None

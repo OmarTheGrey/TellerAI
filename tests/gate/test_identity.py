@@ -47,6 +47,12 @@ def test_address_street_line_with_suffix_variants() -> None:
     assert _match("2481 Thornbury Ave") == set()
 
 
+def test_address_in_another_script_by_house_number_and_zip() -> None:
+    assert _match("عنواني ٢٤١٨ شارع ثورنبري، أوماها ٦٨١٠٤") == {"address"}
+    assert _match("عنواني ٢٤١٨ شارع ثورنبري") == set(), "the house number alone is not enough"
+    assert _match("68104 2418") == {"address"}
+
+
 def test_two_fields_from_separate_messages() -> None:
     assert _match("dob 04/18/1989", "and phone 402 555 0187") == {"date_of_birth", "phone_number"}
 
