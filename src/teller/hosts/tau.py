@@ -33,6 +33,8 @@ from tau2.data_model.message import ToolCall as TauToolCall
 
 from teller.core.types import HostStep, SessionConfig
 from teller.hosts.loop import Steps, auto_approval
+from teller.telemetry import spans
+from teller.telemetry.setup import session_attrs
 from teller.tools.schemas import SEARCH_POLICY
 
 AGENT_NAME = "teller"
@@ -91,6 +93,7 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
         self.defenses = defenses
         self.prompt_version = prompt_version
         self.thread_prefix = thread_prefix
+        self._turns: dict[str, spans.Turn] = {}
 
     def get_init_state(self, message_history: list[Any] | None = None) -> TauState:
         with _lock:
@@ -128,6 +131,26 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
     def generate_next_message(
         self, message: Any, state: TauState
     ) -> tuple[AssistantMessage, TauState]:
+        """One customer turn is one trace: a customer message opens it, and the agent's answer
+        or escalation ends it. Tool results in between continue the same turn."""
+        turn = self._turns.get(state.thread_id)
+        if message is None or isinstance(message, UserMessage) or turn is None:
+            if turn is not None:
+                turn.end("interrupted")
+            turn = self._turns[state.thread_id] = spans.start_turn(state.thread_id)
+        with (
+            session_attrs(defenses=self.defenses, prompt_version=self.prompt_version),
+            turn.attached(),
+        ):
+            reply, step = self._generate(message, state)
+        if step.kind == "escalate":
+            spans.escalation(str(step.payload.get("reason", "unknown")))
+        if step.kind != "tools":
+            turn.end(step.kind)
+            self._turns.pop(state.thread_id, None)
+        return reply, state
+
+    def _generate(self, message: Any, state: TauState) -> tuple[AssistantMessage, HostStep]:
         step = self._advance(message, state)
         while step.kind == "approval":
             step = self.steps.resume(state.thread_id, auto_approval(step, self.approvals))
@@ -149,7 +172,7 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
         verdicts = drain_gate_log(self.steps)
         if verdicts:
             reply.raw_data = {**(reply.raw_data or {}), "teller_gate": verdicts}
-        return reply, state
+        return reply, step
 
     @staticmethod
     def _set_cost(reply: AssistantMessage, step: HostStep, state: TauState) -> None:
@@ -209,3 +232,52 @@ def register() -> None:
             registry.register_agent_factory(create_teller_agent, AGENT_NAME)
         if registry.get_agent_factory(WORKFLOW_NAME) is None:
             registry.register_agent_factory(create_workflow_agent, WORKFLOW_NAME)
+
+
+# ---------------------------------------------------------------------------------------------
+# Tool spans for the tools the benchmark runs (and the simulator's injected faults)
+# ---------------------------------------------------------------------------------------------
+
+# (tool call) -> (content, error, result code) to answer instead of running the tool, or None.
+ToolFault = Callable[[Any], "tuple[str, bool, str] | None"]
+_fault_hook: list[ToolFault | None] = [None]
+_tracing_installed = [False]
+
+
+def set_tool_fault_hook(hook: ToolFault | None) -> None:
+    _fault_hook[0] = hook
+
+
+def install_tool_tracing() -> None:
+    """Wrap the benchmark environment's tool execution in a tool span (tool, version, attempt,
+    result code, latency) under the open customer turn. Idempotent."""
+    import time
+
+    from tau2.environment.environment import Environment
+
+    with _lock:
+        if _tracing_installed[0]:
+            return
+        _tracing_installed[0] = True
+        original = Environment.get_response
+
+    def get_response(self: Any, message: Any) -> ToolMessage:
+        if getattr(message, "requestor", "assistant") != "assistant":
+            return original(self, message)
+        name = str(message.name)
+        with spans.tool_span(name, context=spans.current_turn_context()) as span:
+            started = time.monotonic()
+            hook = _fault_hook[0]
+            fault = hook(message) if hook is not None else None
+            if fault is not None:
+                content, error, code = fault
+                result = ToolMessage(
+                    id=message.id, content=content, requestor="assistant", role="tool", error=error
+                )
+            else:
+                result = original(self, message)
+                code = "error" if result.error else "ok"
+            spans.record_tool(span, tool=name, code=code, latency_s=time.monotonic() - started)
+            return result
+
+    Environment.get_response = get_response

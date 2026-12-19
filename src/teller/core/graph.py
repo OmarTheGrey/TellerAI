@@ -31,6 +31,7 @@ from teller.core.deps import Deps
 from teller.core.limits import LimitReached, ModelFailure
 from teller.core.types import GateVerdict, SessionConfig, ToolCall
 from teller.gate.context import GateContext, VerifiedCustomer
+from teller.telemetry.spans import gate_span, node_span
 from teller.tools.catalogue import UNLOCK, WRAPPER, load_catalogue
 from teller.tools.errors import ErrorCode, ToolError
 from teller.tools.runtime import idempotency_key
@@ -147,6 +148,18 @@ def transfer_summary(s: State, reason: str, notices: dict[str, Any]) -> str:
         )
         .strip()[:500]
     )
+
+
+def _traced(name: str, fn: Any) -> Any:
+    """The node inside a span (agent, plan revision, step). A pause for the host is not an error."""
+
+    def run(s: State) -> State:
+        with node_span(name, agent="single", step=int(s.get("step") or 0)):
+            result: State = fn(s)
+            return result
+
+    run.__name__ = getattr(fn, "__name__", name)
+    return run
 
 
 def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
@@ -285,6 +298,9 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             deps.limits.check_turn_calls(usage["turn_calls"], len(sending))
         except LimitReached as e:
             escalation = {"reason": e.kind, "detail": e.detail}
+        tools = {c.id: c.tool for c in out}
+        for v in verdicts:
+            gate_span(v.rule_id, v.verdict, tool=tools.get(v.call_id))
         return {
             "move": {"calls": [c.model_dump() for c in out]},
             "verdicts": [v.model_dump() for v in verdicts],
@@ -523,7 +539,7 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         ("reply", reply),
         ("escalate", escalate),
     ):
-        g.add_node(name, fn)  # type: ignore[call-overload]
+        g.add_node(name, _traced(name, fn))
     SINGLE_NODES.update(
         {
             "decide": decide,

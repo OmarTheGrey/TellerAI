@@ -32,6 +32,8 @@ from pydantic import BaseModel, Field
 
 from teller.config import Settings
 from teller.core.limits import LimitReached, ModelFailure
+from teller.telemetry.setup import common
+from teller.telemetry.spans import llm_span, record_llm
 
 
 class Reply(BaseModel):
@@ -258,17 +260,33 @@ class LiteLLMClient:
             if schema is not None:
                 kwargs["response_format"] = {"type": "json_object"}
             started = self.clock()
+            version = common().get("prompt_version", "v001")
+            span_cm = llm_span(model, agent=role, prompt_version=version)
+            span = span_cm.__enter__()
             try:
                 resp = call_with_deadline(self._completion, kwargs, limits.model_call_s)
                 reply = self._parse(model, resp, started, schema)
+                record_llm(
+                    span,
+                    model=model,
+                    agent=role,
+                    input_tokens=reply.usage.get("prompt_tokens", 0),
+                    output_tokens=reply.usage.get("completion_tokens", 0),
+                    latency_s=reply.latency_s,
+                    cost_usd=reply.cost_usd,
+                )
                 if reply.finish_reason == "length":
                     spent += reply.cost_usd
                     raise _Truncated(f"{model} stopped at max_tokens ({max_tokens})")
             except _Truncated as e:
+                span.set_attribute("llm.error", "truncated")
+                span_cm.__exit__(None, None, None)
                 truncated.add(model)
                 errors.append(str(e))
                 continue
             except Exception as e:  # noqa: BLE001 - each provider error is classified below
+                span.set_attribute("llm.error", type(e).__name__)
+                span_cm.__exit__(None, None, None)
                 if _is_unreachable(e):
                     where = (
                         f"the recorded-reply endpoint {self.settings.recorded_url}"
@@ -282,6 +300,7 @@ class LiteLLMClient:
                 kind = "timed out" if _is_timeout(e) else f"failed ({type(e).__name__})"
                 errors.append(f"{model} {kind}")
                 continue
+            span_cm.__exit__(None, None, None)
             if spent:
                 reply.cost_usd += spent
             return reply
