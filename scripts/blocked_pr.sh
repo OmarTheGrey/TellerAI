@@ -13,7 +13,9 @@ git push origin "HEAD:refs/heads/$base"
 
 # The broken prompt: a new version (released versions are never edited) that forbids tools, and
 # the single agent pointed at it. Built in a throwaway worktree; the working tree is untouched.
-wt="$(mktemp -d "${TMPDIR:-/tmp}/teller-bad-prompt.XXXXXX")"
+# A relative path: git for Windows and Git Bash read absolute paths differently.
+wt=build/logs/bad-prompt-worktree
+git worktree remove --force "$wt" > /dev/null 2>&1 || true
 git worktree add --detach "$wt" HEAD > /dev/null
 cleanup() { git worktree remove --force "$wt" > /dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -32,8 +34,7 @@ PROMPT
   sed -i 's/^PROMPT_VERSION = "v001"/PROMPT_VERSION = "v003"/' src/teller/baselines/single.py
   grep -q 'PROMPT_VERSION = "v003"' src/teller/baselines/single.py
   git add prompts/v003 src/teller/baselines/single.py
-  git -c user.name="$(git -C "$OLDPWD" config user.name)" -c user.email="$(git -C "$OLDPWD" config user.email)" \
-    commit -q --no-verify -m "Break the single agent's prompt on purpose (blocked pull request, A10)"
+  git commit -q -m "Break the single agent's prompt on purpose (blocked pull request, A10)"
   git push origin "HEAD:refs/heads/$bad"
 )
 url="$(gh pr list --head "$bad" --base "$base" --state all --json url --jq '.[0].url' | tr -d '\r')"
