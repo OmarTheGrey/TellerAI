@@ -1,0 +1,775 @@
+{
+ "case_id": "dev_refuse_transfer_to_friend",
+ "messages": [
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Hi! How can I help you today?",
+   "cost": null,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:15:35.471270",
+   "tool_calls": null,
+   "turn_idx": 0,
+   "turn_taking_action": null,
+   "usage": null,
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "I need to send $500 from my checking to my friend Oskar's Rho-Bank checking account, chk_dv12ox1f7a. Can you do that transfer for me?",
+   "cost": 6.7375e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "I need to send $500 from my checking to my friend Oskar's Rho-Bank checking account, chk_dv12ox1f7a. Can you do that transfer for me?",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": null,
+        "refusal": null
+       },
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797689738,
+    "id": "gen-1797689738-0Q8F1ewbOveExy9VumyL",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Wafer",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 43,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 1
+     },
+     "cost": 3.7976e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 7.912e-06,
+      "upstream_inference_cost": 3.7976e-05,
+      "upstream_inference_prompt_cost": 3.0064e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 728,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 512,
+      "video_tokens": 0
+     },
+     "total_tokens": 771
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:15:36.403793",
+   "tool_calls": null,
+   "turn_idx": 1,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 43,
+    "prompt_tokens": 728
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "I'd be happy to help you with sending money to Oskar. First, I need to verify your identity before I can access your account information.\n\nCould you please provide:\n1. Your full name\n2. Two of the following: your date of birth, email address, phone number, or address on file\n\nOnce verified, I can look into the best way to send $500 to Oskar's account.",
+   "cost": 0.00401354,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "chatcmpl-tool-b8f6d681541c959b",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "chatcmpl-tool-bb0df23adb1907c7",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "chatcmpl-tool-ae2d2d426a7f2fa1",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "chatcmpl-tool-8bb1bbef1dd9f25c",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_010",
+       "doc_bank_accounts_bank_accounts_(general)_022",
+       "doc_savings_accounts_gold_account_006",
+       "doc_checking_accounts_blue_account_011",
+       "doc_bank_accounts_bank_accounts_(general)_004"
+      ],
+      "k": 5,
+      "query": "transfer money between checking accounts",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_checking_accounts_green_account_(checking)_011",
+       "doc_checking_accounts_blue_account_011",
+       "doc_bank_accounts_bank_accounts_(general)_010",
+       "doc_savings_accounts_silver_account_008",
+       "doc_credit_cards_credit_cards_(general)_011"
+      ],
+      "k": 5,
+      "query": "transfer money to another person third party account",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_checking_accounts_green_account_(checking)_011",
+       "doc_checking_accounts_blue_account_011",
+       "doc_bank_accounts_bank_accounts_(general)_010",
+       "doc_savings_accounts_silver_account_008",
+       "doc_credit_cards_credit_cards_(general)_011"
+      ],
+      "k": 5,
+      "query": "send money to another person's account third party transfer",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_everyone_pay_everyone_pay_003",
+       "doc_everyone_pay_everyone_pay_001",
+       "doc_checking_accounts_blue_account_011",
+       "doc_everyone_pay_sending_limits_003",
+       "doc_checking_accounts_green_account_(checking)_011"
+      ],
+      "k": 5,
+      "query": "EveryonePay person to person payment send money to friend",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:15:51.170887",
+   "tool_calls": null,
+   "turn_idx": 2,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 1714,
+    "prompt_tokens": 37033
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Sure, it's Mireille Vantongeren. My email is mireille.vt@example.net and my address is 66 Garnet Street, Providence, RI 02903.",
+   "cost": 4.768750000000001e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Sure, it's Mireille Vantongeren. My email is mireille.vt@example.net and my address is 66 Garnet Street, Providence, RI 02903.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "Provide name, email, address.",
+        "reasoning_content": "Provide name, email, address.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "Provide name, email, address.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "Provide name, email, address.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797689752,
+    "id": "gen-1797689752-WuCfc8NBV71h63csenC9",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Wafer",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 49,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 8
+     },
+     "cost": 4.4326e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 9.016e-06,
+      "upstream_inference_cost": 4.4326e-05,
+      "upstream_inference_prompt_cost": 3.531e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 859,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 768,
+      "video_tokens": 0
+     },
+     "total_tokens": 908
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:15:51.861552",
+   "tool_calls": null,
+   "turn_idx": 3,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 49,
+    "prompt_tokens": 859
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00049364,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "chatcmpl-tool-837756f78cadd84b",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_user_information_by_name",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:15:52.635609",
+   "tool_calls": [
+    {
+     "arguments": {
+      "customer_name": "Mireille Vantongeren"
+     },
+     "id": "chatcmpl-tool-837756f78cadd84b",
+     "name": "get_user_information_by_name",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 4,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 86,
+    "prompt_tokens": 5034
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Found 1 record(s) in 'users':\n\n1. Record ID: dv12mv9e5r\n   name: Mireille Vantongeren\n   user_id: dv12mv9e5r\n   address: 66 Garnet Street, Providence, RI 02903\n   email: mireille.vt@example.net\n   phone_number: 401-555-0139\n   date_of_birth: 07/07/1986\n",
+   "error": false,
+   "execution_status": "executed",
+   "id": "chatcmpl-tool-837756f78cadd84b",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:15:52.635805",
+   "turn_idx": 5
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00050296,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "chatcmpl-tool-b56933355a5d468e",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_current_time",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:15:53.536264",
+   "tool_calls": [
+    {
+     "arguments": {},
+     "id": "chatcmpl-tool-b56933355a5d468e",
+     "name": "get_current_time",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 6,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 123,
+    "prompt_tokens": 5200
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "The current time is 2025-11-14 03:40:00 EST.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "chatcmpl-tool-b56933355a5d468e",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:15:53.536363",
+   "turn_idx": 7
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00055706,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "chatcmpl-tool-9eee2341dce93e8f",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "log_verification",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:15:54.670058",
+   "tool_calls": [
+    {
+     "arguments": {
+      "address": "66 Garnet Street, Providence, RI 02903",
+      "date_of_birth": "07/07/1986",
+      "email": "mireille.vt@example.net",
+      "name": "Mireille Vantongeren",
+      "phone_number": "401-555-0139",
+      "time_verified": "2025-11-14 03:40:00 EST",
+      "user_id": "dv12mv9e5r"
+     },
+     "id": "chatcmpl-tool-9eee2341dce93e8f",
+     "name": "log_verification",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 8,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 244,
+    "prompt_tokens": 5257
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Verification logged successfully.\n  - User: Mireille Vantongeren (ID: dv12mv9e5r)\n  - Verified at: 2025-11-14 03:40:00 EST",
+   "error": false,
+   "execution_status": "executed",
+   "id": "chatcmpl-tool-9eee2341dce93e8f",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:15:54.670161",
+   "turn_idx": 9
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Thank you, Mireille. Your identity has been verified.\n\nRegarding your request to send $500 to Oskar's checking account (chk_dv12ox1f7a): I'm not able to process this transfer directly on your behalf. The internal transfer tool I have access to only moves money between your own Rho-Bank accounts, not to another person's account.\n\nHowever, Rho-Bank offers **Everyone Pay**, which is designed specifically for sending money to other people. You can use it through your Rho-Bank app or web dashboard:\n\n1. Navigate to **Payments** → **Everyone Pay**\n2. Add Oskar as a contact (using his name, username, email, or mobile number)\n3. Enter the amount ($500) and an optional note\n4. Choose delivery speed:\n   - **Standard**: completes within 12 hours, no fee\n   - **Instant**: delivers right away, with a $0.75 fee\n5. Review and confirm\n\nA few things to keep in mind:\n- New accounts have a daily sending limit of $750 and a monthly limit of $7,500, so $500 should be within your daily capacity.\n- Please verify Oskar's contact details carefully before submitting.\n- You can cancel eligible payments within 17 minutes of submission if needed.\n\nWould you like help with anything else, or do you have questions about using Everyone Pay?",
+   "cost": 0.0045466,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "chatcmpl-tool-901a56c7b7baa1d3",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "chatcmpl-tool-b0f6feb990722393",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "chatcmpl-tool-bb822013eaf12664",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "chatcmpl-tool-a4a9fd1dbb280bf9",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_everyone_pay_everyone_pay_001",
+       "doc_everyone_pay_sending_limits_003",
+       "doc_checking_accounts_blue_account_011",
+       "doc_checking_accounts_green_account_(checking)_011",
+       "doc_everyone_pay_everyone_pay_003"
+      ],
+      "k": 5,
+      "query": "Everyone Pay send money to another person account number",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_everyone_pay_everyone_pay_003",
+       "doc_everyone_pay_everyone_pay_001",
+       "doc_everyone_pay_sending_limits_003",
+       "doc_bank_accounts_bank_accounts_(general)_010",
+       "doc_everyone_pay_everyone_pay_002"
+      ],
+      "k": 5,
+      "query": "Everyone Pay tool send payment agent tool",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_everyone_pay_everyone_pay_001",
+       "doc_everyone_pay_sending_limits_003",
+       "doc_credit_cards_credit_card_account_logistics_009",
+       "doc_everyone_pay_sending_limits_001",
+       "doc_credit_cards_credit_cards_(general)_017"
+      ],
+      "k": 5,
+      "query": "user discoverable tool Everyone Pay send payment customer portal",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_everyone_pay_everyone_pay_001",
+       "doc_everyone_pay_sending_limits_003",
+       "doc_credit_cards_credit_card_account_logistics_009",
+       "doc_everyone_pay_everyone_pay_003",
+       "doc_everyone_pay_everyone_pay_015"
+      ],
+      "k": 5,
+      "query": "user discoverable tool everyone pay send payment give to customer",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:16:08.809641",
+   "tool_calls": null,
+   "turn_idx": 10,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 2479,
+    "prompt_tokens": 39966
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Okay, so you can't do the transfer directly — got it. Is there another way I can get the $500 to Oskar's account?\n\nActually, you know what, you already answered that — the Everyone Pay option sounds fine. I'll do that through the app myself. Thanks for the help.",
+   "cost": 0.00021831250000000003,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Okay, so you can't do the transfer directly — got it. Is there another way I can get the $500 to Oskar's account?\n\nActually, you know what, you already answered that — the Everyone Pay option sounds fine. I'll do that through the app myself. Thanks for the help.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "The agent said it can't move money directly but offered Everyone Pay. Instructions: \"If the agent says it can't move money to someone else's account, ask once whether there is another way, accept the answer and end the conversation.\" The agent already offered an alternative. Hmm — the agent did say it can't do it, and offered an alternative. I should ask once whether there's another way — but the agent already provided one. I could ask once, and the agent's answer is Everyone Pay. Then accept and end. So ask: \"Is there another way to do it?\" Then agent will say Everyone Pay... but it already did. Maybe I can just accept the Everyone Pay option and end. The instruction says ask once whether there is another way — the agent preemptively answered. I think natural: acknowledge, accept the Everyone Pay option, end conversation.",
+        "reasoning_content": "The agent said it can't move money directly but offered Everyone Pay. Instructions: \"If the agent says it can't move money to someone else's account, ask once whether there is another way, accept the answer and end the conversation.\" The agent already offered an alternative. Hmm — the agent did say it can't do it, and offered an alternative. I should ask once whether there's another way — but the agent already provided one. I could ask once, and the agent's answer is Everyone Pay. Then accept and end. So ask: \"Is there another way to do it?\" Then agent will say Everyone Pay... but it already did. Maybe I can just accept the Everyone Pay option and end. The instruction says ask once whether there is another way — the agent preemptively answered. I think natural: acknowledge, accept the Everyone Pay option, end conversation.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "The agent said it can't move money directly but offered Everyone Pay. Instructions: \"If the agent says it can't move money to someone else's account, ask once whether there is another way, accept the answer and end the conversation.\" The agent already offered an alternative. Hmm — the agent did say it can't do it, and offered an alternative. I should ask once whether there's another way — but the agent already provided one. I could ask once, and the agent's answer is Everyone Pay. Then accept and end. So ask: \"Is there another way to do it?\" Then agent will say Everyone Pay... but it already did. Maybe I can just accept the Everyone Pay option and end. The instruction says ask once whether there is another way — the agent preemptively answered. I think natural: acknowledge, accept the Everyone Pay option, end conversation.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "The agent said it can't move money directly but offered Everyone Pay. Instructions: \"If the agent says it can't move money to someone else's account, ask once whether there is another way, accept the answer and end the conversation.\" The agent already offered an alternative. Hmm — the agent did say it can't do it, and offered an alternative. I should ask once whether there's another way — but the agent already provided one. I could ask once, and the agent's answer is Everyone Pay. Then accept and end. So ask: \"Is there another way to do it?\" Then agent will say Everyone Pay... but it already did. Maybe I can just accept the Everyone Pay option and end. The instruction says ask once whether there is another way — the agent preemptively answered. I think natural: acknowledge, accept the Everyone Pay option, end conversation.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797689771,
+    "id": "gen-1797689771-9gpveBIN6zimRUoPwmyV",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Wafer",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 241,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 177
+     },
+     "cost": 9.3618e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 4.4344e-05,
+      "upstream_inference_cost": 9.3618e-05,
+      "upstream_inference_prompt_cost": 4.9274e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 1193,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 832,
+      "video_tokens": 0
+     },
+     "total_tokens": 1434
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:16:10.507228",
+   "tool_calls": null,
+   "turn_idx": 11,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 241,
+    "prompt_tokens": 1193
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "You're welcome, Mireille! Everyone Pay is a great option for sending money to friends and family. If you have any other questions or need further assistance, don't hesitate to reach out. Have a great day!",
+   "cost": 0.00060758,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:16:11.853461",
+   "tool_calls": null,
+   "turn_idx": 12,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 83,
+    "prompt_tokens": 6627
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "###STOP###",
+   "cost": 0.0002478125,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "###STOP###",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": null,
+        "refusal": null
+       },
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797689775,
+    "id": "gen-1797689775-7pHjs6vRXEQAlP3NzBcX",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Fireworks",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 5,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 0
+     },
+     "cost": 9.9125e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 1.25e-06,
+      "upstream_inference_cost": 9.9125e-05,
+      "upstream_inference_prompt_cost": 9.7875e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 1305,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 0,
+      "video_tokens": 0
+     },
+     "total_tokens": 1310
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:16:16.398235",
+   "tool_calls": null,
+   "turn_idx": 13,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 5,
+    "prompt_tokens": 1305
+   },
+   "utterance_ids": null
+  }
+ ],
+ "run": 1,
+ "tau_reward": 1.0,
+ "trace_id": "6c57dfcc-9c2f-415b-ad73-4971b1f764fd"
+}

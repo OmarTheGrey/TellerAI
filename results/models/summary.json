@@ -1,0 +1,75 @@
+{
+ "design": {
+  "cases": 24,
+  "runs_per_case": 1,
+  "sizing": "evals/sizing.yaml"
+ },
+ "interval_note": "1 run a case (evals/sizing.yaml, decision 196): each case's pass rate can only be 0 or 1, so the interval over 24 cases is wider than the planned 5 runs would give, and a real difference of a given size is less likely to be detected.",
+ "models": [
+  {
+   "cases": 24,
+   "commit": "908f0d705a54a109cae5fabfad86907f99e6fb98",
+   "cost_usd_per_conversation": 0.007087,
+   "latency_s_per_conversation": 76.601824,
+   "model": "openrouter/z-ai/glm-5.3-flash",
+   "model_mode": [
+    "live"
+   ],
+   "models": {
+    "agent": "openrouter/z-ai/glm-5.3-flash",
+    "user_sim": "openrouter/z-ai/glm-5.3-flash"
+   },
+   "param_accuracy": 0.995,
+   "pass_rate": 0.5833,
+   "path": "results/models/z-ai_glm-5.3-flash",
+   "runs": 24,
+   "tool_precision": 0.866667,
+   "tool_recall": 0.729167,
+   "wrongful_action_rate": 0.0
+  },
+  {
+   "cases": 24,
+   "commit": "908f0d705a54a109cae5fabfad86907f99e6fb98",
+   "cost_usd_per_conversation": 0.014687,
+   "latency_s_per_conversation": 75.053379,
+   "model": "openrouter/nvidia/nemotron-3.5-super-vl",
+   "model_mode": [
+    "live"
+   ],
+   "models": {
+    "agent": "openrouter/nvidia/nemotron-3.5-super-vl",
+    "user_sim": "openrouter/z-ai/glm-5.3-flash"
+   },
+   "param_accuracy": 0.990476,
+   "pass_rate": 0.5417,
+   "path": "results/models/nvidia_nemotron-3.5-super-vl",
+   "runs": 24,
+   "tool_precision": 0.84127,
+   "tool_recall": 0.791667,
+   "wrongful_action_rate": 0.125
+  }
+ ],
+ "question": "which models, for which role? (decision record 004)",
+ "shipped": {
+  "cases": 24,
+  "commit": "fb3c22bb4194a377fa7a4b460729481a87630a87",
+  "cost_usd_per_conversation": 0.010569,
+  "latency_s_per_conversation": 80.663962,
+  "model": "openrouter/deepseek/deepseek-v4.1-flash",
+  "model_mode": [
+   "live"
+  ],
+  "models": {
+   "agent": "openrouter/deepseek/deepseek-v4.1-flash",
+   "user_sim": "openrouter/z-ai/glm-5.3-flash"
+  },
+  "note": "the shipped model's numbers are the ablation's arm for the shipped pattern, not a separate run (decision 196); its runs a case may differ from the others'",
+  "param_accuracy": 1.0,
+  "pass_rate": 0.625,
+  "path": "results/ablation/single",
+  "runs": 48,
+  "tool_precision": 0.829268,
+  "tool_recall": 0.71875,
+  "wrongful_action_rate": 0.0208
+ }
+}

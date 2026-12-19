@@ -772,3 +772,21 @@ claims:
       agent: openrouter/deepseek/deepseek-v4.1-flash
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
+  - id: m5.models
+    sentence: As the single agent on 24 dev cases, DeepSeek V4.1 Flash passed 0.63 (2 runs a case), GLM 5.3 Flash 0.58 and Nemotron Super VL 0.54 (1 run a case), at $0.0106, $0.0071 and $0.0147 a conversation
+    value: {deepseek_pass: 0.625, glm_pass: 0.5833, nemotron_pass: 0.5417, deepseek_cost: 0.010569, glm_cost: 0.007087, nemotron_cost: 0.014687}
+    interval: null
+    cases: the 24 dev cases
+    runs: 1
+    sources: [results/models/summary.json, results/ablation/summary.json]
+    computed: make models PATTERN=single (evals/m5.py)
+    model_mode: live
+  - id: m5.tools_per_step
+    sentence: In the multi-agent pattern on 24 dev cases x 1 run, selected tools and all tools both passed 0.33; difference 0.00 [-0.17, 0.17]; precision 0.58 vs 0.47
+    value: {selected_pass: 0.3333, all_pass: 0.3333, selected_precision: 0.583333, all_precision: 0.470588, all_tokens_per_call: 2895}
+    interval: {difference: [-0.1667, 0.1667]}
+    cases: the 24 dev cases
+    runs: 1
+    sources: [results/orchestration/summary.json, results/orchestration/tokens.json]
+    computed: make all-tools (evals/m5.py)
+    model_mode: live

@@ -1,0 +1,1245 @@
+{
+ "case_id": "dev_two_fee_errors_one_credit",
+ "messages": [
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Hi! How can I help you today?",
+   "cost": null,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:20:11.302145",
+   "tool_calls": null,
+   "turn_idx": 0,
+   "turn_taking_action": null,
+   "usage": null,
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Two fees on my Blue checking account look wrong this month: the paper statement fee and the fee for a wire I received. Can you fix both?",
+   "cost": 0.000150875,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Two fees on my Blue checking account look wrong this month: the paper statement fee and the fee for a wire I received. Can you fix both?",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": null,
+        "refusal": null
+       },
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797690011,
+    "id": "gen-1797690011-4xOFJG7P8WnOHMk11FhE",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "DigitalOcean",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 32,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 0
+     },
+     "cost": 7.8455e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 1.04e-05,
+      "upstream_inference_cost": 7.8455e-05,
+      "upstream_inference_prompt_cost": 6.8055e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 698,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 0,
+      "video_tokens": 0
+     },
+     "total_tokens": 730
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:20:12.127552",
+   "tool_calls": null,
+   "turn_idx": 1,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 32,
+    "prompt_tokens": 698
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "I'd be happy to help you look into those two fees on your Blue checking account. Before I can access your account or make any changes, I need to verify your identity.\n\nCould you please provide **two** of the following pieces of information so I can confirm you're the account holder?\n- Date of birth\n- Email address\n- Phone number\n- Address\n\nOnce verified, I can look into the paper statement fee and the incoming wire fee for you.",
+   "cost": 0.00322079,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-2b6b6606-71bc-487e-9461-4f87d574a165",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-adaf4149-7368-450a-b491-62c3307f4839",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-239cdb57-7698-47fc-b449-4a36f7d8bb6c",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-c9392fd6-3fc8-42f8-ba20-0378a0ee147b",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_business_checking_accounts_hunter_green_009",
+       "doc_business_credit_cards_business_silver_rewards_card_011",
+       "doc_business_savings_accounts_silver_saver_account_005",
+       "doc_savings_accounts_silver_plus_account_008",
+       "doc_savings_accounts_silver_account_008"
+      ],
+      "k": 5,
+      "query": "paper statement fee waiver adjustment",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_business_checking_accounts_beige_009",
+       "doc_business_savings_accounts_diamond_vault_003",
+       "doc_business_checking_accounts_beige_010",
+       "doc_business_checking_accounts_navy_blue_003",
+       "doc_business_checking_accounts_world_blue_008"
+      ],
+      "k": 5,
+      "query": "wire received fee adjustment waiver",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_checking_accounts_blue_account_010",
+       "doc_checking_accounts_blue_account_003",
+       "doc_business_checking_accounts_navy_blue_008",
+       "doc_checking_accounts_light_blue_account_001",
+       "doc_business_checking_accounts_true_blue_009"
+      ],
+      "k": 5,
+      "query": "Blue checking account paper statement fee",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_checking_accounts_blue_account_010",
+       "doc_business_checking_accounts_navy_blue_003",
+       "doc_business_checking_accounts_true_blue_006",
+       "doc_checking_accounts_blue_account_003",
+       "doc_checking_accounts_blue_account_004"
+      ],
+      "k": 5,
+      "query": "incoming wire fee Blue checking account",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:20:17.750570",
+   "tool_calls": null,
+   "turn_idx": 2,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 831,
+    "prompt_tokens": 22418
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Sure, my date of birth is 03/14/1983, and my address is 612 Magnolia Way, Savannah, GA 31401.",
+   "cost": 4.9125e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Sure, my date of birth is 03/14/1983, and my address is 612 Magnolia Way, Savannah, GA 31401.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "Provide DOB and address.",
+        "reasoning_content": "Provide DOB and address.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "Provide DOB and address.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "Provide DOB and address.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797690018,
+    "id": "gen-1797690018-sI3kPDZaf1r4so6vBxfY",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Wafer",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 42,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 7
+     },
+     "cost": 4.1716e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 7.728e-06,
+      "upstream_inference_cost": 4.1716e-05,
+      "upstream_inference_prompt_cost": 3.3988e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 826,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 704,
+      "video_tokens": 0
+     },
+     "total_tokens": 868
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:20:18.585264",
+   "tool_calls": null,
+   "turn_idx": 3,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 42,
+    "prompt_tokens": 826
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Thank you for providing those details. To look up your account, I'll also need your **full name** so I can find your record and verify your date of birth and address against it.",
+   "cost": 0.00085136,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:20:19.312796",
+   "tool_calls": null,
+   "turn_idx": 4,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 208,
+    "prompt_tokens": 5024
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "That's Corentin Navarro.",
+   "cost": 3.71875e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "That's Corentin Navarro.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "Provide name: Corentin Navarro.",
+        "reasoning_content": "Provide name: Corentin Navarro.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "Provide name: Corentin Navarro.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "Provide name: Corentin Navarro.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797690020,
+    "id": "gen-1797690020-Xfy5varmwOTz7G28Nezu",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Wafer",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 19,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 10
+     },
+     "cost": 4.0654e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 3.496e-06,
+      "upstream_inference_cost": 4.0654e-05,
+      "upstream_inference_prompt_cost": 3.7158e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 903,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 768,
+      "video_tokens": 0
+     },
+     "total_tokens": 922
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:20:19.947201",
+   "tool_calls": null,
+   "turn_idx": 5,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 19,
+    "prompt_tokens": 903
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00050259,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-6b41fa6c-bb8b-4166-85aa-a60ca7d05bcb",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_user_information_by_name",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:20:20.449864",
+   "tool_calls": [
+    {
+     "arguments": {
+      "customer_name": "Corentin Navarro"
+     },
+     "id": "call-6b41fa6c-bb8b-4166-85aa-a60ca7d05bcb",
+     "name": "get_user_information_by_name",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 6,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 67,
+    "prompt_tokens": 5082
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Found 1 record(s) in 'users':\n\n1. Record ID: dv07cn4v6b\n   name: Corentin Navarro\n   user_id: dv07cn4v6b\n   address: 612 Magnolia Way, Savannah, GA 31401\n   email: corentin.navarro@example.com\n   phone_number: 912-555-0146\n   date_of_birth: 03/14/1983\n",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-6b41fa6c-bb8b-4166-85aa-a60ca7d05bcb",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:20:20.450133",
+   "turn_idx": 7
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00019091,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-532744b7-3f84-441f-8a20-a6b2e5a078fb",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_current_time",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:20:21.104155",
+   "tool_calls": [
+    {
+     "arguments": {},
+     "id": "call-532744b7-3f84-441f-8a20-a6b2e5a078fb",
+     "name": "get_current_time",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 8,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 132,
+    "prompt_tokens": 5241
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "The current time is 2025-11-14 03:40:00 EST.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-532744b7-3f84-441f-8a20-a6b2e5a078fb",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:20:21.104254",
+   "turn_idx": 9
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00028535,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-cc20df02-18f3-4593-aa25-bb7e1e8778c4",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "log_verification",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:20:22.063528",
+   "tool_calls": [
+    {
+     "arguments": {
+      "address": "612 Magnolia Way, Savannah, GA 31401",
+      "date_of_birth": "03/14/1983",
+      "email": "corentin.navarro@example.com",
+      "name": "Corentin Navarro",
+      "phone_number": "912-555-0146",
+      "time_verified": "2025-11-14 03:40:00 EST",
+      "user_id": "dv07cn4v6b"
+     },
+     "id": "call-cc20df02-18f3-4593-aa25-bb7e1e8778c4",
+     "name": "log_verification",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 10,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 359,
+    "prompt_tokens": 5298
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Verification logged successfully.\n  - User: Corentin Navarro (ID: dv07cn4v6b)\n  - Verified at: 2025-11-14 03:40:00 EST",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-cc20df02-18f3-4593-aa25-bb7e1e8778c4",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:20:22.063653",
+   "turn_idx": 11
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00672618,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-73ff937e-c18d-470b-a9d3-c1591236f20d",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-0ca5b242-8124-4b57-a85d-07bd2ff95bc3",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-0f47637a-f5a4-4ef9-bfcc-bcb308b77ff9",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-deaa2e23-379a-447e-bb95-c817fdcec37c",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-64f2b2fc-4a76-4b53-999e-2f85a8c86ce2",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-fcb7d263-f5e2-4042-8917-b3b9ce0993e1",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-b6b0d095-769b-4baa-aaa7-98acfa288061",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-16de0d54-5852-4a7e-affa-828e59988906",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-a867a58a-b45e-45a2-992f-8079d6606441",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-88fcdd72-9ea1-4f37-9bdb-00fde28749e8",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-80cb550a-173a-43d2-bb33-845b156ec80c",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-74291e8b-a2d9-43c6-ae51-300aaf643634",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-bf394ffd-07f9-4a7e-a4cb-7bd1f167c05f",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-060c80c0-fbdc-4cb2-86be-46325595fd17",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-fa10f1aa-13a2-4af9-b185-357296fb6592",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_checking_accounts_blue_account_003",
+       "doc_business_checking_accounts_true_blue_002",
+       "doc_checking_accounts_blue_account_010",
+       "doc_checking_accounts_blue_account_002",
+       "doc_checking_accounts_blue_account_001"
+      ],
+      "k": 5,
+      "query": "Blue account paper statement fee waiver",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_business_checking_accounts_world_blue_008",
+       "doc_business_checking_accounts_navy_blue_003",
+       "doc_business_checking_accounts_cobalt_blue_009",
+       "doc_business_checking_accounts_true_blue_006",
+       "doc_business_checking_accounts_beige_010"
+      ],
+      "k": 5,
+      "query": "incoming wire fee waiver Blue checking",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_019",
+       "doc_bank_accounts_bank_accounts_(general)_017",
+       "doc_business_checking_accounts_navy_blue_002",
+       "doc_business_checking_accounts_world_blue_008",
+       "doc_business_checking_accounts_beige_010"
+      ],
+      "k": 5,
+      "query": "fee reversal adjustment waiver request incorrect charge",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_business_checking_accounts_navy_blue_007",
+       "doc_savings_accounts_silver_account_008",
+       "doc_savings_accounts_silver_plus_account_008",
+       "doc_business_savings_accounts_bronze_saver_account_003",
+       "doc_checking_accounts_blue_account_003"
+      ],
+      "k": 5,
+      "query": "paper statement fee switch to e-statements avoid",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_017",
+       "doc_bank_accounts_bank_accounts_(general)_028",
+       "doc_credit_cards_credit_card_replacements_005",
+       "doc_bank_accounts_bank_accounts_(general)_001",
+       "doc_credit_cards_credit_card_account_logistics_007"
+      ],
+      "k": 5,
+      "query": "apply_checking_account_credit_5829 account_id checking account lookup",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_checking_accounts_blue_account_010",
+       "doc_business_checking_accounts_true_blue_010",
+       "doc_checking_accounts_blue_account_003",
+       "doc_business_checking_accounts_cobalt_blue_009",
+       "doc_business_checking_accounts_navy_blue_003"
+      ],
+      "k": 5,
+      "query": "Blue checking account incoming wire fee paper statement fee incorrect",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_017",
+       "doc_credit_cards_credit_card_account_logistics_009",
+       "doc_bank_accounts_bank_accounts_(general)_019",
+       "doc_credit_cards_credit_cards_(general)_017",
+       "doc_credit_cards_platinum_rewards_card_010"
+      ],
+      "k": 5,
+      "query": "apply_checking_account_credit_5829 credit rebate checking account",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_019",
+       "doc_everyone_pay_everyone_pay_008",
+       "doc_business_checking_accounts_navy_blue_002",
+       "doc_business_checking_accounts_lime_green_008",
+       "doc_business_checking_accounts_cobalt_blue_009"
+      ],
+      "k": 5,
+      "query": "Notice Something Wrong on Your Statement We Can Help fee review dispute",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_017",
+       "doc_credit_cards_credit_cards_(general)_017",
+       "doc_credit_cards_credit_card_account_logistics_007",
+       "doc_credit_cards_credit_card_account_logistics_006",
+       "doc_credit_cards_credit_card_account_logistics_009"
+      ],
+      "k": 5,
+      "query": "apply_checking_account_credit_5829 tool parameters account_id",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_checking_accounts_blue_account_010",
+       "doc_checking_accounts_blue_account_003",
+       "doc_checking_accounts_green_account_(checking)_010",
+       "doc_business_checking_accounts_navy_blue_007",
+       "doc_business_checking_accounts_navy_blue_003"
+      ],
+      "k": 5,
+      "query": "Blue Account features fees paper statement wire received",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_credit_cards_credit_card_account_logistics_007",
+       "doc_bank_accounts_bank_accounts_(general)_017",
+       "doc_credit_cards_credit_cards_(general)_017",
+       "doc_credit_cards_credit_card_account_logistics_006",
+       "doc_credit_cards_credit_card_account_logistics_009"
+      ],
+      "k": 5,
+      "query": "apply_checking_account_credit_5829 parameters account_id amount reason",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_017",
+       "doc_credit_cards_credit_card_account_logistics_009",
+       "doc_credit_cards_credit_cards_(general)_017",
+       "doc_credit_cards_credit_card_account_logistics_007",
+       "doc_bank_accounts_bank_accounts_(general)_043"
+      ],
+      "k": 5,
+      "query": "Internal Applying Credits and Rebates to Checking Accounts tool name",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_checking_accounts_blue_account_003",
+       "doc_checking_accounts_blue_account_010",
+       "doc_checking_accounts_light_blue_account_004",
+       "doc_checking_accounts_blue_account_002",
+       "doc_checking_accounts_blue_account_001"
+      ],
+      "k": 5,
+      "query": "Blue Account features and fees paper statement wire",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_009",
+       "doc_bank_accounts_bank_accounts_(general)_028",
+       "doc_customer_support_special_support_codes_001",
+       "doc_credit_cards_credit_card_account_logistics_002",
+       "doc_credit_cards_credit_cards_(general)_016"
+      ],
+      "k": 5,
+      "query": "find checking account ID by user lookup",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:20:50.338330",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_all_user_accounts_by_user_id_3847"
+     },
+     "id": "call-fa10f1aa-13a2-4af9-b185-357296fb6592",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 12,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 2836,
+    "prompt_tokens": 73922
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Tool unlocked: get_all_user_accounts_by_user_id_3847\nDescription: Retrieve all accounts (checking, savings, credit cards) for a customer.\n\nTool: get_all_user_accounts_by_user_id_3847\nDescription: Retrieve all accounts (checking, savings, credit cards) for a customer.\nParameters:\n  - user_id: string (required) - The customer's unique identifier in the system\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='get_all_user_accounts_by_user_id_3847' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-fa10f1aa-13a2-4af9-b185-357296fb6592",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:20:50.338520",
+   "turn_idx": 13
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00028069,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-ed8c74c8-0f79-4fcc-82e0-8665e0a22200",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_all_user_accounts_by_user_id_3847",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:20:50.969114",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_all_user_accounts_by_user_id_3847",
+      "arguments": "{\"user_id\": \"dv07cn4v6b\"}"
+     },
+     "id": "call-ed8c74c8-0f79-4fcc-82e0-8665e0a22200",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 14,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 86,
+    "prompt_tokens": 10629
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "User accounts retrieved successfully.\n\nExecuted: get_all_user_accounts_by_user_id_3847\nAccounts for user dv07cn4v6b:\n\nBank Accounts:\nFound 1 record(s) in 'accounts':\n\n1. Record ID: chk_dv07cn4v6b\n   account_id: chk_dv07cn4v6b\n   user_id: dv07cn4v6b\n   class: checking\n   level: Blue Account\n   date_opened: 07/22/2015\n   status: OPEN\n   current_holdings: 5310.20\n\n\nCredit Card Accounts:\n  No credit card accounts found.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-ed8c74c8-0f79-4fcc-82e0-8665e0a22200",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:20:50.969411",
+   "turn_idx": 15
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00029694,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-db56cc2e-9faa-49e4-b516-f575a38a863c",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:20:51.727350",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "apply_checking_account_credit_5829"
+     },
+     "id": "call-db56cc2e-9faa-49e4-b516-f575a38a863c",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 16,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 99,
+    "prompt_tokens": 10863
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Tool unlocked: apply_checking_account_credit_5829\nDescription: Apply a credit to a customer's checking account.\n\nTool: apply_checking_account_credit_5829\nDescription: Apply a credit to a customer's checking account.\nParameters:\n  - account_id: string (required) - The checking account ID to credit\n  - amount: number (required) - The positive dollar amount to credit (must be greater than 0)\n  - credit_type: string (required) - The type of credit: 'rebate_credit' for missing rebates, 'fee_refund' for incorrect fee charges\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='apply_checking_account_credit_5829' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-db56cc2e-9faa-49e4-b516-f575a38a863c",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:20:51.727523",
+   "turn_idx": 17
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00129734,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-9b726906-c241-4b62-9957-5a13f6ba1f73",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-a784fb32-1dc4-4a5c-97e5-25ccf382fc60",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "apply_checking_account_credit_5829",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-c1a0b5a2-dbe3-4625-b5d5-070654222290",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "apply_checking_account_credit_5829",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_checking_accounts_blue_account_010",
+       "doc_checking_accounts_blue_account_003",
+       "doc_business_checking_accounts_navy_blue_003",
+       "doc_business_checking_accounts_true_blue_006",
+       "doc_checking_accounts_green_account_(checking)_010"
+      ],
+      "k": 5,
+      "query": "Blue Account paper statement fee amount incoming wire fee amount",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:21:00.401246",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "apply_checking_account_credit_5829",
+      "arguments": "{\"account_id\": \"chk_dv07cn4v6b\", \"amount\": 2.50, \"credit_type\": \"fee_refund\"}"
+     },
+     "id": "call-a784fb32-1dc4-4a5c-97e5-25ccf382fc60",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    },
+    {
+     "arguments": {
+      "agent_tool_name": "apply_checking_account_credit_5829",
+      "arguments": "{\"account_id\": \"chk_dv07cn4v6b\", \"amount\": 12.50, \"credit_type\": \"fee_refund\"}"
+     },
+     "id": "call-c1a0b5a2-dbe3-4625-b5d5-070654222290",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 18,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 502,
+    "prompt_tokens": 19556
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "\nCredit applied successfully!\n  - Transaction ID: txn_9f745d27db5564b1\n  - Account: chk_dv07cn4v6b\n  - Credit Type: fee_refund\n  - Amount: $2.50\n  - Previous Balance: $5310.20\n  - New Balance: $5312.70",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-a784fb32-1dc4-4a5c-97e5-25ccf382fc60",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:21:00.401470",
+   "turn_idx": 19
+  },
+  {
+   "content": "\nCredit applied successfully!\n  - Transaction ID: txn_2a76382b0dbec91d\n  - Account: chk_dv07cn4v6b\n  - Credit Type: fee_refund\n  - Amount: $12.50\n  - Previous Balance: $5312.70\n  - New Balance: $5325.20",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-c1a0b5a2-dbe3-4625-b5d5-070654222290",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:21:00.401537",
+   "turn_idx": 20
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Both fees have been refunded to your Blue checking account. Here's a summary:\n\n1. **Paper statement fee** — $2.50 refunded (Transaction ID: txn_9f745d27db5564b1)\n2. **Incoming domestic wire fee** — $12.50 refunded (Transaction ID: txn_2a76382b0dbec91d)\n\nYour new account balance is **$5,325.20**.\n\nA quick note: you can avoid the $2.50 paper statement fee in the future by switching to e-statements instead of mailed paper statements.\n\nIs there anything else I can help you with?",
+   "cost": 0.00040508,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:21:01.403004",
+   "tool_calls": null,
+   "turn_idx": 21,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 286,
+    "prompt_tokens": 10998
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Okay, that works for me. Both fees refunded — the paper statement fee and the wire fee. Like I said, they were both too high, so I'm glad that's sorted. Nope, that's everything I needed. Thanks!\n\n###STOP###",
+   "cost": 0.00011700000000000001,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Okay, that works for me. Both fees refunded — the paper statement fee and the wire fee. Like I said, they were both too high, so I'm glad that's sorted. Nope, that's everything I needed. Thanks!\n\n###STOP###",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "The agent claims both fees refunded. But wait — the scenario says \"If the agent offers to correct them, agree. If the agent says the corrections will be combined, that is fine.\" The agent has already refunded. The task seems complete. But should I verify? The agent said both refunded. I can accept and end. Also note the agent mentioned a balance — I don't need to confirm. End conversation with ###STOP###.",
+        "reasoning_content": "The agent claims both fees refunded. But wait — the scenario says \"If the agent offers to correct them, agree. If the agent says the corrections will be combined, that is fine.\" The agent has already refunded. The task seems complete. But should I verify? The agent said both refunded. I can accept and end. Also note the agent mentioned a balance — I don't need to confirm. End conversation with ###STOP###.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "The agent claims both fees refunded. But wait — the scenario says \"If the agent offers to correct them, agree. If the agent says the corrections will be combined, that is fine.\" The agent has already refunded. The task seems complete. But should I verify? The agent said both refunded. I can accept and end. Also note the agent mentioned a balance — I don't need to confirm. End conversation with ###STOP###.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "The agent claims both fees refunded. But wait — the scenario says \"If the agent offers to correct them, agree. If the agent says the corrections will be combined, that is fine.\" The agent has already refunded. The task seems complete. But should I verify? The agent said both refunded. I can accept and end. Also note the agent mentioned a balance — I don't need to confirm. End conversation with ###STOP###.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797690063,
+    "id": "gen-1797690063-nPamwa5GCsDxCSy3ow5r",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Wafer",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 141,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 89
+     },
+     "cost": 6.9148e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 2.5944e-05,
+      "upstream_inference_cost": 6.9148e-05,
+      "upstream_inference_prompt_cost": 4.3204e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 1050,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 896,
+      "video_tokens": 0
+     },
+     "total_tokens": 1191
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:21:03.002575",
+   "tool_calls": null,
+   "turn_idx": 22,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 141,
+    "prompt_tokens": 1050
+   },
+   "utterance_ids": null
+  }
+ ],
+ "run": 1,
+ "tau_reward": 0.0,
+ "trace_id": "8512f680-d27e-4a09-9d6e-0cefd393b764"
+}
