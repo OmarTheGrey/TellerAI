@@ -1,6 +1,15 @@
-# Dollars per token, by LiteLLM model ID, from OpenRouter's catalogue on 2026-12-18
-# (docs/decisions/101-model-ids.md). Used to cost a reply when OpenRouter reports no cost.
-openrouter/deepseek/deepseek-v4.1-flash:      {input: 0.00000005, output: 0.00000048}
+# Dollars per token, by LiteLLM model ID (M1 review M3; decision 112).
+#
+# What a call really costs is OpenRouter's own billed `usage.cost`, which every live call asks for and
+# every cost record uses when present. These figures are the fallback when a reply carries no cost,
+# and the basis for clamping max_tokens to the spend cap, so they are set high on purpose:
+# OpenRouter serves each model from many providers at different prices (its public endpoint listing
+# on 2026-12-19 shows DeepSeek V4.1 Flash from $0.02 to $0.58 input and $0.20 to $2.40 output per
+# million tokens, GLM 5.3 Flash from $0.0375 to $0.40 and $0.125 to $1.30), and the M1 pilot was
+# billed above decision 101's list prices: a DeepSeek reply of 131,072 output tokens cost $0.07858
+# (at least $0.5995 a million), and GLM prompts were billed at $0.1875 a million. Calls now ask for
+# the cheapest provider first (limits.yaml `openrouter.provider`).
+openrouter/deepseek/deepseek-v4.1-flash:      {input: 0.00000015, output: 0.0000006}
 openrouter/deepseek/deepseek-v4.1-flash-1214: {input: 0.00000015, output: 0.0000006}
-openrouter/z-ai/glm-5.3-flash:                {input: 0.000000042, output: 0.000000184}
-openrouter/nvidia/nemotron-3.5-super-vl:      {input: 0.00000015, output: 0.00000047}
+openrouter/z-ai/glm-5.3-flash:                {input: 0.0000001875, output: 0.000000625}
+openrouter/nvidia/nemotron-3.5-super-vl:      {input: 0.0000003, output: 0.0000009}    # 9 providers, up to $0.30 / $0.90

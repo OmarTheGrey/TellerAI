@@ -19,6 +19,8 @@ context_budget:                    # tokens per model call
   recent_turns: 4000
   lessons_and_exemplars: 1500
   tool_schemas: 1500
+  tool_result_chars: 12000         # the most of one tool result shown in its own turn (~4,000 tokens)
+  old_result_chars: 600            # of a non-search result from an earlier turn
 
 tool_runtime:
   read_timeout_s: 5
@@ -31,3 +33,30 @@ tool_runtime:
   breaker_open_s: 30
   gate_token_ttl_s: 60
   max_result_chars: 20000          # longer results are truncated and flagged
+
+# Model calls (M1 review I1, I2; decision 112). Per role: the most output a call may produce, and
+# OpenRouter's reasoning limit. Roles without an entry use `default`. Before each call max_tokens is
+# lowered to what is left of the conversation's spend cap (at the output price times the margin).
+model_output:
+  default: {max_tokens: 4096, reasoning: {max_tokens: 1024}}
+  single:  {max_tokens: 4096, reasoning: {max_tokens: 1024}}
+  planner: {max_tokens: 4096, reasoning: {max_tokens: 1024}}
+  executor: {max_tokens: 4096, reasoning: {max_tokens: 1024}}
+  reader:  {max_tokens: 1024, reasoning: {effort: low}}   # classification and extraction
+  verifier: {max_tokens: 1024, reasoning: {effort: low}}
+  user_sim: {max_tokens: 2048, reasoning: {effort: low}}
+spend_clamp_margin: 1.25   # prices may run above pricing.yaml; clamp as if they were this much higher
+min_output_tokens: 256     # less room than this under the spend cap: escalate instead of calling
+
+openrouter:
+  provider: {sort: price}  # among the providers serving a model, try the cheapest first
+
+workflow:
+  identity_tries: 3        # failed identity attempts before the workflow offers a transfer
+  fill_tries: 6            # rounds of asking for missing details before it offers a transfer
+  evidence_items: 6        # the most recent tool results shown when filling arguments
+  evidence_chars: 4000     # characters kept from each
+
+search:
+  default_k: 5             # documents search_policy returns when the model doesn't say
+  max_k: 10                # the most it may ask for (the benchmark's KB_search returns 10)

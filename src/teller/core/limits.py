@@ -86,3 +86,13 @@ class Limits:
                 "spend_per_conversation_usd",
                 f"${spent_usd:.4f} >= ${self.spend_per_conversation_usd:.4f}",
             )
+
+
+class ModelFailure(RuntimeError):
+    """A model call that failed after its retries and fallback. The core escalates on it instead
+    of crashing; the model client's ModelUnavailable is one. `cost_usd` is what the failed attempts
+    were still billed (a reply cut off at max_tokens costs money)."""
+
+    def __init__(self, message: str, cost_usd: float = 0.0) -> None:
+        super().__init__(message)
+        self.cost_usd = cost_usd

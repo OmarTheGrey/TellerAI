@@ -50,6 +50,7 @@ def test_same_requests_twice_give_same_keys() -> None:
         ("presence_penalty", 0.5),
         ("frequency_penalty", 0.5),
         ("logit_bias", {"1": -100}),
+        ("reasoning", {"max_tokens": 1024}),
     ],
 )
 def test_options_that_change_the_reply_change_the_key(field: str, value: object) -> None:

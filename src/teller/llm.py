@@ -1,10 +1,20 @@
-"""The one model client (contracts section 2).
+"""The one model client (contracts section 2; decision 112).
 
-`complete(role, messages, tools=None, schema=None) -> Reply`. The role maps to a model through
-config. Each call has the 45-second limit; on a timeout or a provider error it is retried once, then
-sent to the fallback model. All live calls go through OpenRouter (SPEC A22); when OpenRouter itself
-is unreachable the error says so by name, because the fallback goes through it too. In recorded
-mode the same requests go to the recorded-reply endpoint instead.
+`complete(role, messages, tools=None, schema=None, *, max_cost_usd=None) -> Reply`. The role maps to
+a model through config.
+
+- **Deadline.** Each call runs in a worker thread and is abandoned at `model_call_s` (45 s) of wall
+  clock, whatever the HTTP client does; then it is retried once, then sent to the fallback model.
+- **Output limits.** `max_tokens` and OpenRouter's reasoning limit come from `limits.yaml`
+  (`model_output`, per role). With `max_cost_usd` (what is left of the conversation's spend cap),
+  `max_tokens` is lowered so the call can't cost more than that; when even `min_output_tokens` won't
+  fit, the call isn't made and `LimitReached("spend_per_conversation_usd")` is raised.
+- **Cut-off replies.** A reply that stopped at `max_tokens` (`finish_reason == "length"`) is
+  a failed call: the same limit would cut a retry off too, so it goes to the fallback model.
+- **Routing.** All live calls go through OpenRouter (SPEC A22), providers tried cheapest first
+  (`limits.yaml` `openrouter.provider`), asking for OpenRouter's own billed cost. When OpenRouter
+  itself is unreachable the error says so by name, because the fallback goes through it too. In
+  recorded mode the same requests go to the recorded-reply endpoint.
 
 The client is passed into the graph, never imported by it, so tests run the graph with a scripted
 model.
@@ -13,6 +23,7 @@ model.
 from __future__ import annotations
 
 import json
+import threading
 import time
 from collections.abc import Callable
 from typing import Any, Protocol
@@ -20,6 +31,7 @@ from typing import Any, Protocol
 from pydantic import BaseModel, Field
 
 from teller.config import Settings
+from teller.core.limits import LimitReached, ModelFailure
 
 
 class Reply(BaseModel):
@@ -30,6 +42,7 @@ class Reply(BaseModel):
     model: str = ""
     latency_s: float = 0.0
     parsed: Any = None
+    finish_reason: str | None = None
 
 
 class LLM(Protocol):
@@ -39,19 +52,29 @@ class LLM(Protocol):
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         schema: type | None = None,
+        *,
+        max_cost_usd: float | None = None,
     ) -> Reply: ...
 
 
-class ModelUnavailable(RuntimeError):
+class ModelUnavailable(ModelFailure):
     pass
 
 
-def _is_timeout(e: Exception) -> bool:
-    name = type(e).__name__.lower()
-    return "timeout" in name or isinstance(e, TimeoutError)
+class _Truncated(Exception):
+    pass
 
 
-def _is_unreachable(e: Exception) -> bool:
+def estimate_tokens(obj: Any) -> int:
+    """A deliberately high estimate: one token per three characters of the JSON."""
+    return len(json.dumps(obj, ensure_ascii=False)) // 3 + 1
+
+
+def _is_timeout(e: BaseException) -> bool:
+    return "timeout" in type(e).__name__.lower() or isinstance(e, TimeoutError)
+
+
+def _is_unreachable(e: BaseException) -> bool:
     name = type(e).__name__
     return name in ("APIConnectionError", "ConnectError", "ConnectionError") or isinstance(
         e, ConnectionError
@@ -62,6 +85,27 @@ def _get(obj: Any, key: str, default: Any = None) -> Any:
     if isinstance(obj, dict):
         return obj.get(key, default)
     return getattr(obj, key, default)
+
+
+def call_with_deadline(fn: Callable[..., Any], kwargs: dict[str, Any], seconds: float) -> Any:
+    """Run fn(**kwargs) in a daemon thread and give up after `seconds` of wall clock. An abandoned
+    call keeps running in its thread until the provider answers, but nobody waits for it."""
+    box: dict[str, Any] = {}
+
+    def run() -> None:
+        try:
+            box["value"] = fn(**kwargs)
+        except BaseException as e:  # noqa: BLE001 - handed back to the caller below
+            box["error"] = e
+
+    worker = threading.Thread(target=run, daemon=True, name="model-call")
+    worker.start()
+    worker.join(seconds)
+    if worker.is_alive():
+        raise TimeoutError(f"no answer within {seconds:g} s")
+    if "error" in box:
+        raise box["error"]
+    return box["value"]
 
 
 class LiteLLMClient:
@@ -100,8 +144,37 @@ class LiteLLMClient:
             + usage.get("completion_tokens", 0) * price.output
         )
 
+    def _limits(
+        self,
+        role: str,
+        model: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None,
+        max_cost_usd: float | None,
+    ) -> tuple[int, dict[str, Any] | None]:
+        """max_tokens and the reasoning setting for this call, after the spend clamp."""
+        cfg = self.settings.output_limits(role)
+        max_tokens = int(cfg["max_tokens"])
+        reasoning = dict(cfg["reasoning"]) if cfg.get("reasoning") else None
+        price = self.settings.price(model)
+        if max_cost_usd is not None and price is not None:
+            margin = self.settings.spend_clamp_margin
+            input_cost = estimate_tokens([messages, tools or []]) * price.input * margin
+            room = (max_cost_usd - input_cost) / (price.output * margin)
+            if room < self.settings.min_output_tokens:
+                raise LimitReached(
+                    "spend_per_conversation_usd",
+                    f"${max(max_cost_usd, 0):.4f} left: not enough for one more call",
+                )
+            max_tokens = min(max_tokens, int(room))
+        if reasoning and "max_tokens" in reasoning and reasoning["max_tokens"] >= max_tokens:
+            reasoning["max_tokens"] = max_tokens // 2
+        return max_tokens, reasoning
+
     def _parse(self, model: str, resp: Any, started: float, schema: type | None) -> Reply:
-        msg = _get(_get(resp, "choices")[0], "message")
+        choice = _get(resp, "choices")[0]
+        msg = _get(choice, "message")
+        finish = _get(choice, "finish_reason")
         calls = []
         for tc in _get(msg, "tool_calls") or []:
             fn = _get(tc, "function")
@@ -133,6 +206,7 @@ class LiteLLMClient:
             model=model,
             latency_s=self.clock() - started,
             parsed=parsed,
+            finish_reason=finish,
         )
 
     def complete(
@@ -141,6 +215,8 @@ class LiteLLMClient:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         schema: type | None = None,
+        *,
+        max_cost_usd: float | None = None,
     ) -> Reply:
         primary = self.settings.model_for(role)
         if not primary:
@@ -152,16 +228,30 @@ class LiteLLMClient:
         if self.settings.fallback_model:
             chain.append(self.settings.fallback_model)
         errors: list[str] = []
+        truncated: set[str] = set()
+        spent = 0.0
         for model in chain:
+            if model in truncated:
+                continue
+            left = None if max_cost_usd is None else max_cost_usd - spent
+            max_tokens, reasoning = self._limits(role, model, messages, tools, left)
+            extra: dict[str, Any] = {}
+            if reasoning:
+                extra["reasoning"] = reasoning
+            if self.settings.model_mode == "live":
+                extra["usage"] = {"include": True}
+                if self.settings.openrouter.get("provider"):
+                    extra["provider"] = self.settings.openrouter["provider"]
             kwargs: dict[str, Any] = {
                 **self._route(model),
                 "messages": messages,
                 "timeout": limits.model_call_s,
                 "temperature": 0,
                 "num_retries": 0,
+                "max_tokens": max_tokens,
             }
-            if self.settings.model_mode == "live":
-                kwargs["extra_body"] = {"usage": {"include": True}}
+            if extra:
+                kwargs["extra_body"] = extra
             if tools:
                 kwargs["tools"] = tools
                 kwargs["tool_choice"] = "auto"
@@ -169,7 +259,15 @@ class LiteLLMClient:
                 kwargs["response_format"] = {"type": "json_object"}
             started = self.clock()
             try:
-                resp = self._completion(**kwargs)
+                resp = call_with_deadline(self._completion, kwargs, limits.model_call_s)
+                reply = self._parse(model, resp, started, schema)
+                if reply.finish_reason == "length":
+                    spent += reply.cost_usd
+                    raise _Truncated(f"{model} stopped at max_tokens ({max_tokens})")
+            except _Truncated as e:
+                truncated.add(model)
+                errors.append(str(e))
+                continue
             except Exception as e:  # noqa: BLE001 - each provider error is classified below
                 if _is_unreachable(e):
                     where = (
@@ -184,5 +282,7 @@ class LiteLLMClient:
                 kind = "timed out" if _is_timeout(e) else f"failed ({type(e).__name__})"
                 errors.append(f"{model} {kind}")
                 continue
-            return self._parse(model, resp, started, schema)
-        raise ModelUnavailable("; ".join(errors))
+            if spent:
+                reply.cost_usd += spent
+            return reply
+        raise ModelUnavailable("; ".join(errors), cost_usd=spent)

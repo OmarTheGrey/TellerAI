@@ -25,6 +25,7 @@ KEY_FIELDS = (
     "presence_penalty",
     "frequency_penalty",
     "logit_bias",
+    "reasoning",  # OpenRouter's reasoning limit (decision 112)
 )
 
 

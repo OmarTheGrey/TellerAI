@@ -34,3 +34,13 @@ are an estimate (single agent × 3) and are re-projected after M5's first runs, 
 
 **What would change it.** M5's measured multi-agent cost; a context budget or output limit that
 lowers the single agent's cost; a different ceiling.
+
+**Correction (after the M1 review, I2 and M6).** As written above, the cap was checked only before a
+model call and output was unlimited, so it was not a hard stop: task_004's agent spent $0.0811 against
+the $0.05 cap, $0.0786 of it in one call. Since decision 112 each call's output is bounded by what is
+left of the cap, so the cap is an upper bound on what the agent is billed, up to the margin in
+`limits.yaml`. Two figures above were loose: the pilot's runaway call produced 131,072 completion
+tokens (132,755 for the whole conversation), and the conversation-unit rows in the projection add up
+to 4,942, not "about 4,700". The "$0.0008" and "up to $0.01" per call were estimates at decision
+101's list prices (16,000 and 200,000 input tokens at $0.05 a million); `evals/claims.yaml` now holds
+each of these numbers. The re-measured pilot and projection are in decision 116.

@@ -64,6 +64,12 @@ class Settings(BaseModel):
     budget_usd: float | None = None
     run_budget_usd: float | None = None
     defenses: bool = True
+    model_output: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    openrouter: dict[str, Any] = Field(default_factory=dict)
+    spend_clamp_margin: float = 1.25
+    min_output_tokens: int = 256
+    workflow: dict[str, int] = Field(default_factory=dict)
+    search: dict[str, int] = Field(default_factory=dict)
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -104,6 +110,12 @@ class Settings(BaseModel):
                 float(get("TELLER_RUN_BUDGET_USD")) if get("TELLER_RUN_BUDGET_USD") else None
             ),
             "defenses": get("TELLER_DEFENSES").lower() != "off",
+            "model_output": limits["model_output"],
+            "openrouter": limits["openrouter"],
+            "spend_clamp_margin": float(limits["spend_clamp_margin"]),
+            "min_output_tokens": int(limits["min_output_tokens"]),
+            "workflow": limits["workflow"],
+            "search": limits["search"],
         }
         defaults.update(data)
         return defaults
@@ -115,3 +127,7 @@ class Settings(BaseModel):
 
     def price(self, model: str) -> Price | None:
         return self.pricing.get(model)
+
+    def output_limits(self, role: str) -> dict[str, Any]:
+        """max_tokens and the reasoning limit for a role (limits.yaml `model_output`)."""
+        return dict(self.model_output.get(role) or self.model_output["default"])

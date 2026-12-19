@@ -88,7 +88,9 @@ def test_cost_from_usage_and_prices(tmp_path: Path) -> None:
     reply = LiteLLMClient(s, completion=lambda **kw: _resp()).complete(
         "single", [], tools=[{"type": "function"}]
     )
-    assert reply.cost_usd == pytest.approx(1000 * 0.00000005 + 100 * 0.00000048)
+    price = s.price("openrouter/deepseek/deepseek-v4.1-flash")
+    assert price is not None
+    assert reply.cost_usd == pytest.approx(1000 * price.input + 100 * price.output)
     assert reply.tool_calls[0] == {"id": "c1", "name": "get_current_time", "arguments": {}}
     assert reply.tool_calls[1]["arguments"] == {"_unparsed": "{broken"}
     reported = LiteLLMClient(s, completion=lambda **kw: _resp(cost=0.123)).complete("single", [])
@@ -117,4 +119,5 @@ def test_recorded_mode_goes_to_the_replay_endpoint(tmp_path: Path) -> None:
 
     LiteLLMClient(s, completion=capture).complete("single", [{"role": "user", "content": "hi"}])
     assert seen["api_base"] == "http://api:8000/v1" and seen["model"].startswith("openai/")
-    assert seen["api_key"] == "recorded" and "extra_body" not in seen
+    assert seen["api_key"] == "recorded"
+    assert set(seen["extra_body"]) == {"reasoning"}, "no usage accounting or routing to the replay"
