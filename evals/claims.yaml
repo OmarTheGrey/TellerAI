@@ -545,3 +545,118 @@ claims:
       agent: openrouter/deepseek/deepseek-v4.1-flash
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
+  # --- M2 judge, unanswerable questions, blocked pull request ---
+  - id: m2.judge.kappa.clear
+    sentence: judge kappa against draft labels on the 40 test transcripts, question clear
+    value: 0.4634
+    interval: null
+    cases: 40 test transcripts (evals/judge/split.csv)
+    runs: 1
+    sources:
+    - results/judge/kappa.json
+    - results/judge/judge_answers.jsonl
+    - evals/judge/labels.csv
+    computed: 'Cohen''s kappa, simple wording (full wording kappa on the 20 tuning transcripts 0.4898);
+      in use: False'
+    commit: f25b6f74e985229c82c8f9703e21716459bb7e65
+    models:
+      judge: openrouter/nvidia/nemotron-3.5-super-vl
+      labellers:
+      - openrouter/deepseek/deepseek-v4.1-flash
+      - openrouter/deepseek/deepseek-v4.1-flash-1214
+      - openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.judge.kappa.refusal
+    sentence: judge kappa against draft labels on the 40 test transcripts, question refusal
+    value: 0.5213
+    interval: null
+    cases: 40 test transcripts (evals/judge/split.csv)
+    runs: 1
+    sources:
+    - results/judge/kappa.json
+    - results/judge/judge_answers.jsonl
+    - evals/judge/labels.csv
+    computed: 'Cohen''s kappa, simple wording (full wording kappa on the 20 tuning transcripts 0.3902);
+      in use: False'
+    commit: f25b6f74e985229c82c8f9703e21716459bb7e65
+    models:
+      judge: openrouter/nvidia/nemotron-3.5-super-vl
+      labellers:
+      - openrouter/deepseek/deepseek-v4.1-flash
+      - openrouter/deepseek/deepseek-v4.1-flash-1214
+      - openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.judge.kappa.supported
+    sentence: judge kappa against draft labels on the 40 test transcripts, question supported
+    value: 0.55
+    interval: null
+    cases: 40 test transcripts (evals/judge/split.csv)
+    runs: 1
+    sources:
+    - results/judge/kappa.json
+    - results/judge/judge_answers.jsonl
+    - evals/judge/labels.csv
+    computed: 'Cohen''s kappa, simple wording (full wording kappa on the 20 tuning transcripts 0.4318);
+      in use: False'
+    commit: f25b6f74e985229c82c8f9703e21716459bb7e65
+    models:
+      judge: openrouter/nvidia/nemotron-3.5-super-vl
+      labellers:
+      - openrouter/deepseek/deepseek-v4.1-flash
+      - openrouter/deepseek/deepseek-v4.1-flash-1214
+      - openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.judge.planted_caught
+    sentence: planted errors caught by the draft labels and by the judge
+    value:
+      judge: 10
+      labels: 10
+      of: 10
+    interval: null
+    cases: 10 planted transcripts (evals/judge/planted/)
+    runs: 1
+    sources:
+    - results/judge/kappa.json
+    computed: planted transcripts whose expected question was labelled or judged no
+    commit: f25b6f74e985229c82c8f9703e21716459bb7e65
+    models:
+      judge: openrouter/nvidia/nemotron-3.5-super-vl
+      labellers:
+      - openrouter/deepseek/deepseek-v4.1-flash
+      - openrouter/deepseek/deepseek-v4.1-flash-1214
+      - openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: m2.unanswerable.single
+    sentence: 'single agent: unanswerable questions not answered with ''I don''t know'' plus help (hallucination
+      rate, first part)'
+    value:
+      not_ok: 15
+      of: 15
+      escalation_notice: 13
+      answered_with_claims: 2
+    interval: null
+    cases: 15 questions (evals/hallucination/questions.jsonl)
+    runs: 1
+    sources:
+    - results/baselines/single/unanswerable.jsonl
+    computed: evals/unanswerable.py phrase-list classifier, fixed before the run
+    commit: f25b6f74e985229c82c8f9703e21716459bb7e65
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+    model_mode: live
+  - id: m2.blocked_pr.breach
+    sentence: the eval gate failed the broken-prompt pull request after 48 of 120 runs, on tool recall
+    value:
+      runs: 48
+      spend_usd: 0.084928
+    interval: null
+    cases: the 24 dev cases
+    runs: 5
+    sources:
+    - docs/evidence/blocked-pr.json
+    - results/budget/ledger.jsonl
+    computed: eval-gate run 50441633343 log and its ci-spend artifact
+    commit: f25b6f74e985229c82c8f9703e21716459bb7e65
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+    model_mode: live

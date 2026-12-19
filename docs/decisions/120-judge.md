@@ -23,3 +23,12 @@ the refusal, labellers exclude the judge, the 20/40 split with 10 planted, plant
 
 **What would change it.** A review through `make review-labels` (kappa is then recomputed against
 the reviewed labels, and a question that falls under 0.6 stops being used); a different judge model.
+
+**Outcome (2026-12-19; `results/judge/kappa.json`, claims `m2.judge.*`).** No question reached 0.6.
+On the 20 tuning transcripts the full wording gave kappa 0.43 (supported), 0.49 (clear) and 0.39
+(refusal), so each moved to its simple wording, which counts as its one simplification; on the 40
+test transcripts the simple wording gave 0.55, 0.46 and 0.52. All three are dropped: `in_use()` is
+empty and `judge()` refuses every question. As spec/02-milestones.md says for this case, citation
+checks rest on code alone (the cited document exists and was retrieved in the conversation), and the
+report says the support question was dropped. The draft labels and the judge each caught all 10
+planted errors. 8 judge replies could not be read after three tries and counted as "no".
