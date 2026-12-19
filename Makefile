@@ -296,3 +296,6 @@ memory-test: dev-image ; bash scripts/memory_test.sh
 .PHONY: prompts-verify
 # Every released prompt version still matches its recorded hash (also part of make check).
 prompts-verify: dev-image ; $(DEV) uv run python -m teller.improve.registry verify
+# Release a draft prompt folder: make prompts-release V=v005 PARENT=v004 REASON="..." [ANALYSIS=docs/rca/01-x.md] [LESSONS=prompts/memory/snapshot-<hash>.json]
+.PHONY: prompts-release
+prompts-release: dev-image ; $(DEV) uv run python -m teller.improve.registry release "$(V)" --parent "$(PARENT)" --reason "$(REASON)" $(if $(ANALYSIS),--analysis "$(ANALYSIS)") $(if $(LESSONS),--lessons "$(LESSONS)")
