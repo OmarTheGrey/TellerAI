@@ -9,15 +9,19 @@ cd "$(git rev-parse --show-toplevel)"
 base=build/base; bad=build/bad-prompt; check=eval-gate
 [ -z "$(git status --porcelain)" ] || { echo "blocked-pr: commit everything first" >&2; exit 1; }
 repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner | tr -d '\r')"
-git push origin "HEAD:refs/heads/$base"
+# Re-runnable: an existing base or broken branch is kept (never a force push).
+if ! git ls-remote --exit-code origin "refs/heads/$base" > /dev/null 2>&1; then
+  git push origin "HEAD:refs/heads/$base"
+fi
 
 # The broken prompt: a new version (released versions are never edited) that forbids tools, and
 # the single agent pointed at it. Built in a throwaway worktree; the working tree is untouched.
 # A relative path: git for Windows and Git Bash read absolute paths differently.
 wt=build/logs/bad-prompt-worktree
-git worktree remove --force "$wt" > /dev/null 2>&1 || true
-git worktree add --detach "$wt" HEAD > /dev/null
 cleanup() { git worktree remove --force "$wt" > /dev/null 2>&1 || true; }
+if ! git ls-remote --exit-code origin "refs/heads/$bad" > /dev/null 2>&1; then
+git worktree remove --force "$wt" > /dev/null 2>&1 || true
+git worktree add --detach "$wt" "origin/$base" 2> /dev/null || git worktree add --detach "$wt" HEAD > /dev/null
 trap cleanup EXIT
 (
   cd "$wt"
@@ -37,6 +41,9 @@ PROMPT
   git commit -q -m "Break the single agent's prompt on purpose (blocked pull request, A10)"
   git push origin "HEAD:refs/heads/$bad"
 )
+fi
+sha="$(git ls-remote origin "refs/heads/$bad" | cut -f1 | tr -d '\r')"
+[ -n "$sha" ] || { echo "blocked-pr: $bad was not pushed" >&2; exit 1; }
 url="$(gh pr list --head "$bad" --base "$base" --state all --json url --jq '.[0].url' | tr -d '\r')"
 if [ -z "$url" ]; then
   url="$(gh pr create --base "$base" --head "$bad" --title "Break the prompt on purpose (must be blocked)" \
@@ -52,11 +59,11 @@ if printf '{"required_status_checks":{"strict":false,"contexts":["%s"]},"enforce
 fi
 echo "blocked-pr: required check rule accepted: $required"
 
-sha="$(git -C "$wt" rev-parse HEAD)"
 id=""
 for _ in $(seq 1 90); do
-  id="$(gh run list --workflow eval-gate.yml --branch "$bad" --limit 5 --json databaseId,headSha \
-        --jq "[.[] | select(.headSha == \"$sha\")][0].databaseId // empty" 2> /dev/null | tr -d '\r')"
+  id="$(gh run list --branch "$bad" --limit 20 --json databaseId,headSha,workflowName \
+        --jq "[.[] | select(.headSha == \"$sha\" and .workflowName == \"$check\")][0].databaseId // empty" \
+        2> /dev/null | tr -d '\r' || true)"
   [ -n "$id" ] && break; sleep 20
 done
 [ -n "$id" ] || { echo "blocked-pr: no eval-gate run appeared for $bad" >&2; exit 1; }
