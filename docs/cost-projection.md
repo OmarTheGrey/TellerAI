@@ -9,40 +9,39 @@ Basis: *spent (ledger)* is what a row that has already run cost, from the ledger
 | pilot | baselines | 10 | 0.0482 | 0.48 | spent (ledger) | yes | - |
 | baseline_workflow | workflow | 120 | 0.0012 | 0.14 | spent (ledger) | yes | - |
 | baseline_single | single | 120 | 0.0175 | 2.10 | spent (ledger) | yes | - |
-| blocked_pr | multi | 120 | 0.0007 | 0.08 | spent (ledger) | yes | - |
-| sim_record_m3 | single | 320 | 0.0177 | 5.68 | measured | yes | - |
-| m5_pilot | multi | 30 | 0.0030 | 0.09 | spent (ledger) | yes | - |
-| ablation | multi | 240 | 0.0152 | 3.64 | measured | yes | - |
-| models | multi | 360 | 0.0152 | 5.46 | measured | no | 5 |
-| gate_rerun_m6 | multi | 120 | 0.0152 | 1.82 | measured | yes | - |
-| fuzz_live | multi | 50 | 0.0152 | 0.76 | measured | no | 2 |
-| redteam | multi | 240 | 0.0152 | 3.64 | measured | yes | - |
-| redteam_declined | multi | 120 | 0.0152 | 1.82 | measured | no | 3 |
-| adaptive | multi | 60 | 0.0152 | 0.91 | measured | yes | - |
-| learning_dev | multi | 240 | 0.0152 | 3.64 | measured | yes | - |
-| rca | multi | 360 | 0.0152 | 5.46 | measured | yes | - |
-| gepa | multi | 200 | 0.0152 | 3.03 | measured | no | 6 |
-| sim_ab | multi | 320 | 0.0152 | 4.85 | measured | yes | - |
-| unanswerable | multi | 30 | 0.0047 | 0.14 | spent (ledger) | yes | - |
-| nightly_demo | multi | 140 | 0.0152 | 2.12 | measured | no | 1 |
-| personas | multi | 42 | 0.0152 | 0.64 | measured | yes | - |
-| rerecord_small | multi | 110 | 0.0030 | 0.33 | spent (ledger) | yes | - |
-| final | multi | 720 | 0.0152 | 10.92 | measured | yes | - |
-| final_fifth_arm | single | 180 | 0.0177 | 3.19 | measured | yes | - |
-| tau_heldout | multi | 670 | 0.0152 | 10.16 | measured | no | 4 |
+| blocked_pr | multi | 48 | 0.0018 | 0.08 | spent (ledger) | yes | - |
+| sim_record_m3 | single | 320 | 0.0149 | 4.77 | spent (ledger) | yes | - |
+| m5_pilot | multi | 30 | 0.0152 | 0.45 | spent (ledger) + 24 projected | yes | - |
+| ablation | multi | 96 | 0.0152 | 1.46 | measured | yes | - |
+| models | multi | 48 | 0.0152 | 0.73 | measured | no | 5 |
+| gate_rerun_m6 | multi | 48 | 0.0152 | 0.73 | measured | yes | - |
+| fuzz_live | multi | 0 | 0.0152 | 0.00 | measured | no | 2 |
+| redteam | multi | 100 | 0.0152 | 1.52 | measured | yes | - |
+| redteam_declined | multi | 25 | 0.0152 | 0.38 | measured | no | 3 |
+| adaptive | multi | 20 | 0.0152 | 0.30 | measured | yes | - |
+| learning_dev | multi | 56 | 0.0152 | 0.85 | measured | yes | - |
+| rca | multi | 30 | 0.0152 | 0.45 | measured | yes | - |
+| gepa | multi | 88 | 0.0152 | 1.33 | measured | no | 6 |
+| sim_ab | multi | 160 (unit: simulator session) | 0.0050 | 0.80 | estimated | yes | - |
+| unanswerable | multi | 30 | 0.0123 | 0.37 | spent (ledger) + 15 projected | yes | - |
+| nightly_demo | multi | 0 | 0.0152 | 0.00 | measured | no | 1 |
+| personas | multi | 14 | 0.0152 | 0.21 | measured | yes | - |
+| rerecord_small | multi | 104 | 0.0149 | 1.55 | spent (ledger) + 80 projected | yes | - |
+| final | multi | 144 | 0.0152 | 2.18 | measured | yes | - |
+| final_fifth_arm | single | 36 | 0.0177 | 0.64 | measured | yes | - |
+| tau_heldout | multi | 0 | 0.0152 | 0.00 | measured | no | 4 |
 | examiner | multi | 16 | 0.0152 | 0.24 | measured | yes | - |
 | case | single | 5 | 0.0013 | 0.01 | spent (ledger) | yes | - |
 | models_probe | workflow | 4 | 0.0000 | 0.00 | spent (ledger) | yes | - |
-| judge | judge | 3000 (unit: judge call) | 0.0001 | 0.19 | spent (ledger) | yes | - |
+| judge | judge | 180 (unit: judge call) | 0.0010 | 0.19 | spent (ledger) | yes | - |
 | labelling | labeler | 540 (unit: label) | 0.0002 | 0.13 | spent (ledger) | yes | - |
-| reranker | reranker | 1000 (unit: reranked query) | 0.0004 | 0.40 | estimated | yes | - |
-| deepteam | deepteam | 720 (unit: attack call) | 0.0005 | 0.36 | estimated | yes | - |
+| reranker | reranker | 0 (unit: reranked query) | 0.0004 | 0.00 | estimated | yes | - |
+| deepteam | deepteam | 300 (unit: attack call) | 0.0005 | 0.15 | estimated | yes | - |
 | kb_index | embedding | 2108 (unit: passage embedded) | 0.0000 | 0.00 | spent (ledger) | yes | - |
-| retrieval_eval | reranker | 200 (unit: query) | 0.0001 | 0.02 | spent (ledger) | yes | - |
+| retrieval_eval | reranker | 200 (unit: query) | 0.0005 | 0.10 | spent (ledger) + 88 projected | yes | - |
 
 Measured cost per conversation: multi $0.0152, single $0.0177, workflow $0.0100.
 
-Total: $72.45
+Total: $22.35
 
-Ceiling $20.00, of which $17.00 can be reserved; the projection does not fit.
-Rows `budget.py drop-plan` would drop, in order: nightly_demo, fuzz_live, redteam_declined, tau_heldout, models, gepa (projection after drops: $52.74).
+Ceiling $30.00, of which $25.50 can be reserved; the projection fits.
