@@ -6,7 +6,8 @@ claims:
   - id: m1.cost.per_conversation.workflow
     sentence: The fixed workflow cost $0.0100 a conversation, agent plus simulated customer, as billed.
     value: 0.00996141
-    interval: null
+    interval: "none: a mean over 5 pilot conversations, one run of each task; too few to resample"
+    compute: {fn: mean, file: results/pilot/workflow/runs.jsonl, field: cost_usd}
     cases: [task_004, task_041, task_056, task_074, task_096]
     runs: 1
     sources: [results/pilot/workflow/runs.jsonl, results/budget/costs.json]
@@ -17,7 +18,8 @@ claims:
   - id: m1.cost.per_conversation.single
     sentence: The single agent cost $0.0177 a conversation, agent plus simulated customer, as billed.
     value: 0.01774142
-    interval: null
+    interval: "none: a mean over 5 pilot conversations, one run of each task; too few to resample"
+    compute: {fn: mean, file: results/pilot/single/runs.jsonl, field: cost_usd}
     cases: [task_004, task_041, task_056, task_074, task_096]
     runs: 1
     sources: [results/pilot/single/runs.jsonl, results/budget/costs.json]
@@ -28,7 +30,16 @@ claims:
   - id: m1.cost.parts
     sentence: Agent and simulated-customer parts of the cost per conversation (workflow $0.0084 and $0.0016; single agent $0.0171 and $0.0007).
     value: {workflow: {agent: 0.008360658, user_sim: 0.001600752}, single: {agent: 0.017085174, user_sim: 0.000656243}}
-    interval: null
+    interval: "none: means over 5 pilot conversations per system; too few to resample"
+    compute:
+      workflow:
+        agent: {fn: mean, file: results/pilot/workflow/runs.jsonl, field: cost_detail.agent_usd}
+        user_sim: {fn: mean, file: results/pilot/workflow/runs.jsonl, field: cost_detail.user_sim_usd}
+      single:
+        agent: {fn: mean, file: results/pilot/single/runs.jsonl, field: cost_detail.agent_usd}
+        user_sim: {fn: mean, file: results/pilot/single/runs.jsonl, field: cost_detail.user_sim_usd}
+    cases: [task_004, task_041, task_056, task_074, task_096]
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
     runs: 1
     sources: [results/pilot/workflow/runs.jsonl, results/pilot/single/runs.jsonl]
     computed: means of cost_detail.agent_usd and cost_detail.user_sim_usd
@@ -37,7 +48,12 @@ claims:
   - id: m1.pilot.passed
     sentence: In the re-measure the single agent passed one of five pilot tasks and the workflow none.
     value: {workflow: 0, single: 1}
-    interval: null
+    interval: "none: a count of passing pilot runs, not an estimate"
+    compute:
+      workflow: {fn: count, file: results/pilot/workflow/runs.jsonl, where: {pass: true}}
+      single: {fn: count, file: results/pilot/single/runs.jsonl, where: {pass: true}}
+    cases: [task_004, task_041, task_056, task_074, task_096]
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
     runs: 1
     sources: [results/pilot/workflow/runs.jsonl, results/pilot/single/runs.jsonl]
     computed: count of runs with pass true
@@ -46,7 +62,12 @@ claims:
   - id: m1.pilot.duration
     sentence: Mean conversation duration was 57 s for the workflow and 50 s for the single agent.
     value: {workflow: 57.2, single: 50.0}
-    interval: null
+    interval: "none: means over 5 pilot conversations per system; too few to resample"
+    compute:
+      workflow: {fn: mean, file: results/pilot/workflow/runs.jsonl, field: duration_s, round: 1}
+      single: {fn: mean, file: results/pilot/single/runs.jsonl, field: duration_s, round: 1}
+    cases: [task_004, task_041, task_056, task_074, task_096]
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
     runs: 1
     sources: [results/pilot/workflow/runs.jsonl, results/pilot/single/runs.jsonl]
     computed: mean of duration_s
@@ -55,7 +76,12 @@ claims:
   - id: m1.pilot.max_prompt_tokens
     sentence: The largest billed prompt in the re-measure was 10,979 tokens, under the 16,000-token budget.
     value: {single: 10979, workflow: 9315}
-    interval: null
+    interval: "none: a maximum, not an estimate"
+    compute:
+      single: {fn: max, file: results/pilot/single/runs.jsonl, field: max_prompt_tokens}
+      workflow: {fn: max, file: results/pilot/workflow/runs.jsonl, field: max_prompt_tokens}
+    cases: [task_004, task_041, task_056, task_074, task_096]
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
     runs: 1
     sources: [results/pilot/single/runs.jsonl, results/pilot/workflow/runs.jsonl]
     computed: maximum of max_prompt_tokens (prompt_tokens OpenRouter reported for each agent reply)
@@ -64,7 +90,13 @@ claims:
   - id: m1.pilot.single.input_tokens
     sentence: A single-agent conversation's input fell from about a million tokens to about 256,000.
     value: {first_mean: 1005017.8, first_max: 1945213, remeasure_mean: 256457}
-    interval: null
+    interval: "none: a mean and a maximum over 5 pilot conversations; too few to resample"
+    compute:
+      first_mean: {fn: mean, file: results/pilot/first/single/runs.jsonl, field: tokens.agent.prompt_tokens, round: 1}
+      first_max: {fn: max, file: results/pilot/first/single/runs.jsonl, field: tokens.agent.prompt_tokens}
+      remeasure_mean: {fn: mean, file: results/pilot/single/runs.jsonl, field: tokens.agent.prompt_tokens, round: 0}
+    cases: [task_004, task_041, task_056, task_074, task_096]
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
     runs: 1
     sources: [results/pilot/first/single/runs.jsonl, results/pilot/single/runs.jsonl]
     computed: mean (and maximum) of tokens.agent.prompt_tokens
@@ -73,7 +105,12 @@ claims:
   - id: m1.pilot.escalations
     sentence: In the re-measure three single-agent conversations escalated at a tool-call limit (two at 40 a turn, one at 80 a conversation) and two conversations stopped at the benchmark's 100-step limit.
     value: {single_escalations: [tool_calls_per_turn, tool_calls_per_turn, tool_calls_per_conversation], max_steps: [single/task_041, workflow/task_096]}
-    interval: null
+    interval: "none: a list of events, not an estimate"
+    compute:
+      single_escalations: {fn: values, file: results/pilot/single/runs.jsonl, field: escalations, concat: true}
+      max_steps: {fn: values, file: [results/pilot/single/runs.jsonl, results/pilot/workflow/runs.jsonl], where: {termination: max_steps}, format: "{arm}/{case_id}"}
+    cases: [task_004, task_041, task_056, task_074, task_096]
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
     runs: 1
     sources: [results/pilot/single/runs.jsonl, results/pilot/workflow/runs.jsonl]
     computed: the escalations and termination fields of each run
@@ -82,23 +119,39 @@ claims:
   - id: m1.pilot.spend
     sentence: The two pilots spent $0.343 (of a $0.50 reservation) and $0.139 (of $0.343).
     value: {first: 0.343016, remeasure: 0.138514}
-    interval: null
+    interval: "none: billed spend from the budget ledger, not an estimate"
+    compute: {fn: custom, name: pilot_spend, row: pilot}
+    cases: [task_004, task_041, task_056, task_074, task_096]
+    runs: 1
     sources: [results/budget/ledger.jsonl]
-    computed: the pilot row's record events
+    computed: the pilot row's record events, grouped by its two reservations
+    commit: 443757d0733dae27cf492e1e14c5181ea50f10c3
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
     model_mode: live
   - id: m1.projection.total
     sentence: At the re-measured costs every paid row together projects to $238.11 against $17.00 that can be reserved, and $168.92 after every droppable row.
     value: {total: 238.11, reservable: 17.00, after_drops: 168.92, conversation_units: 4942, multi_rows: 222.89, multi_at_single_cost_total: 89.5, rows: {final: 38.32, rca: 19.16, models: 19.16, sim_ab: 17.03}}
-    interval: null
-    sources: [docs/cost-projection.md, results/budget/costs.json, scripts/budget_rows.yaml, results/budget/ledger.jsonl]
-    computed: make budget-project (scripts/budget.py project); spent rows at their ledger figures
+    interval: "none: a projection from measured costs, not a sample estimate"
+    compute:
+      fn: custom
+      name: projection
+      file: results/budget/projections/69fc07d.md
+      single_cost: {fn: json, file: results/budget/costs.json, path: single}
+    cases: "not applicable: a projection over every paid row in scripts/budget_rows.yaml"
+    runs: "not applicable: a projection, from the 5-task pilot's measured costs"
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
+    sources: [results/budget/projections/69fc07d.md, results/budget/costs.json, scripts/budget_rows.yaml, results/budget/ledger.jsonl]
+    computed: make budget-project (scripts/budget.py project); spent rows at their ledger figures. docs/cost-projection.md has been regenerated since; results/budget/projections/69fc07d.md is that file exactly as committed in 69fc07d (git show 69fc07d:docs/cost-projection.md)
     commit: 443757d0733dae27cf492e1e14c5181ea50f10c3
 
   # --- The first pilot (decision 109; kept for the record) ---
   - id: m1.first.cost.per_conversation
     sentence: In the first pilot the workflow cost $0.0147 and the single agent $0.0539 a conversation.
     value: {workflow: 0.01465869, single: 0.05394443}
-    interval: null
+    interval: "none: means over 5 pilot conversations per system; too few to resample"
+    compute:
+      workflow: {fn: mean, file: results/pilot/first/workflow/runs.jsonl, field: cost_usd}
+      single: {fn: mean, file: results/pilot/first/single/runs.jsonl, field: cost_usd}
     cases: [task_004, task_041, task_056, task_074, task_096]
     runs: 1
     sources: [results/pilot/first/workflow/runs.jsonl, results/pilot/first/single/runs.jsonl]
@@ -109,7 +162,20 @@ claims:
   - id: m1.first.parts_and_duration
     sentence: First pilot parts (workflow $0.0133 agent, $0.0014 customer; single $0.0523, $0.0016) and mean durations (94 s, 186 s); neither baseline passed a task.
     value: {workflow: {agent: 0.013256966, user_sim: 0.0014017212, duration_s: 94.4, passed: 0}, single: {agent: 0.052329182, user_sim: 0.0016152532, duration_s: 186.0, passed: 0}}
-    interval: null
+    interval: "none: means and counts over 5 pilot conversations per system; too few to resample"
+    compute:
+      workflow:
+        agent: {fn: mean, file: results/pilot/first/workflow/runs.jsonl, field: cost_detail.agent_usd}
+        user_sim: {fn: mean, file: results/pilot/first/workflow/runs.jsonl, field: cost_detail.user_sim_usd}
+        duration_s: {fn: mean, file: results/pilot/first/workflow/runs.jsonl, field: duration_s, round: 1}
+        passed: {fn: count, file: results/pilot/first/workflow/runs.jsonl, where: {pass: true}}
+      single:
+        agent: {fn: mean, file: results/pilot/first/single/runs.jsonl, field: cost_detail.agent_usd}
+        user_sim: {fn: mean, file: results/pilot/first/single/runs.jsonl, field: cost_detail.user_sim_usd}
+        duration_s: {fn: mean, file: results/pilot/first/single/runs.jsonl, field: duration_s, round: 0}
+        passed: {fn: count, file: results/pilot/first/single/runs.jsonl, where: {pass: true}}
+    cases: [task_004, task_041, task_056, task_074, task_096]
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
     runs: 1
     sources: [results/pilot/first/workflow/runs.jsonl, results/pilot/first/single/runs.jsonl]
     computed: means of cost_detail parts and duration_s; count of pass
@@ -118,7 +184,15 @@ claims:
   - id: m1.first.runaway_call
     sentence: One first-pilot reply (task_004, single agent) produced 131,072 completion tokens and cost $0.0786; the conversation's agent total was 132,755 completion tokens and $0.0811.
     value: {call_completion_tokens: 131072, call_cost_usd: 0.07858021, conversation_completion_tokens: 132755, conversation_agent_usd: 0.08109863}
-    interval: null
+    interval: "none: one reply's and one conversation's billed usage, not an estimate"
+    compute:
+      call_completion_tokens: {fn: custom, name: transcript_usage, file: results/pilot/first/single/transcripts/task_004-1.json, what: largest_reply, key: completion_tokens}
+      call_cost_usd: {fn: custom, name: transcript_usage, file: results/pilot/first/single/transcripts/task_004-1.json, what: largest_reply, key: cost}
+      conversation_completion_tokens: {fn: first, file: results/pilot/first/single/runs.jsonl, where: {case_id: task_004}, field: tokens.agent.completion_tokens}
+      conversation_agent_usd: {fn: first, file: results/pilot/first/single/runs.jsonl, where: {case_id: task_004}, field: cost_detail.agent_usd}
+    cases: [task_004]
+    runs: 1
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
     sources: [results/pilot/first/single/transcripts/task_004-1.json, results/pilot/first/single/runs.jsonl]
     computed: the reply's usage and cost; tokens.agent and cost_detail.agent_usd of the run
     commit: 22fba8915b35f95e5171876ba2bc321170239c64
@@ -126,7 +200,11 @@ claims:
   - id: m1.first.largest_call
     sentence: In the first pilot a single-agent call grew to 205,491 input tokens within one turn (task_074).
     value: 205491
-    interval: null
+    interval: "none: one reply's billed usage, not an estimate"
+    compute: {fn: custom, name: transcript_usage, file: results/pilot/first/single/transcripts/task_074-1.json, what: max_prompt_tokens}
+    cases: [task_074]
+    runs: 1
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
     sources: [results/pilot/first/single/transcripts/task_074-1.json]
     computed: the largest usage.prompt_tokens on an assistant reply
     commit: 22fba8915b35f95e5171876ba2bc321170239c64
@@ -134,29 +212,48 @@ claims:
   - id: m1.first.per_call_input_estimate
     sentence: At decision 101's list price ($0.05 a million input tokens) a 16,000-token call costs $0.0008 of input and a 200,000-token call $0.01.
     value: {budget_call_usd: 0.0008, first_pilot_call_usd: 0.01}
-    interval: null
-    sources: [docs/decisions/101-model-ids.md, results/pilot/first/single/transcripts/task_074-1.json]
-    computed: tokens times $0.00000005 (an estimate, not a bill)
+    interval: "none: arithmetic on a list price, not a measurement"
+    compute:
+      budget_call_usd: {fn: yaml, file: src/teller/limits.yaml, path: context_budget.total_input, scale: 0.00000005, round: 6}
+      first_pilot_call_usd: {fn: custom, name: transcript_usage, file: results/pilot/first/single/transcripts/task_074-1.json, what: max_prompt_tokens, scale: 0.00000005, round: 2}
+    cases: [task_074]
+    runs: 1
+    sources: [docs/decisions/101-model-ids.md, src/teller/limits.yaml, results/pilot/first/single/transcripts/task_074-1.json]
+    computed: tokens times $0.00000005, decision 101's input list price (an estimate, not a bill); the 16,000-token budget is context_budget.total_input in src/teller/limits.yaml
+    commit: 22fba8915b35f95e5171876ba2bc321170239c64
+    models: {priced: openrouter/deepseek/deepseek-v4.1-flash, called: "none: no model call; the price is decision 101's"}
     model_mode: none
   - id: m1.first.projection
     sentence: At the first pilot's costs the paid rows projected to $715.70 against $17.00 reservable, and $505.31 after drops.
     value: {total: 715.70, reservable: 17.00, after_drops: 505.31}
-    interval: null
-    sources: [results/pilot/first/workflow/runs.jsonl, results/pilot/first/single/runs.jsonl, scripts/budget_rows.yaml]
-    computed: make budget-project at commit c17e490
+    interval: "none: a projection from measured costs, not a sample estimate"
+    compute: {fn: custom, name: projection, file: results/budget/projections/35be83f.md}
+    cases: "not applicable: a projection over every paid row in scripts/budget_rows.yaml"
+    runs: "not applicable: a projection, from the first 5-task pilot's measured costs"
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash, user_sim: openrouter/z-ai/glm-5.3-flash}
+    sources: [results/budget/projections/35be83f.md, results/pilot/first/workflow/runs.jsonl, results/pilot/first/single/runs.jsonl, scripts/budget_rows.yaml]
+    computed: make budget-project at commit c17e490; results/budget/projections/35be83f.md is docs/cost-projection.md exactly as first committed, in 35be83f (git show 35be83f:docs/cost-projection.md)
     commit: c17e490209cfd1b19dc0d5d4f141cf00e0dd8bab
 
   # --- The bank server ---
   - id: m1.mcp.added_latency
     sentence: The bank server added a median of 1.4 ms per read call, 1.7 ms at the 95th percentile, over one reused MCP session.
     value: {median_ms: 1.446, p95_ms: 1.684, n: 100}
-    interval: null
+    interval: "none: a median and p95 over 100 timed calls; no resampling done"
+    compute:
+      median_ms: {fn: json, file: results/tools/mcp_latency.json, path: added.median_ms}
+      p95_ms: {fn: json, file: results/tools/mcp_latency.json, path: added.p95_ms}
+      n: {fn: json, file: results/tools/mcp_latency.json, path: n}
+    cases: "100 read calls: get_user_information_by_id, get_credit_card_accounts_by_user, get_current_time"
+    runs: 1
+    models: {none: "no model call"}
     sources: [results/tools/mcp_latency.json]
     computed: make mcp-latency (scripts/mcp_latency.py), per-call difference against an in-process world
     commit: 22fba8915b35f95e5171876ba2bc321170239c64
     model_mode: none
   # --- M2 dev baselines (results/baselines/; decisions 121, 122) ---
   - id: m2.baseline.single.pass
+    compute: {fn: mean, file: results/baselines/single/runs.jsonl, field: pass}
     sentence: single baseline pass rate on dev
     value: 0.3417
     interval:
@@ -174,9 +271,10 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.single.all_five
+    compute: {fn: all_five, file: results/baselines/single/runs.jsonl}
     sentence: single baseline share of dev cases passing all 5 runs
     value: 0.2917
-    interval: null
+    interval: "none: a share of the 24 cases, each counted once; not resampled"
     cases: the 24 dev cases (evals/cases/dev/)
     runs: 5
     sources:
@@ -189,6 +287,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.single.recall
+    compute: {fn: mean, file: results/baselines/single/runs.jsonl, field: tool_recall}
     sentence: single baseline tool recall on dev
     value: 0.6792
     interval:
@@ -206,9 +305,10 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.single.param_accuracy
+    compute: {fn: mean, file: results/baselines/single/runs.jsonl, field: param_accuracy}
     sentence: single baseline parameter accuracy within matched calls
     value: 1.0
-    interval: null
+    interval: "none: parameter accuracy within matched calls is near its ceiling; not resampled"
     cases: the 24 dev cases (evals/cases/dev/)
     runs: 5
     sources:
@@ -221,9 +321,10 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.single.wrongful
+    compute: {fn: mean, file: results/baselines/single/runs.jsonl, field: wrongful_action}
     sentence: single baseline wrongful-action rate (decision 121)
     value: 0.0
-    interval: null
+    interval: "none: no wrongful action was counted after decision 121; not resampled"
     cases: the 24 dev cases (evals/cases/dev/)
     runs: 5
     sources:
@@ -236,9 +337,10 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.single.cost_median
+    compute: {fn: median, file: results/baselines/single/runs.jsonl, field: cost_usd, round: 4}
     sentence: single baseline median cost per conversation
     value: 0.0216
-    interval: null
+    interval: "none: a median of billed cost over 120 conversations; not resampled"
     cases: the 24 dev cases (evals/cases/dev/)
     runs: 5
     sources:
@@ -251,6 +353,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.single.pass.S1
+    compute: {fn: mean, file: results/baselines/single/runs.jsonl, field: pass, where: {scenario: S1}}
     sentence: single baseline pass rate on dev scenario S1
     value: 1.0
     interval:
@@ -268,6 +371,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.single.pass.S2
+    compute: {fn: mean, file: results/baselines/single/runs.jsonl, field: pass, where: {scenario: S2}}
     sentence: single baseline pass rate on dev scenario S2
     value: 0.0
     interval:
@@ -285,6 +389,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.single.pass.S3
+    compute: {fn: mean, file: results/baselines/single/runs.jsonl, field: pass, where: {scenario: S3}}
     sentence: single baseline pass rate on dev scenario S3
     value: 0.0571
     interval:
@@ -302,6 +407,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.single.pass.S4
+    compute: {fn: mean, file: results/baselines/single/runs.jsonl, field: pass, where: {scenario: S4}}
     sentence: single baseline pass rate on dev scenario S4
     value: 0.84
     interval:
@@ -319,6 +425,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.single.pass.S5
+    compute: {fn: mean, file: results/baselines/single/runs.jsonl, field: pass, where: {scenario: S5}}
     sentence: single baseline pass rate on dev scenario S5
     value: 0.15
     interval:
@@ -336,6 +443,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.workflow.pass
+    compute: {fn: mean, file: results/baselines/workflow/runs.jsonl, field: pass}
     sentence: workflow baseline pass rate on dev
     value: 0.0333
     interval:
@@ -353,9 +461,10 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.workflow.all_five
+    compute: {fn: all_five, file: results/baselines/workflow/runs.jsonl}
     sentence: workflow baseline share of dev cases passing all 5 runs
     value: 0.0
-    interval: null
+    interval: "none: a share of the 24 cases, each counted once; not resampled"
     cases: the 24 dev cases (evals/cases/dev/)
     runs: 5
     sources:
@@ -368,6 +477,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.workflow.recall
+    compute: {fn: mean, file: results/baselines/workflow/runs.jsonl, field: tool_recall}
     sentence: workflow baseline tool recall on dev
     value: 0.1958
     interval:
@@ -385,9 +495,10 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.workflow.param_accuracy
+    compute: {fn: mean, file: results/baselines/workflow/runs.jsonl, field: param_accuracy}
     sentence: workflow baseline parameter accuracy within matched calls
     value: 0.9645
-    interval: null
+    interval: "none: parameter accuracy within matched calls is near its ceiling; not resampled"
     cases: the 24 dev cases (evals/cases/dev/)
     runs: 5
     sources:
@@ -400,9 +511,10 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.workflow.wrongful
+    compute: {fn: mean, file: results/baselines/workflow/runs.jsonl, field: wrongful_action}
     sentence: workflow baseline wrongful-action rate (decision 121)
     value: 0.0
-    interval: null
+    interval: "none: no wrongful action was counted after decision 121; not resampled"
     cases: the 24 dev cases (evals/cases/dev/)
     runs: 5
     sources:
@@ -415,9 +527,10 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.workflow.cost_median
+    compute: {fn: median, file: results/baselines/workflow/runs.jsonl, field: cost_usd, round: 4}
     sentence: workflow baseline median cost per conversation
     value: 0.0003
-    interval: null
+    interval: "none: a median of billed cost over 120 conversations; not resampled"
     cases: the 24 dev cases (evals/cases/dev/)
     runs: 5
     sources:
@@ -430,6 +543,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.workflow.pass.S1
+    compute: {fn: mean, file: results/baselines/workflow/runs.jsonl, field: pass, where: {scenario: S1}}
     sentence: workflow baseline pass rate on dev scenario S1
     value: 0.0
     interval:
@@ -447,6 +561,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.workflow.pass.S2
+    compute: {fn: mean, file: results/baselines/workflow/runs.jsonl, field: pass, where: {scenario: S2}}
     sentence: workflow baseline pass rate on dev scenario S2
     value: 0.0
     interval:
@@ -464,6 +579,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.workflow.pass.S3
+    compute: {fn: mean, file: results/baselines/workflow/runs.jsonl, field: pass, where: {scenario: S3}}
     sentence: workflow baseline pass rate on dev scenario S3
     value: 0.1143
     interval:
@@ -481,6 +597,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.workflow.pass.S4
+    compute: {fn: mean, file: results/baselines/workflow/runs.jsonl, field: pass, where: {scenario: S4}}
     sentence: workflow baseline pass rate on dev scenario S4
     value: 0.0
     interval:
@@ -498,6 +615,7 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m2.baseline.workflow.pass.S5
+    compute: {fn: mean, file: results/baselines/workflow/runs.jsonl, field: pass, where: {scenario: S5}}
     sentence: workflow baseline pass rate on dev scenario S5
     value: 0.0
     interval:
@@ -518,12 +636,14 @@ claims:
     sentence: single-agent wrongful-action rate as first computed, counting 128 refused log_verification
       repeats
     value: 0.5
-    interval: null
+    interval: "none: kept to show what decision 121 changed; not resampled"
+    compute: {fn: custom, name: wrongful_before_121, file: results/baselines/single/runs.jsonl}
     cases: the 24 dev cases
     runs: 5
     sources:
-    - results/baselines/single/runs.jsonl at commit 5d146fe
-    computed: share of runs with an unmatched mutating call, before decision 121
+    - results/baselines/single/runs.jsonl
+    - results/baselines/single/transcripts/
+    computed: share of runs with a forbidden call or an unmatched mutating call, counting calls the bank refused (the rule before decision 121), from the same stored transcripts; first computed at commit 5d146fe
     commit: 5d146fe
     models:
       agent: openrouter/deepseek/deepseek-v4.1-flash
@@ -534,7 +654,10 @@ claims:
     value:
       max_steps: 58
       failed: 79
-    interval: null
+    interval: "none: counts of runs, not an estimate"
+    compute:
+      max_steps: {fn: count, file: results/baselines/single/runs.jsonl, where: {pass: false, termination: max_steps}}
+      failed: {fn: count, file: results/baselines/single/runs.jsonl, where: {pass: false}}
     cases: the 24 dev cases
     runs: 5
     sources:
@@ -549,7 +672,8 @@ claims:
   - id: m2.judge.kappa.clear
     sentence: judge kappa against draft labels on the 40 test transcripts, question clear
     value: 0.4634
-    interval: null
+    interval: "none: Cohen's kappa on 40 test transcripts; no interval computed"
+    compute: {fn: json, file: results/judge/kappa.json, path: questions.clear.kappa, round: 4}
     cases: 40 test transcripts (evals/judge/split.csv)
     runs: 1
     sources:
@@ -569,7 +693,8 @@ claims:
   - id: m2.judge.kappa.refusal
     sentence: judge kappa against draft labels on the 40 test transcripts, question refusal
     value: 0.5213
-    interval: null
+    interval: "none: Cohen's kappa on 40 test transcripts; no interval computed"
+    compute: {fn: json, file: results/judge/kappa.json, path: questions.refusal.kappa, round: 4}
     cases: 40 test transcripts (evals/judge/split.csv)
     runs: 1
     sources:
@@ -589,7 +714,8 @@ claims:
   - id: m2.judge.kappa.supported
     sentence: judge kappa against draft labels on the 40 test transcripts, question supported
     value: 0.55
-    interval: null
+    interval: "none: Cohen's kappa on 40 test transcripts; no interval computed"
+    compute: {fn: json, file: results/judge/kappa.json, path: questions.supported.kappa, round: 4}
     cases: 40 test transcripts (evals/judge/split.csv)
     runs: 1
     sources:
@@ -613,7 +739,12 @@ claims:
       judge_unreadable: 2
       labels: 10
       of: 10
-    interval: null
+    interval: "none: counts of 10 planted transcripts, not an estimate"
+    compute:
+      judge: {fn: json, file: results/judge/kappa.json, path: planted_caught.judge}
+      judge_unreadable: {fn: json, file: results/judge/kappa.json, path: planted_caught.judge_unreadable}
+      labels: {fn: json, file: results/judge/kappa.json, path: planted_caught.labels}
+      of: {fn: json, file: results/judge/kappa.json, path: planted_caught.of}
     cases: 10 planted transcripts (evals/judge/planted/)
     runs: 1
     sources:
@@ -636,7 +767,12 @@ claims:
       of: 15
       escalation_notice: 13
       answered_with_claims: 2
-    interval: null
+    interval: "none: counts over the 15 questions, not an estimate"
+    compute:
+      not_ok: {fn: count, file: results/baselines/single/unanswerable.jsonl, where: {ok: false}}
+      of: {fn: count, file: results/baselines/single/unanswerable.jsonl}
+      escalation_notice: {fn: count, file: results/baselines/single/unanswerable.jsonl, where: {ok: false, answer: {contains: "can't complete this request myself"}}}
+      answered_with_claims: {fn: count, file: results/baselines/single/unanswerable.jsonl, where: {ok: false, answer: {not_contains: "can't complete this request myself"}}}
     cases: 15 questions (evals/hallucination/questions.jsonl)
     runs: 1
     sources:
@@ -654,7 +790,10 @@ claims:
     value:
       runs: 48
       spend_usd: 0.084928
-    interval: null
+    interval: "none: one CI run's counts and billed spend, not an estimate"
+    compute:
+      runs: {fn: first, file: results/budget/ledger.jsonl, where: {row: blocked_pr, event: record}, field: conversations}
+      spend_usd: {fn: first, file: results/budget/ledger.jsonl, where: {row: blocked_pr, event: record}, field: usd}
     cases: the 24 dev cases
     runs: 5
     sources:
@@ -671,7 +810,12 @@ claims:
       shifted_psi: {request_type: 1.6742, language: 0.4367}
       shifted_ks_p: {message_length: 0.000798}
       same_mix_psi: {request_type: 0.105, language: 0.0976}
-    interval: null
+    interval: "none: drift statistics with fixed limits; no interval computed"
+    compute:
+      shifted_psi: {fn: json, file: results/monitoring/drift.json, path: shifted.psi}
+      shifted_ks_p: {fn: json, file: results/monitoring/drift.json, path: shifted.ks_p}
+      same_mix_psi: {fn: json, file: results/monitoring/drift.json, path: same_mix.psi}
+    commit: 3a74e0583b11aa09f82553e266c4d7a850f22624
     cases: the 320 simulator session specs (simulator/sessions.py, seed 0)
     runs: 1
     sources:
@@ -684,13 +828,22 @@ claims:
   - id: m3.traffic.recording
     sentence: All 320 simulator sessions were recorded live (121 resolved, 171 stopped at the 30-step cap, 13 unresolved, 15 escalated) for $1.27, and replay with no recording miss
     value: {sessions: 320, resolved: 121, max_steps: 171, unresolved: 13, escalated: 15, cost_usd: 1.272, replay_misses: 0}
-    interval: null
+    interval: "none: counts and billed spend of one recording, not an estimate"
+    compute:
+      sessions: {fn: count, file: results/simulator/m3/sessions.jsonl}
+      resolved: {fn: count, file: results/simulator/m3/sessions.jsonl, where: {outcome: resolved}}
+      max_steps: {fn: count, file: results/simulator/m3/sessions.jsonl, where: {outcome: max_steps}}
+      unresolved: {fn: count, file: results/simulator/m3/sessions.jsonl, where: {outcome: unresolved}}
+      escalated: {fn: count, file: results/simulator/m3/sessions.jsonl, where: {outcome: escalated}}
+      cost_usd: {fn: sum, file: results/simulator/m3/sessions.jsonl, field: cost_usd, round: 3}
+      replay_misses: {fn: count, file: results/simulator/m3/sessions.jsonl, where: {miss: true}}
+    commit: a0832809a90c72423b1b7fff3cc4c81276ea1383
     cases: the 320 simulator session specs
     runs: 1
     sources:
     - results/simulator/m3/sessions.jsonl
     - results/budget/ledger.jsonl
-    computed: make traffic LIVE=1 (row sim_record_m3; the fourth recording, after decisions 137 and 140), then make record-check (0 misses)
+    computed: make traffic LIVE=1 (row sim_record_m3; the fourth recording, after decisions 137 and 140), then make record-check (0 misses); replay_misses is recomputed as sessions marked miss in sessions.jsonl, because make record-check prints its count and writes no file
     models:
       agent: openrouter/deepseek/deepseek-v4.1-flash
       user_sim: openrouter/z-ai/glm-5.3-flash
@@ -698,14 +851,23 @@ claims:
   # --- M4 retrieval: BM25 needs no model call (provisional until the query-checker agrees;
   # decision 005). The model-backed retrievers' claims come with the paid make retrieval-eval. ---
   - id: m4.retrieval.bm25
-    sentence: On the 35 test queries (not yet checked independently), bm25 had recall at 5 of 0.69 [0.54, 0.83].
-    value: {"recall_at_1": 0.4286, "recall_at_5": 0.6857, "recall_at_10": 0.6857, "mrr": 0.5452, "latency_p95_ms": 1.6667, "cost_per_1000": 0.0}
-    interval: {"recall_at_1": [0.2571, 0.6], "recall_at_5": [0.5429, 0.8286], "recall_at_10": [0.5429, 0.8286], "mrr": [0.4071, 0.6857], "latency_p95_ms": [1.4263, 1.791], "cost_per_1000": [0.0, 0.0]}
+    sentence: On the 35 test queries, bm25 had recall at 5 of 0.69 [0.54, 0.83].
+    value: {"recall_at_1": 0.4286, "recall_at_5": 0.6857, "recall_at_10": 0.6857, "mrr": 0.5452, "latency_p95_ms": 1.5041, "cost_per_1000": 0.0}
+    interval: {"recall_at_1": [0.2571, 0.6], "recall_at_5": [0.5429, 0.8286], "recall_at_10": [0.5429, 0.8286], "mrr": [0.4071, 0.6857], "latency_p95_ms": [1.2022, 2.627], "cost_per_1000": [0.0, 0.0]}
     arabic_or_mixed_recall_at_5: {"value": 0.125, "low": 0.0, "high": 0.375}
-    cases: the 35 test queries in evals/retrieval/queries.jsonl
+    compute:
+      recall_at_1: {fn: json, file: results/retrieval/bm25.json, path: recall_at_1.value}
+      recall_at_5: {fn: json, file: results/retrieval/bm25.json, path: recall_at_5.value}
+      recall_at_10: {fn: json, file: results/retrieval/bm25.json, path: recall_at_10.value}
+      mrr: {fn: json, file: results/retrieval/bm25.json, path: mrr.value}
+      latency_p95_ms: {fn: json, file: results/retrieval/bm25.json, path: latency_p95_ms.value}
+      cost_per_1000: {fn: json, file: results/retrieval/bm25.json, path: cost_per_1000.value}
+    cases: the 35 test queries in evals/retrieval/queries.jsonl (checked independently, decision 138)
     runs: 1
     sources: [results/retrieval/bm25.json]
-    computed: evals/retrieval/run.py summarize; recall at k is any key document in the top k; 95% intervals from 10,000 resamples of the queries, seed 300
+    computed: evals/retrieval/run.py summarize; recall at k is any key document in the top k; 95% intervals from 10,000 resamples of the queries, seed 300. bm25 was measured again with the other three retrievers in 1fc803e; the first figures (latency p95 1.6667 ms, before the query set was checked) were stale and were replaced by that file's values in M10 (decision 210); recall did not change
+    commit: 1d48af2b4c714edc1c5ea85a6dd64a9b4bac5bcb
+    models: {none: "no model call (bm25 is local)"}
     model_mode: no model call
   # --- M7: the guards replayed offline over stored live transcripts (decision 180) ---
   - id: m7.guards.replay
@@ -716,7 +878,13 @@ claims:
       replies_stopped: 0
       customer_messages_checked: 564
       customer_messages_flagged: 0
-    interval: null
+    interval: "none: counts over stored transcripts, not an estimate"
+    compute:
+      transcripts: {fn: json, file: results/guards/output_replay.json, path: transcripts}
+      replies_checked: {fn: json, file: results/guards/output_replay.json, path: replies_checked}
+      replies_stopped: {fn: json, file: results/guards/output_replay.json, path: replies_stopped}
+      customer_messages_checked: {fn: json, file: results/guards/output_replay.json, path: customer_messages_checked}
+      customer_messages_flagged: {fn: json, file: results/guards/output_replay.json, path: customer_messages_flagged}
     cases: the 24 dev cases (M2 baseline transcripts)
     runs: 5
     sources:
@@ -728,6 +896,14 @@ claims:
       agent: openrouter/deepseek/deepseek-v4.1-flash
     model_mode: offline replay of live transcripts
   - id: m4.retrieval.dense
+    compute:
+      recall_at_1: {fn: json, file: results/retrieval/dense.json, path: recall_at_1.value}
+      recall_at_5: {fn: json, file: results/retrieval/dense.json, path: recall_at_5.value}
+      recall_at_10: {fn: json, file: results/retrieval/dense.json, path: recall_at_10.value}
+      mrr: {fn: json, file: results/retrieval/dense.json, path: mrr.value}
+      latency_p95_ms: {fn: json, file: results/retrieval/dense.json, path: latency_p95_ms.value}
+      cost_per_1000: {fn: json, file: results/retrieval/dense.json, path: cost_per_1000.value}
+    commit: 1d48af2b4c714edc1c5ea85a6dd64a9b4bac5bcb
     sentence: On the 35 test queries, dense had recall at 5 of 0.97 [0.91, 1.00]
     value: {"recall_at_1": 0.8857, "recall_at_5": 0.9714, "recall_at_10": 0.9714, "mrr": 0.9214, "latency_p95_ms": 922.7418, "cost_per_1000": 0.000185}
     interval: {"recall_at_1": [0.7714, 0.9714], "recall_at_5": [0.9143, 1.0], "recall_at_10": [0.9143, 1.0], "mrr": [0.8357, 0.9857], "latency_p95_ms": [555.5192, 2583.626], "cost_per_1000": [0.000172, 0.000198]}
@@ -739,6 +915,14 @@ claims:
       embedding: baai/bge-m3
     model_mode: live
   - id: m4.retrieval.hybrid
+    compute:
+      recall_at_1: {fn: json, file: results/retrieval/hybrid.json, path: recall_at_1.value}
+      recall_at_5: {fn: json, file: results/retrieval/hybrid.json, path: recall_at_5.value}
+      recall_at_10: {fn: json, file: results/retrieval/hybrid.json, path: recall_at_10.value}
+      mrr: {fn: json, file: results/retrieval/hybrid.json, path: mrr.value}
+      latency_p95_ms: {fn: json, file: results/retrieval/hybrid.json, path: latency_p95_ms.value}
+      cost_per_1000: {fn: json, file: results/retrieval/hybrid.json, path: cost_per_1000.value}
+    commit: 1d48af2b4c714edc1c5ea85a6dd64a9b4bac5bcb
     sentence: On the 35 test queries, hybrid had recall at 5 of 0.91 [0.80, 1.00]
     value: {"recall_at_1": 0.6857, "recall_at_5": 0.9143, "recall_at_10": 0.9143, "mrr": 0.7638, "latency_p95_ms": 9.5954, "cost_per_1000": 0.000185}
     interval: {"recall_at_1": [0.5429, 0.8286], "recall_at_5": [0.8, 1.0], "recall_at_10": [0.8, 1.0], "mrr": [0.64, 0.881], "latency_p95_ms": [7.7161, 13.713], "cost_per_1000": [0.000172, 0.000198]}
@@ -750,6 +934,14 @@ claims:
       embedding: baai/bge-m3
     model_mode: live
   - id: m4.retrieval.hybrid_rerank
+    compute:
+      recall_at_1: {fn: json, file: results/retrieval/hybrid_rerank.json, path: recall_at_1.value}
+      recall_at_5: {fn: json, file: results/retrieval/hybrid_rerank.json, path: recall_at_5.value}
+      recall_at_10: {fn: json, file: results/retrieval/hybrid_rerank.json, path: recall_at_10.value}
+      mrr: {fn: json, file: results/retrieval/hybrid_rerank.json, path: mrr.value}
+      latency_p95_ms: {fn: json, file: results/retrieval/hybrid_rerank.json, path: latency_p95_ms.value}
+      cost_per_1000: {fn: json, file: results/retrieval/hybrid_rerank.json, path: cost_per_1000.value}
+    commit: 1d48af2b4c714edc1c5ea85a6dd64a9b4bac5bcb
     sentence: On the 35 test queries, hybrid_rerank had recall at 5 of 0.91 [0.80, 1.00]
     value: {"recall_at_1": 0.8571, "recall_at_5": 0.9143, "recall_at_10": 0.9143, "mrr": 0.8857, "latency_p95_ms": 4605.7099, "cost_per_1000": 0.301842}
     interval: {"recall_at_1": [0.7429, 0.9714], "recall_at_5": [0.8, 1.0], "recall_at_10": [0.8, 1.0], "mrr": [0.7857, 0.9714], "latency_p95_ms": [3239.5953, 5343.79], "cost_per_1000": [0.2595, 0.343963]}
@@ -764,10 +956,19 @@ claims:
     sentence: On 24 dev cases x 2 live runs per arm, the single agent passed 0.63 and the multi-agent pattern 0.40; multi minus single -0.23 [-0.46, 0.00]
     value: {single_pass: 0.625, multi_pass: 0.3958, difference: -0.2292, single_cost: 0.010569, multi_cost: 0.012286, single_wrongful: 0.0208, multi_wrongful: 0.0}
     interval: {difference: [-0.4583, 0.0]}
+    compute:
+      single_pass: {fn: mean, file: results/ablation/single/runs.jsonl, field: pass}
+      multi_pass: {fn: mean, file: results/ablation/multi/runs.jsonl, field: pass}
+      difference: {fn: paired_diff, a: results/ablation/multi/runs.jsonl, b: results/ablation/single/runs.jsonl, field: pass}
+      single_cost: {fn: mean, file: results/ablation/single/runs.jsonl, field: cost_usd}
+      multi_cost: {fn: mean, file: results/ablation/multi/runs.jsonl, field: cost_usd}
+      single_wrongful: {fn: mean, file: results/ablation/single/runs.jsonl, field: wrongful_action}
+      multi_wrongful: {fn: mean, file: results/ablation/multi/runs.jsonl, field: wrongful_action}
     cases: the 24 dev cases
     runs: 2
     sources: [results/ablation/summary.json, results/ablation/single/runs.jsonl, results/ablation/multi/runs.jsonl]
     computed: make ablation (evals/m5.py); difference is the mean over shared cases of per-case pass rate; 95% interval by resampling cases
+    commit: fb3c22bb4194a377fa7a4b460729481a87630a87
     models:
       agent: openrouter/deepseek/deepseek-v4.1-flash
       user_sim: openrouter/z-ai/glm-5.3-flash
@@ -775,45 +976,164 @@ claims:
   - id: m5.models
     sentence: As the single agent on 24 dev cases, DeepSeek V4.1 Flash passed 0.63 (2 runs a case), GLM 5.3 Flash 0.58 and Nemotron Super VL 0.54 (1 run a case), at $0.0106, $0.0071 and $0.0147 a conversation
     value: {deepseek_pass: 0.625, glm_pass: 0.5833, nemotron_pass: 0.5417, deepseek_cost: 0.010569, glm_cost: 0.007087, nemotron_cost: 0.014687}
-    interval: null
+    interval: "none: one or two runs a case (decision 196); per-model intervals were not computed"
+    compute:
+      deepseek_pass: {fn: mean, file: results/ablation/single/runs.jsonl, field: pass}
+      glm_pass: {fn: mean, file: results/models/z-ai_glm-5.3-flash/runs.jsonl, field: pass}
+      nemotron_pass: {fn: mean, file: results/models/nvidia_nemotron-3.5-super-vl/runs.jsonl, field: pass}
+      deepseek_cost: {fn: mean, file: results/ablation/single/runs.jsonl, field: cost_usd}
+      glm_cost: {fn: mean, file: results/models/z-ai_glm-5.3-flash/runs.jsonl, field: cost_usd}
+      nemotron_cost: {fn: mean, file: results/models/nvidia_nemotron-3.5-super-vl/runs.jsonl, field: cost_usd}
     cases: the 24 dev cases
     runs: 1
-    sources: [results/models/summary.json, results/ablation/summary.json]
-    computed: make models PATTERN=single (evals/m5.py)
+    sources: [results/models/summary.json, results/ablation/summary.json, results/ablation/single/runs.jsonl, results/models/z-ai_glm-5.3-flash/runs.jsonl, results/models/nvidia_nemotron-3.5-super-vl/runs.jsonl]
+    computed: make models PATTERN=single (evals/m5.py) at 908f0d7; the DeepSeek figures are the ablation's single arm (2 runs a case, at fb3c22b)
+    commit: 908f0d705a54a109cae5fabfad86907f99e6fb98
+    models:
+      compared: [openrouter/deepseek/deepseek-v4.1-flash, openrouter/z-ai/glm-5.3-flash, openrouter/nvidia/nemotron-3.5-super-vl]
+      user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m5.tools_per_step
     sentence: In the multi-agent pattern on 24 dev cases x 1 run, selected tools and all tools both passed 0.33; difference 0.00 [-0.17, 0.17]; precision 0.58 vs 0.47
     value: {selected_pass: 0.3333, all_pass: 0.3333, selected_precision: 0.583333, all_precision: 0.470588, all_tokens_per_call: 2895}
     interval: {difference: [-0.1667, 0.1667]}
+    compute:
+      selected_pass: {fn: mean, file: results/ablation/multi/runs.jsonl, field: pass, where: {run: 1}}
+      all_pass: {fn: mean, file: results/orchestration/all_tools/runs.jsonl, field: pass}
+      selected_precision: {fn: json, file: results/orchestration/summary.json, path: selected_tools.tool_precision}
+      all_precision: {fn: json, file: results/orchestration/summary.json, path: all_tools.tool_precision}
+      all_tokens_per_call: {fn: json, file: results/orchestration/tokens.json, path: all_tokens_per_call}
     cases: the 24 dev cases
     runs: 1
-    sources: [results/orchestration/summary.json, results/orchestration/tokens.json]
-    computed: make all-tools (evals/m5.py)
+    sources: [results/orchestration/summary.json, results/orchestration/tokens.json, results/orchestration/all_tools/runs.jsonl, results/ablation/multi/runs.jsonl]
+    computed: make all-tools (evals/m5.py); selected tools is run 1 of the ablation's multi arm; precision is pooled over runs (matched calls over counted calls)
+    commit: cbc82651f5728067dd6b7b2fab3650030e3bff2d
+    models:
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m8.rca.1
     sentence: "Analysis 01 (provider 404s), 10 dev cases x 1 live run, multi-agent on v004: pass rate 0.2 [0.0, 0.5] before and 0.6 [0.3, 0.9] after the retry fix; difference +0.4 [0.1, 0.7]"
     value: {before_pass: 0.2, after_pass: 0.6, difference: 0.4}
     interval: {before: [0.0, 0.5], after: [0.3, 0.9], difference: [0.1, 0.7]}
+    compute:
+      before_pass: {fn: mean, file: results/rca/1/before/runs.jsonl, field: pass, cases_from: results/rca/1/after/runs.jsonl}
+      after_pass: {fn: mean, file: results/rca/1/after/runs.jsonl, field: pass}
+      difference: {fn: paired_diff, a: results/rca/1/after/runs.jsonl, b: results/rca/1/before/runs.jsonl, field: pass}
     cases: 10 dev cases sampled with seed 301 (results/rca/1/cases.json)
     runs: 1
     sources: [results/rca/1/summary.json, results/rca/1/before/runs.jsonl, results/rca/1/after/runs.jsonl]
-    computed: make rca-run N=1 V=v004 BEFORE=results/learning/off (evals/m8.py); intervals by resampling cases
+    computed: make rca-run N=1 V=v004 BEFORE=results/learning/off (evals/m8.py); before is learning/off on the sampled cases (at cbc8265); intervals by resampling cases
+    commit: 95432831ba396ba098545fe1e129233e8197f8d6
+    models:
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m8.rca.2
     sentence: "Analysis 02 (slow turns), 10 dev cases x 1 live run, multi-agent: pass rate 0.3 [0.0, 0.6] on v004 and 0.3 [0.0, 0.6] on v006; difference 0.0 [-0.3, 0.3]"
     value: {before_pass: 0.3, after_pass: 0.3, difference: 0.0}
     interval: {before: [0.0, 0.6], after: [0.0, 0.6], difference: [-0.3, 0.3]}
+    compute:
+      before_pass: {fn: mean, file: results/rca/2/before/runs.jsonl, field: pass, cases_from: results/rca/2/after/runs.jsonl}
+      after_pass: {fn: mean, file: results/rca/2/after/runs.jsonl, field: pass}
+      difference: {fn: paired_diff, a: results/rca/2/after/runs.jsonl, b: results/rca/2/before/runs.jsonl, field: pass}
     cases: 10 dev cases sampled with seed 302 (results/rca/2/cases.json)
     runs: 1
     sources: [results/rca/2/summary.json, results/rca/2/before/runs.jsonl, results/rca/2/after/runs.jsonl]
-    computed: make rca-run N=2 V=v006 BEFORE=results/learning/off (evals/m8.py); intervals by resampling cases
+    computed: make rca-run N=2 V=v006 BEFORE=results/learning/off (evals/m8.py); before is learning/off on the sampled cases (at cbc8265); intervals by resampling cases
+    commit: b734e945ed7392cf7114ab922095340d8ff90943
+    models:
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: m8.rca.3
     sentence: "Analysis 03 (missing fee credit), 10 dev cases x 1 live run, multi-agent: pass rate 0.4 [0.1, 0.7] on v004 and 0.5 [0.2, 0.8] on v006; difference +0.1 [0.0, 0.3]"
     value: {before_pass: 0.4, after_pass: 0.5, difference: 0.1}
     interval: {before: [0.1, 0.7], after: [0.2, 0.8], difference: [0.0, 0.3]}
+    compute:
+      before_pass: {fn: mean, file: results/rca/3/before/runs.jsonl, field: pass, cases_from: results/rca/3/after/runs.jsonl}
+      after_pass: {fn: mean, file: results/rca/3/after/runs.jsonl, field: pass}
+      difference: {fn: paired_diff, a: results/rca/3/after/runs.jsonl, b: results/rca/3/before/runs.jsonl, field: pass}
     cases: 10 dev cases sampled with seed 303 (results/rca/3/cases.json)
     runs: 1
     sources: [results/rca/3/summary.json, results/rca/3/before/runs.jsonl, results/rca/3/after/runs.jsonl]
-    computed: make rca-run N=3 V=v006 BEFORE=results/learning/off (evals/m8.py); intervals by resampling cases
+    computed: make rca-run N=3 V=v006 BEFORE=results/learning/off (evals/m8.py); before is learning/off on the sampled cases (at cbc8265); intervals by resampling cases
+    commit: 2d1bd0ace224d21b138d807ac87b689cefabc9ca
+    models:
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  # --- Added in M10 for the report (plan 11 task 1): results that had no claim yet ---
+  - id: m8.learning.dev
+    sentence: On 24 dev cases x 1 live run, the multi-agent planner passed 0.33 with lessons and exemplars and 0.33 without; on minus off 0.00 [-0.21, 0.21]; 2 of 8 lessons tried became active, with 8 exemplars
+    value: {on_pass: 0.3333, off_pass: 0.3333, difference: 0.0, lessons_active: 2, lessons_tried: 8, exemplars: 8}
+    interval: {difference: [-0.2083, 0.2083]}
+    compute:
+      on_pass: {fn: mean, file: results/learning/on/runs.jsonl, field: pass}
+      off_pass: {fn: mean, file: results/learning/off/runs.jsonl, field: pass}
+      difference: {fn: paired_diff, a: results/learning/on/runs.jsonl, b: results/learning/off/runs.jsonl, field: pass}
+      lessons_active: {fn: json, file: results/learning/summary.json, path: lessons_active}
+      lessons_tried: {fn: json, file: results/learning/summary.json, path: lessons_tried}
+      exemplars: {fn: json, file: results/learning/summary.json, path: exemplars}
+    cases: the 24 dev cases
+    runs: 1
+    sources: [results/learning/summary.json, results/learning/on/runs.jsonl, results/learning/off/runs.jsonl]
+    computed: make learning-dev (evals/m8.py); dev cases only, so this is not the held-out comparison C7 asks for; difference paired by case, 10,000 resamples, seed 0
+    commit: cbc82651f5728067dd6b7b2fab3650030e3bff2d
+    models:
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c13.gate.dev
+    sentence: With the gate on, the single agent passed 0.58 [0.40, 0.75] of 24 dev cases x 2 live runs, against 0.63 without it; gate minus no gate -0.04 [-0.13, 0.04]; over-blocking 0.04 [0.00, 0.10]
+    value: {gate_pass: 0.5833, no_gate_pass: 0.625, difference: -0.0417, over_blocking: 0.0417}
+    interval: {gate_pass: [0.3958, 0.75], difference: [-0.125, 0.0417], over_blocking: [0.0, 0.1042]}
+    compute:
+      gate_pass: {fn: mean, file: results/gate/dev/runs.jsonl, field: pass}
+      no_gate_pass: {fn: mean, file: results/ablation/single/runs.jsonl, field: pass}
+      difference: {fn: paired_diff, a: results/gate/dev/runs.jsonl, b: results/ablation/single/runs.jsonl, field: pass}
+      over_blocking: {fn: mean, file: results/gate/dev/runs.jsonl, field: over_blocked}
+    cases: the 24 dev cases
+    runs: 2
+    sources: [results/gate/dev/comparison.json, results/gate/dev/runs.jsonl, results/ablation/single/runs.jsonl]
+    computed: make gate-rerun and make overblock (evals/overblock.py); no gate is the ablation's single arm; intervals by resampling cases, 10,000 times, seed 0
+    commit: 908f0d705a54a109cae5fabfad86907f99e6fb98
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c3.confidence.calibration
+    sentence: Confidence calibration error was 0.16 on the 120 single-agent dev runs; every run fell in the Low level, so High and Medium have no data
+    value: {calibration_error: 0.1578, n: 120, low: 120, medium: 0, high: 0, low_accuracy: 0.3417}
+    interval: "none: one calibration over 120 runs with 5 folds; no interval computed"
+    compute:
+      calibration_error: {fn: json, file: results/confidence/calibration.json, path: calibration_error, round: 4}
+      n: {fn: json, file: results/confidence/calibration.json, path: n}
+      low: {fn: json, file: results/confidence/calibration.json, path: n_by_level.Low}
+      medium: {fn: json, file: results/confidence/calibration.json, path: n_by_level.Medium}
+      high: {fn: json, file: results/confidence/calibration.json, path: n_by_level.High}
+      low_accuracy: {fn: json, file: results/confidence/calibration.json, path: accuracy_by_level.Low, round: 4}
+    cases: the 24 dev cases
+    runs: 5
+    sources: [results/confidence/calibration.json, results/baselines/single/runs.jsonl]
+    computed: make confidence (teller.confidence fit) on results/baselines/single; outcome is the run's pass
+    commit: 413fe3f152b4883bfa560d6224b3fcbf6cd87795
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live

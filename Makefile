@@ -391,3 +391,15 @@ submission-check: dev-image ; bash scripts/submission_check.sh
 # NOTE reaches the script through the environment, so quotes in it can't break the recipe.
 fix: export FIX_NOTE = $(value NOTE)
 fix: ; @bash scripts/fix.sh
+
+# M10: claims and the report (plan 11 tasks 1 and 2). Unpaid: they read results/ only.
+.PHONY: reproduce reproduce-all claims-fill report report-check
+# Recompute one claim and compare it with the report: make reproduce CLAIM=m2.baseline.single.pass.
+# RERUN=1 is refused with the paid command to run instead (it needs a budget reservation).
+reproduce: dev-image ; @test -n "$(CLAIM)" || { echo "usage: make reproduce CLAIM=<id> [RERUN=1]"; exit 2; }; $(DEV) uv run python -m evals.claims reproduce "$(CLAIM)" $(if $(RERUN),--rerun)
+reproduce-all: dev-image ; $(DEV) uv run python -m evals.claims all
+# Move pending claims (e.g. the held-out run's) into claims.yaml once their result files exist.
+claims-fill: dev-image ; $(DEV) uv run python -m evals.claims fill
+# Render docs/report.md from docs/report.tmpl.md, claims.yaml and the records; then check it.
+report: dev-image ; $(DEV) uv run python -m evals.report render
+report-check: dev-image ; $(DEV) uv run python -m evals.report check docs/report.md
