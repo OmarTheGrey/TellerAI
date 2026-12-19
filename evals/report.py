@@ -39,7 +39,10 @@ ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = Path("docs/report.tmpl.md")
 OUT = Path("docs/report.md")
 PLACEHOLDER = re.compile(r"\{\{(claim|interval|gen):([^}|#\s]+)(?:#([^}|\s]+))?(?:\|(\w+))?\}\}")
-NOT_YET = "the held-out run has not happened yet"
+NOT_YET = (
+    "the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 "
+    "to M10 from closing (build/BLOCKED.md)"
+)
 
 
 # --- formatting -------------------------------------------------------------------------------
@@ -414,7 +417,7 @@ def _tau_block(root: Path) -> str:
     if any(e.get("row") == "tau_heldout" and e.get("event") == "drop" for e in _ledger(root)):
         return "The τ-bench held-out run was dropped by the budget (`tau_heldout`)."
     return (
-        "The τ-bench held-out run has not happened yet: `results/tau/` is empty and the budget "
+        "The τ-bench held-out run was not made: `results/tau/` is empty and the budget "
         "hasn't dropped its row."
     )
 

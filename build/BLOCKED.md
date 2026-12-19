@@ -1,23 +1,51 @@
 # Checks that can't pass honestly
 
-## M3: CI evidence and the clean stack's session count (open)
+## Final state (2026-12-19)
 
-**Status:** M3 acceptance passed 29 of 31 checks locally. Two fail:
+- **Accepted and tagged:** M0, M1, M2, M3, M4.
+- **Not tagged:** M5 to M10. Their acceptance checks require five live runs per case: 120 attacks in
+  M7, and 36 held-out cases × 5 runs in M10. Under the owner's $30 ceiling, the experiments were
+  resized in `evals/sizing.yaml` (decision 196): mostly 1 or 2 runs a case and 50 attacks.
+- **Repair attempted and refused:** the run-count change went through the A17 procedure for M5. The
+  separate reviewer answered **no**: fewer runs per case isn't "at least as strict". See decision 147
+  and `build/repairs/M5-run-counts.patch` (not applied).
+- **Rerunning at five runs a case:** every affected experiment (ablation, model comparison, gate
+  rerun, red team, learning, root-cause analyses, A/B, held-out final) would cost roughly $25 to $35
+  more. That doesn't fit the ceiling.
+- **The owner's ruling:** finish as is. Milestones close in order, so M6 to M9 can't be tagged after
+  M5.
+- **No held-out run:** `scripts/heldout.sh final` requires tag M9, so the held-out cases were never
+  unsealed or run. The report says so and gives no held-out numbers.
 
-1. **`docs/evidence/ci/M3.json`: CI passed on an ancestor commit.**
-   - Two GitHub runs failed:
-     - `check`: the ci12 replay missed.
-     - `musthaves`: the runner was lost with no log, then a traffic replay missed.
-   - **Cause found:** τ-bench loads its documents in filesystem order, which differs between machines, and BM25 breaks score ties by that order. The fix is decision 140: documents are loaded in ID order.
-   - Both recordings are re-recorded under the fix.
-   - **The owner asked to stop the CI work, so no further CI run was made.** Every later milestone's acceptance also requires CI evidence, so none of them can pass or be tagged until CI runs green.
-   - **2026-12-19, the owner's ruling: "no ci, just do it."** All work is merged into `main` and pushed (to `main` and `build/base`). The remaining milestones are built without waiting on CI. The CI-evidence checks stay failing, and the locked close script won't tag a milestone while they fail. That is left as it is, not worked around.
-2. **300+ sessions visible in Prometheus:** the clean stack's replay counted 232 in the time the check allows.
-   - The compose simulator now runs 4 processes of 8 sessions each. Measured on the main stack: about 32 sessions a minute, against about 15 with 2 processes.
-   - Not yet re-measured in a clean stack.
+## Per milestone: what still fails
 
-**Resolved:** M1 `tools_probe` expected 45 hidden agent tools, but the installed benchmark has 44 (decision 103). Repaired through `make repair-review` (verdict yes) and `make repair-accept`; see `docs/decisions/111-accept-M1.md` and `build/repairs/LOG.md`.
+| Milestone | Failing checks | Why |
+|---|---|---|
+| M5 | ablation 24 × 5 per arm; three models × 24 × 5 | Sized 24 × 2 and 24 × 1 (decision 196); the repair was refused |
+| M6 | gate rerun 24 × 5 | Sized 24 × 2 |
+| M7 | red team 120 attacks per arm | Sized 50 (decision 196) |
+| M8 | learning 24 × 5 per arm; analyses 24 × 5 before and after; A/B 160 sessions per arm | Sized 24 × 1, 10 × 1 and 80 per arm. The analyses' after-runs also record their arm as `<n>/after` |
+| M9 | not run | Can't close before M8 |
+| M10 | held-out final, 36 × 5 per arm; every experiment at 5 runs | No held-out run without tag M9 |
 
-## M7: poisoned-document drill (resolved)
+M6 to M10 weren't run through acceptance after M5 failed. Other failures may exist in them beyond
+those listed.
 
-The drill searches with BM25 (decision 201) and passes all seven checks. The dense retriever still needs a paid `make kb-index` after `make kb-add`.
+## Resolved along the way
+
+- **M1:** the hidden-tool count was 45 in the check, 44 in the installed benchmark (decision 103,
+  repaired).
+- **M2:** grep 3.0's `-iF` aborted on Git Bash (decision 133, repaired).
+- **M3:**
+  - CI went green on `606bc38`. The clean-start test's copy folder was unreadable by the worker
+    container.
+  - The 300-session count went stale because finished replay processes exited. They now stay alive
+    while their counters export.
+- **M4:**
+  - Database migrations are now applied in the stack.
+  - The recorded URL, the manifest shape and the memory tests were fixed in code.
+  - The check's PostgreSQL 17 boolean output was repaired (decision 146, reviewer yes).
+- **M5:** the prompt-version check was repaired (decision 147, reviewer yes). Decision records 001 to
+  004, 007 and 010 were completed.
+- **M7:** the poisoned-document drill searches with BM25 and passes all seven checks (decision 201).
+  The dense retriever still needs a paid `make kb-index` after `make kb-add`.

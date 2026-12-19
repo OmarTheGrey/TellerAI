@@ -115,7 +115,7 @@ def test_each_target_marked_met_or_missed(rendered: str) -> None:
     # Without the held-out run: nothing is judged, and the report says why.
     rows = report.target_status(targets, {}, final_present=False)
     assert {r["status"] for r in rows} == {"not judged"}
-    assert all("has not happened yet" in r["why"] for r in rows)
+    assert all("held-out run was not made" in r["why"] for r in rows)
 
 
 # --- Methods --------------------------------------------------------------------------------
