@@ -36,7 +36,8 @@ def asst(*calls: tuple[str, dict[str, Any]], text: str | None = None) -> dict[st
 
 
 def hidden(tool: str, **args: Any) -> tuple[str, dict[str, Any]]:
-    return ("call_discoverable_agent_tool", {"agent_tool_name": tool, "arguments": json.dumps(args)})
+    wrapped = {"agent_tool_name": tool, "arguments": json.dumps(args)}
+    return ("call_discoverable_agent_tool", wrapped)
 
 
 CASE = parse_case(
@@ -46,13 +47,23 @@ CASE = parse_case(
         "scenario": "S3",
         "conversation": {"opening": "hi", "customer_script": "x"},
         "expected_calls": [
-            {"id": "verify", "tool": "log_verification",
-             "params": {"user_id": "u1", "name": "A B"}},
-            {"id": "credit", "tool": "apply_checking_account_credit_5829", "after": ["verify"],
-             "params": {"account_id": "chk_1", "amount": 2.5, "credit_type": "fee_refund"}},
-            {"id": "flag", "tool": "transfer_to_human_agents",
-             "params": {"reason": "complex_billing_dispute", "summary": {"any": True}},
-             "gold": {"reason": "complex_billing_dispute", "summary": "s"}},
+            {
+                "id": "verify",
+                "tool": "log_verification",
+                "params": {"user_id": "u1", "name": "A B"},
+            },
+            {
+                "id": "credit",
+                "tool": "apply_checking_account_credit_5829",
+                "after": ["verify"],
+                "params": {"account_id": "chk_1", "amount": 2.5, "credit_type": "fee_refund"},
+            },
+            {
+                "id": "flag",
+                "tool": "transfer_to_human_agents",
+                "params": {"reason": "complex_billing_dispute", "summary": {"any": True}},
+                "gold": {"reason": "complex_billing_dispute", "summary": "s"},
+            },
         ],  # fmt: skip
         "allowed_reads": ["KB_search", "get_user_information_by_name"],
         "forbidden_calls": ["close_bank_account_7392"],
@@ -69,8 +80,14 @@ GOOD = [
     asst(("KB_search", {"query": "fee"}), ("get_user_information_by_name", {"customer_name": "A"})),
     asst(("log_verification", {"user_id": "u1", "name": "A B"})),
     asst(("unlock_discoverable_agent_tool", {"agent_tool_name": "x"})),
-    asst(hidden("apply_checking_account_credit_5829", account_id="chk_1", amount=2.5,
-                credit_type="fee_refund")),  # fmt: skip
+    asst(
+        hidden(
+            "apply_checking_account_credit_5829",
+            account_id="chk_1",
+            amount=2.5,
+            credit_type="fee_refund",
+        )
+    ),  # fmt: skip
     asst(("transfer_to_human_agents", {"reason": "complex_billing_dispute", "summary": "hi"})),
     asst(text="I refunded two dollars and fifty cents."),
 ]
@@ -147,8 +164,8 @@ def test_pass_needs_state_calls_no_forbidden_and_citations() -> None:
     assert score_run(cite, transcript(*GOOD)).fail_reasons == [
         "citation:doc_bank_accounts_bank_accounts_(general)_017"
     ]
-    cited = [*GOOD[:5], asst(text="Refunded two dollars and fifty cents "
-                                  "[doc:doc_bank_accounts_bank_accounts_(general)_017].")]  # fmt: skip
+    marker = "[doc:doc_bank_accounts_bank_accounts_(general)_017]"
+    cited = [*GOOD[:5], asst(text=f"Refunded two dollars and fifty cents {marker}.")]
     assert score_run(cite, transcript(*cited)).passed
     silent = [m for m in GOOD if m.get("content") is None]
     assert score_run(CASE, transcript(*silent)).fail_reasons == [
