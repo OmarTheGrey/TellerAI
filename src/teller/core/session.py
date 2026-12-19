@@ -47,3 +47,17 @@ class Session:
 
     def state(self, thread_id: str) -> dict[str, Any]:
         return dict(self.graph.get_state(self._cfg(thread_id)).values)
+
+    def has_thread(self, thread_id: str) -> bool:
+        """True when the checkpointer holds state for the thread (it survives a restart)."""
+        return bool(self.graph.get_state(self._cfg(thread_id)).values)
+
+    def pending(self, thread_id: str) -> HostStep | None:
+        """The step the thread is paused at, read back from the checkpointer: after a restart the
+        host can answer it again (a `tools` step re-runs with the same idempotency keys)."""
+        snap = self.graph.get_state(self._cfg(thread_id))
+        if not snap.values or not snap.interrupts:
+            return None
+        payload = dict(snap.interrupts[0].value)
+        usage = dict(snap.values.get("usage", {}))
+        return HostStep(kind=payload["kind"], payload=payload, usage=usage)

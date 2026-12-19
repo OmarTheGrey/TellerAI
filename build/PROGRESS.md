@@ -182,3 +182,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [x] Task 4: Context budget and tool selection
 
 - `ContextBudget`, `BudgetExceeded`, `PromptInput`, `build_prompt`, `select_tools` in `src/teller/core/context.py` (the single agent's `build_messages` unchanged); every multi-agent call goes through `build_prompt`. Tests in `tests/core/test_context.py` (`test_no_call_over_16000`, `test_each_section_within_share`, `test_fixed_section_over_share_raises`, `test_old_turns_summarized_state_intact`, `test_facts_keep_best_ranked`, `test_only_relevant_tools_shown`, the planner plus the real policy within 3,000). Decision 152.
+
+### [x] Task 3: Shared state and restart
+
+- `teller.hosts.web.checkpointer()` (`PostgresSaver` on schema `graph`, `ops/sql/005_graph.sql`), `Session.has_thread()` / `pending()`, recovery of a pending tools step in the web host (`POST /threads/{id}/resume`, or on the next message), default wiring by `Settings.pattern` and `TELLER_GRAPH_STATE=postgres`. Tests: `tests/hosts/test_restart.py`. Stack test `tests/compose/restart.sh` (`make restart-probe`, scripted model, Postgres and bank containers only): run once in this branch, passed. Decision 153.

@@ -69,6 +69,8 @@ unbreak: ; $(BANK_ADMIN) fault-clear
 # Calls through the real runtime from the dev-bank service (back network, local key, no .env).
 DEV_BANK := docker compose run --rm -T dev-bank
 bank-probe: dev-image ; $(DEV_BANK) uv run python scripts/bank_probe.py $(ARGS)
+# The restart test's driver (tests/compose/restart.sh): the web host with graph state in Postgres.
+restart-probe: dev-image ; $(DEV_BANK) uv run python scripts/restart_probe.py $(ARGS)
 # Format and auto-fix lint (ruff), inside the dev image.
 fmt: dev-image ; $(DEV) sh -c 'uv run ruff format && uv run ruff check --fix'
 # Compute the τ-bench split once (scripts/tau_split.py writes evals/splits/tau_*.txt; M2 freezes it).
@@ -160,6 +162,11 @@ labels-rescore: dev-image ; $(DEV) uv run python -m evals.labels rescore
 # Summarize an experiment's runs with intervals (results/<experiment>/summary.json). Unpaid.
 .PHONY: summary
 summary: dev-image ; $(DEV) uv run python -m evals.summary $(or $(EXP),baselines)
+
+# M5 (plan 06). tool-tokens is unpaid; the others are paid runs on reserved rows (left for the
+# orchestrator): pilot-multi reserves and releases m5_pilot itself; ablation, models and all-tools
+# need `budget.py reserve --row ablation|models` first, like `make baselines`.
+tool-tokens: dev-image ; $(DEV) uv run python -m evals.tool_tokens
 # Protected files change only with a decision record (evals/protected.py; pr.yml runs it).
 .PHONY: protected-check
 protected-check: dev-image ; $(DEV) uv run python -m evals.protected "$(BASE)" "$(HEAD)"
