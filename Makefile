@@ -167,3 +167,12 @@ protected-check: dev-image ; $(DEV) uv run python -m evals.protected "$(BASE)" "
 .PHONY: ci-reserve ci-release
 ci-reserve: ; bash scripts/supervisor/ci_row.sh reserve
 ci-release: ; bash scripts/supervisor/ci_row.sh release
+
+# M4: retrieval and memory.
+# The query set (evals/retrieval/build.py): prepare writes the checker's file (no answer key);
+# query-check prints the query-checker agent's brief (the agent runs from the orchestrating
+# session, never from make); query-agree keeps agreed queries and writes the split for make freeze.
+.PHONY: query-prepare query-check query-agree
+query-prepare: dev-image ; $(DEV) uv run python -m evals.retrieval.build prepare
+query-check: query-prepare ; @cat evals/retrieval/check/BRIEF.md
+query-agree: dev-image ; $(DEV) uv run python -m evals.retrieval.build agree
