@@ -116,6 +116,18 @@ def needed_note(vault: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
+def dev_patterns(repo: Path = ROOT) -> list[dict[str, Any]]:
+    """What rule 5 compares, for each dev case: its pattern (tool sequence, parameter names and
+    matcher kinds) and its opening. No IDs, values, scripts or records (decision 125)."""
+    from evals.validate import signature
+
+    out = []
+    for c in _dev_cases(repo):
+        pattern = [[tool, [list(kv) for kv in params]] for tool, params in signature(c)]
+        out.append({"pattern": pattern, "opening": c.conversation.opening})
+    return out
+
+
 def author_kit(dest: Path, repo: Path = ROOT, *, documents: bool = True) -> dict[str, int]:
     """Fill the case author's kit. Keeps `cases/` (a second round adds to it)."""
     dest.mkdir(parents=True, exist_ok=True)
@@ -128,6 +140,10 @@ def author_kit(dest: Path, repo: Path = ROOT, *, documents: bool = True) -> dict
     (dest / "case-author.md").write_text(prompt + needed_note(dest.parent), encoding="utf-8",
                                          newline="\n")  # fmt: skip
     _common(dest, repo, documents=documents)
+    patterns = dev_patterns(repo)
+    (dest / "dev_patterns.json").write_text(
+        json.dumps({"patterns": patterns}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     n_cases = len(list((dest / "cases").glob("*.yaml")))
     print(f"author-kit: kit written; {n_cases} existing case files kept")
     return {"cases": n_cases}

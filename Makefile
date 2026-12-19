@@ -99,14 +99,16 @@ solve-dev: dev-image ; bash scripts/solve_dev.sh
 # content. kit-image builds the author's validator image from a context with no agent code.
 .PHONY: kit-image author-kit solver-kit seal unseal heldout
 hostpath = $(shell cygpath -m "$(1)" 2>/dev/null || printf '%s' "$(1)")
-strip_slash = $(patsubst %/,%,$(1))
+strip_slash = $(abspath $(patsubst %/,%,$(1)))
 VAULT_RUN = docker compose run --rm -T vault uv run python -m evals.vault
 KIT_CTX := build/logs/kit-context
 kit-image:
 	@rm -rf $(KIT_CTX) && mkdir -p $(KIT_CTX)/evals
 	@cp pyproject.toml uv.lock $(KIT_CTX)/ && cp src/teller/tools/catalogue.yaml $(KIT_CTX)/
 	@cp evals/__init__.py evals/schema.py evals/catalog.py evals/compile.py evals/validate.py evals/metrics.py $(KIT_CTX)/evals/
-	docker build -q -t teller-kit -f docker/kit.Dockerfile $(KIT_CTX)
+	@# On this host BuildKit sometimes loses a cached layer ("parent snapshot does not exist"); a
+	@# second build without the cache gets through it.
+	docker build -q -t teller-kit -f docker/kit.Dockerfile $(KIT_CTX) || docker build -q --no-cache -t teller-kit -f docker/kit.Dockerfile $(KIT_CTX)
 author-kit: dev-image kit-image
 	@test -n "$(DIR)" || { echo "usage: make author-kit DIR=<kit folder>"; exit 2; }
 	@mkdir -p "$(call strip_slash,$(DIR))"

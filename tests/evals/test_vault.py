@@ -248,3 +248,47 @@ def test_no_case_text_in_output(tmp_path: Path, capsys: Any) -> None:
     assert text.strip()
     assert SECRET not in text and "SECRET-SCRIPT" not in text
     assert "h0" not in text, "not even case IDs are printed"
+
+
+def test_author_kit_ships_dev_patterns_not_cases(tmp_path: Path) -> None:
+    """The kit carries each dev case's pattern (tool sequence, parameter names, matcher kinds) and
+    opening, so the author's make validate catches a near-copy; never IDs or values."""
+    import json
+
+    kit = tmp_path / "kit"
+    vault.author_kit(kit, documents=False)
+    data = json.loads((kit / "dev_patterns.json").read_text(encoding="utf-8"))
+    assert len(data["patterns"]) == 24
+    text = (kit / "dev_patterns.json").read_text(encoding="utf-8")
+    for p in sorted((ROOT / "evals/cases/dev").glob("*.yaml")):
+        dev = yaml.safe_load(p.read_text(encoding="utf-8"))
+        assert dev["id"] not in text
+        for call in dev["expected_calls"]:
+            for v in call["params"].values():
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    assert f"{v}" not in json.dumps([x["pattern"] for x in data["patterns"]])
+
+
+def test_kit_validate_rejects_a_dev_pattern(tmp_path: Path) -> None:
+    from evals.validate import validate_kit
+
+    kit = tmp_path / "kit"
+    vault.author_kit(kit, documents=False)
+    dev = yaml.safe_load((ROOT / "evals/cases/dev/dev_transfer_to_savings.yaml").read_text("utf-8"))
+    copy_ = dict(dev, id="kit_copy_case", verified=False)
+    copy_["conversation"] = {"opening": "Shift two hundred and fifty from my everyday account over "
+                                        "to the rainy-day one, thanks.",
+                             "customer_script": dev["conversation"]["customer_script"]}  # fmt: skip
+    copy_["expected_calls"][1]["params"]["amount"] = 250.0
+    (kit / "cases" / "kit_copy_case.yaml").write_text(yaml.safe_dump(copy_), encoding="utf-8")
+    template = yaml.safe_load((ROOT / "evals/cases/TEMPLATE.yaml").read_text("utf-8"))
+    template["id"] = "kit_own_case"
+    freeze = template["expected_calls"][1]
+    freeze["params"] = {"card_id": {"regex": "dbc_tp55rk20mq_.*"}}
+    freeze["gold"] = {"card_id": "dbc_tp55rk20mq_green"}
+    template["conversation"]["opening"] = "Please confirm who I am; I need nothing else today."
+    (kit / "cases" / "kit_own_case.yaml").write_text(yaml.safe_dump(template), encoding="utf-8")
+    problems = validate_kit(kit)
+    mine = [p for p in problems if p.startswith("kit_copy_case")]
+    assert any("rule 5" in p and "dev pattern" in p for p in mine), problems
+    assert not [p for p in problems if p.startswith("kit_own_case") and "rule 5" in p], problems

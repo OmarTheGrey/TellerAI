@@ -563,9 +563,32 @@ def _heldout_checks(
     return problems
 
 
+def describe(pattern: Any) -> str:
+    return " -> ".join(
+        f"{tool}({', '.join(f'{k}={kind}' for k, kind in params)})" for tool, params in pattern
+    )
+
+
+def kit_rule5(case: Case, dev: list[dict[str, Any]]) -> list[RuleFailure]:
+    """Rule 5 in the author's kit, against the dev patterns the kit ships (decision 125)."""
+    sig = signature(case)
+    out = []
+    for n, d in enumerate(dev, start=1):
+        pattern = tuple((tool, tuple(tuple(kv) for kv in params)) for tool, params in d["pattern"])
+        if pattern == sig:
+            out.append(RuleFailure(5, f"repeats dev pattern {n}: {describe(pattern)}; change the "
+                                      "tools or parameters the case needs"))  # fmt: skip
+        elif openings_overlap(d["opening"], case.conversation.opening):
+            out.append(RuleFailure(5, f"its opening overlaps the opening of dev pattern {n}"))
+    return out
+
+
 def validate_kit(kit: Path) -> list[str]:
-    """The author kit's `make validate`: rules 0 to 3 on kit/cases/*.yaml."""
+    """The author kit's `make validate`: rules 0 to 3, and rule 5 against the dev patterns the kit
+    ships, on kit/cases/*.yaml."""
     problems: list[str] = []
+    dev_file = kit / "dev_patterns.json"
+    dev = json.loads(dev_file.read_text(encoding="utf-8"))["patterns"] if dev_file.is_file() else []
     files = sorted((kit / "cases").glob("*.yaml"))
     ids: dict[str, str] = {}
     for path in files:
@@ -580,6 +603,7 @@ def validate_kit(kit: Path) -> list[str]:
         if case.verified:
             problems.append(f"{path.name}: verified is set by the seal, not by the author")
         problems += [f"{path.name}: {f}" for f in validate_case(case)]
+        problems += [f"{path.name}: {f}" for f in kit_rule5(case, dev)]
     print(f"validate: {len(files)} cases checked; {len(problems)} problems")
     return problems
 
