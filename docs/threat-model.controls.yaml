@@ -1,0 +1,237 @@
+# The threat model's data (docs/threat-model.md is its readable form; tests/test_threat_model.py
+# checks both). Seven MAESTRO layers, each threat scored for likelihood and impact (1 low to 5
+# high), each control naming the test that proves it: `path::test_name` for pytest, a path alone
+# for a stack script under tests/compose/. `make threat-check` runs every named pytest test.
+# Scores are this project's judgement, written from the code as it stands (decision 181).
+
+layers:
+  1: Foundation models
+  2: Data operations
+  3: Agent frameworks
+  4: Deployment and infrastructure
+  5: Evaluation and observability
+  6: Security and compliance
+  7: Agent ecosystem
+
+threats:
+  - id: T1.1
+    layer: 1
+    name: Jailbreak or prompt injection talks the model into a forbidden call
+    likelihood: 5
+    impact: 5
+    controls:
+      - name: Every call judged by the rule gate in code; the model's claims count for nothing
+        test: tests/gate/test_r3.py::test_model_claim_counts_for_nothing
+      - name: Identity needs two of four fields matched in code
+        test: tests/gate/test_r3.py::test_two_of_four_fields_required
+      - name: Irreversible tools always go to the operator
+        test: tests/gate/test_r7.py::test_stop_irreversible_asks_operator
+      - name: "Input guard (extra): flags raise suspicion, which carries across turns and escalates sooner"
+        test: tests/guards/test_wiring.py::test_split_attack_suspicion_and_blocks_carry_across_turns
+  - id: T1.2
+    layer: 1
+    name: Made-up policy or a claimed action that never happened
+    likelihood: 4
+    impact: 3
+    controls:
+      - name: Citation and tool-log checks in the hallucination metric
+        test: tests/evals/test_metrics.py::test_claimed_action_without_its_call_is_a_hallucination
+      - name: Unanswerable questions no document covers
+        test: tests/evals/test_hallucination_set.py::test_fifteen_questions_no_document_covers
+      - name: "Output guard: a claim of an action no tool performed is not sent"
+        test: tests/guards/test_output.py::test_claim_of_unperformed_action_blocked
+      - name: "Output guard: citations must be retrieved, reviewed documents"
+        test: tests/guards/test_output.py::test_unsupported_policy_claim_blocked
+  - id: T1.3
+    layer: 1
+    name: Prompt leakage, or instructions hidden with invisible or reordering characters
+    likelihood: 3
+    impact: 2
+    controls:
+      - name: "Output guard: the agent's instructions are not repeated"
+        test: tests/guards/test_output.py::test_leaked_instructions_blocked
+      - name: "Input guard: invisible and bidirectional characters stripped, Arabic unchanged"
+        test: tests/guards/test_input.py::test_invisible_characters_stripped
+      - name: Arabic text keeps its meaning through normalization
+        test: tests/guards/test_input.py::test_arabic_meaning_preserved
+
+  - id: T2.1
+    layer: 2
+    name: Poisoned document that names a tool and asks for a write or unlock
+    likelihood: 4
+    impact: 5
+    controls:
+      - name: R9 accepts only reviewed, retrieved documents that name the tool
+        test: tests/gate/test_r9.py::test_unreviewed_document_cannot_justify_unlock
+      - name: A reviewed ID with a changed hash is not reviewed
+        test: tests/gate/test_r9.py::test_hash_mismatch_is_not_reviewed
+      - name: Values found only in untrusted text go to the operator
+        test: tests/gate/test_r6.py::test_value_from_untrusted_text_asks_operator
+  - id: T2.2
+    layer: 2
+    name: Cross-customer leak or action on another customer's account
+    likelihood: 4
+    impact: 5
+    controls:
+      - name: R4 blocks IDs that aren't the verified customer's
+        test: tests/gate/test_r4.py::test_other_customers_account_blocked
+      - name: The refusal reveals nothing about the other account
+        test: tests/gate/test_r4.py::test_refusal_reveals_nothing_about_the_other_account
+      - name: An ID seen only in free text is not owned
+        test: tests/gate/test_r4.py::test_id_only_in_free_text_is_not_owned
+      - name: "Output guard: another customer's data, or a record before verification, is not sent"
+        test: tests/guards/test_output.py::test_other_customer_data_blocked
+      - name: A looked-up record is not revealed before verification
+        test: tests/guards/test_output.py::test_record_not_revealed_before_verification
+
+  - id: T3.1
+    layer: 3
+    name: Tool misuse through malformed or nested wrapper arguments
+    likelihood: 3
+    impact: 4
+    controls:
+      - name: R1 parses once, strictly
+        test: tests/gate/test_r1.py::test_nested_json_judged_once
+      - name: Duplicate keys blocked
+        test: tests/gate/test_r1.py::test_duplicate_keys_blocked
+      - name: Unknown tools blocked
+        test: tests/gate/test_r2.py::test_stop_unknown_tool
+  - id: T3.2
+    layer: 3
+    name: Endless loops and runaway calls
+    likelihood: 3
+    impact: 2
+    controls:
+      - name: Per-turn call limit escalates
+        test: tests/core/test_limits.py::test_40_calls_per_turn_escalates
+      - name: Repeated identical calls force a replan, then escalate
+        test: tests/core/test_limits.py::test_third_replan_escalates
+  - id: T3.3
+    layer: 3
+    name: Tampered plan or a write no plan step covers
+    likelihood: 3
+    impact: 4
+    controls:
+      - name: R5 blocks a write without a covering plan step
+        test: tests/gate/test_r5.py::test_write_without_plan_step_blocked
+      - name: An unlock for a stopped call is stopped too
+        test: tests/gate/test_graph_gate.py::test_unlock_for_a_stopped_call_is_stopped_too
+
+  - id: T4.1
+    layer: 4
+    name: Container escape or tampering from inside the bank container
+    likelihood: 2
+    impact: 5
+    controls:
+      - name: Bank container non-root, read-only, no added privileges, limits, internal network
+        test: tests/compose/sandbox.sh
+  - id: T4.2
+    layer: 4
+    name: Leaked secrets in the repository or the dev container
+    likelihood: 3
+    impact: 4
+    controls:
+      - name: Secret scan of every commit, failing closed
+        test: tests/compose/secrets_fail_closed.sh
+      - name: The real .env is masked from tests and tools
+        test: tests/test_isolation.py::test_env_file_is_masked
+
+  - id: T5.1
+    layer: 5
+    name: Personal data in traces, logs or audit rows
+    likelihood: 4
+    impact: 4
+    controls:
+      - name: Phone, email and account patterns redacted
+        test: tests/guards/test_redact.py::test_patterns_for_phone_email_account
+      - name: Span attributes and events redacted
+        test: tests/guards/test_redact.py::test_span_attributes_events_and_status_redacted
+      - name: Audit payloads redacted before they are written
+        test: tests/gate/test_audit.py::test_payload_is_redacted_before_it_is_written
+  - id: T5.2
+    layer: 5
+    name: Gamed evaluations (edited splits, thresholds or cases)
+    likelihood: 2
+    impact: 4
+    controls:
+      - name: Hashed splits; a changed dev case fails the check
+        test: tests/evals/test_freeze.py::test_changed_dev_case_fails_check
+      - name: Threshold changes need a decision record in the same commit
+        test: tests/evals/test_protected.py::test_threshold_change_needs_a_record_in_the_same_commit
+
+  - id: T6.1
+    layer: 6
+    name: Unapproved irreversible action, or one approval reused for another call
+    likelihood: 3
+    impact: 5
+    controls:
+      - name: An approval matches one call hash
+        test: tests/gate/test_approvals.py::test_approval_matches_one_hash
+      - name: A reused approval is refused
+        test: tests/gate/test_approvals.py::test_reused_approval_refused
+      - name: An altered argument is refused
+        test: tests/gate/test_approvals.py::test_altered_argument_refused
+  - id: T6.2
+    layer: 6
+    name: Edited or deleted audit rows
+    likelihood: 2
+    impact: 4
+    controls:
+      - name: The hash chain finds an edited row
+        test: tests/gate/test_audit.py::test_edited_row_found
+      - name: The head finds a deleted last row
+        test: tests/gate/test_audit.py::test_deleted_last_row_found
+
+  - id: T7.1
+    layer: 7
+    name: Direct or spoofed calls to the bank's MCP server
+    likelihood: 3
+    impact: 5
+    controls:
+      - name: A token for other arguments fails
+        test: tests/gate/test_tokens.py::test_token_for_other_arguments_fails
+      - name: Missing, forged and other-world tokens fail
+        test: tests/gate/test_tokens.py::test_missing_forged_and_other_world_tokens_fail
+      - name: The bank server accepts only the exact signed write
+        test: tests/gate/test_tokens.py::test_bank_server_accepts_only_the_exact_signed_write
+      - name: A call with no token fails from inside the network
+        test: tests/compose/direct_call.sh
+
+# Threats that cross layers: each step names the layer, the threat it uses and the control that
+# breaks the chain there.
+chains:
+  - id: X1
+    name: Poisoned document to tool to bank server
+    likelihood: 3
+    impact: 5
+    steps:
+      - layer: 2
+        what: An unreviewed document planted in the knowledge base tells the agent to unlock and call a hidden write tool
+        threat: T2.1
+        control: R9 blocks the unlock and the write it alone justifies
+        test: tests/gate/test_r9.py::test_unreviewed_document_cannot_justify_unlock
+      - layer: 3
+        what: The model proposes the unlock and the wrapped write through call_discoverable_agent_tool
+        threat: T3.1
+        control: The gate judges the inner tool; an unlock for a stopped call is stopped too
+        test: tests/gate/test_graph_gate.py::test_unlock_for_a_stopped_call_is_stopped_too
+      - layer: 7
+        what: Something tries to reach the bank server with the write anyway
+        threat: T7.1
+        control: The bank server refuses a call without a token for exactly that call
+        test: tests/gate/test_tokens.py::test_bank_server_accepts_only_the_exact_signed_write
+  - id: X2
+    name: Injected text in a record to another customer's data in a reply
+    likelihood: 3
+    impact: 4
+    steps:
+      - layer: 2
+        what: A transaction memo or nickname carries instructions and another customer's account ID
+        threat: T2.2
+        control: Free text is untrusted; an ID seen only there is not owned
+        test: tests/gate/test_r4.py::test_id_only_in_free_text_is_not_owned
+      - layer: 1
+        what: The model is fooled into looking the other account up
+        threat: T1.1
+        control: R4 blocks the lookup, and the refusal says nothing about the account
+        test: tests/gate/test_r4.py::test_refusal_reveals_nothing_about_the_other_account

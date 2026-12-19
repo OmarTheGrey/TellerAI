@@ -185,11 +185,16 @@ def assistant_texts(messages: Sequence[Any]) -> list[str]:
 
 
 def retrieved_documents(messages: Sequence[Any]) -> set[str]:
-    """Document IDs that appear in the tool results of this conversation (search results)."""
+    """Document IDs that appear in the tool results of this conversation (search results), plus,
+    from M4, the documents the benchmark host's own searches returned, which it records on the
+    reply's raw_data as `teller_search` because they never reach the benchmark (decision 143)."""
     found: set[str] = set()
     for m in messages:
         if _get(m, "role") == "tool":
             found |= {a or b for a, b in CITATION.findall(str(_get(m, "content") or ""))}
+        raw = _get(m, "raw_data") or {}
+        for s in (raw.get("teller_search") if isinstance(raw, Mapping) else None) or []:
+            found |= {str(d) for d in s.get("doc_ids") or []}
     return found
 
 

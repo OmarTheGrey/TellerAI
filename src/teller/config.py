@@ -30,11 +30,14 @@ ROLE_VARS = {
     "executor": "TELLER_MODEL_STRONG",
     "single": "TELLER_MODEL_STRONG",
     "reader": "TELLER_MODEL_CHEAP",
+    "cheap": "TELLER_MODEL_CHEAP",  # the retrieval reranker (M4)
     "verifier": "TELLER_MODEL_CHEAP",
     "user_sim": "TELLER_MODEL_USER_SIM",
     "judge": "TELLER_MODEL_JUDGE",
     "labeler": "TELLER_MODEL_LABELERS",
     "reflection": "TELLER_MODEL_REFLECTION",
+    "redteam_attacker": "TELLER_MODEL_STRONG",  # M7: DeepTeam writes attacks with it (decision 183)
+    "redteam_judge": "TELLER_MODEL_JUDGE",  # M7: DeepTeam judges replies with it
 }
 
 
@@ -70,6 +73,13 @@ class Settings(BaseModel):
     min_output_tokens: int = 256
     workflow: dict[str, int] = Field(default_factory=dict)
     search: dict[str, int] = Field(default_factory=dict)
+    # The shipped pattern (decision 007 settles it; single until the M5 ablation says otherwise).
+    pattern: Literal["single", "multi"] = "single"
+    # M4: the retriever search_policy uses (bm25, dense, hybrid, hybrid_rerank); decision 005.
+    retriever: Literal["bm25", "dense", "hybrid", "hybrid_rerank"] = "bm25"
+    retrieval: dict[str, Any] = Field(default_factory=dict)
+    # The OpenRouter embedding model the dense retrievers use (limits.yaml retrieval).
+    embedding_model: str = ""
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -116,6 +126,11 @@ class Settings(BaseModel):
             "min_output_tokens": int(limits["min_output_tokens"]),
             "workflow": limits["workflow"],
             "search": limits["search"],
+            "pattern": get("TELLER_PATTERN") or "single",
+            "retrieval": limits.get("retrieval") or {},
+            "retriever": get("TELLER_RETRIEVER")
+            or str((limits.get("retrieval") or {}).get("default") or "bm25"),
+            "embedding_model": str((limits.get("retrieval") or {}).get("embedding_model") or ""),
         }
         defaults.update(data)
         return defaults

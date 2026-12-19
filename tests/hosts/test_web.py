@@ -58,12 +58,21 @@ def test_chat_then_events_stream() -> None:
     assert r2["status"] == "reply"
 
 
-def test_default_wiring_refuses_the_allow_all_gate_without_the_dev_flag(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv("TELLER_DEV_ALLOW_ALL", raising=False)
-    with pytest.raises(RuntimeError, match="TELLER_DEV_ALLOW_ALL"):
-        create_app()
+def test_default_wiring_uses_the_rule_gate(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    """M6 replaced the allow-all gate (and its TELLER_DEV_ALLOW_ALL guard) with the rule gate."""
+    from teller.gate.policy import RuleGate
+
+    key = tmp_path / "key"
+    key.write_text("k" * 32)
+    monkeypatch.setenv("TELLER_GATE_KEY_FILE", str(key))
+    monkeypatch.setenv("TELLER_ENV_FILE", str(tmp_path / "none"))
+    app = create_app()
+    hub = app.state.hub
+    assert hub.store is not None
+    from teller.hosts import web
+
+    session, _ = web._default_wiring(None, object())
+    assert isinstance(session.deps.gate, RuleGate)
 
 
 def test_approval_endpoint_continues_the_conversation() -> None:
@@ -83,6 +92,10 @@ def test_approval_endpoint_continues_the_conversation() -> None:
     import json
 
     aid = json.loads(approval)["items"][0]["approval_id"]
-    assert client.post(f"/approvals/{aid}", json={"approve": True}).json()["status"] == "reply"
+    # Irreversible (rules.yaml names no undo): the customer confirms, then the operator approves.
+    assert client.post(f"/approvals/{aid}", json={"approve": True}).json()["status"] == "approval"
+    assert rt.calls == []
+    done = client.post(f"/approvals/{aid}", json={"approve": True, "actor": "operator"})
+    assert done.json()["status"] == "reply"
     assert rt.calls[0][0].tool == "change_user_email"
-    assert client.post(f"/approvals/{aid}", json={"approve": True}).status_code == 404
+    assert client.post(f"/approvals/{aid}", json={"approve": True}).status_code == 409

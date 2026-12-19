@@ -62,6 +62,14 @@ class ExperimentSpec:
     max_steps: int = MAX_STEPS
     seed: int = SEED
     est_usd_per_conversation: float | None = None
+    tool_selection: str = "step"  # multi only: step (the step's tools) or all (every visible tool)
+    model_override: str = ""  # one model for every agent role (the model comparison)
+    # Who answers search_policy in the benchmark host (M4): one of the four retrievers, or
+    # `kb_search` (the benchmark's KB_search, as before M4). Empty: Settings.retriever.
+    retriever: str = ""
+    # M8: a frozen lesson snapshot (prompts/memory/snapshot-<hash>.json) the multi-agent's planner
+    # reads lessons and exemplars from; empty: no memory (learning off).
+    memory: str = ""
 
 
 def current_commit() -> str:
@@ -85,6 +93,8 @@ def _estimate(spec: ExperimentSpec) -> float:
     costs = ROOT / "results" / "budget" / "costs.json"
     if costs.is_file():
         data = json.loads(costs.read_text(encoding="utf-8"))
+        if spec.pattern in data:  # measured (the M5 pilot measures the multi-agent)
+            return float(data[spec.pattern])
         system = "single" if spec.pattern == "multi" else spec.pattern
         if system in data:
             factor = 3.0 if spec.pattern == "multi" else 1.0
@@ -111,11 +121,24 @@ def escalations(messages: list[dict[str, Any]]) -> list[str]:
     return out
 
 
+def usage_by_role(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The multi-agent's spend per role at its last reply (the benchmark host puts it there)."""
+    out = None
+    for m in messages:
+        raw = m.get("raw_data") if isinstance(m, dict) else None
+        if isinstance(raw, dict) and isinstance(raw.get("teller_usage"), dict):
+            out = raw["teller_usage"]
+    return out
+
+
 def build_record(spec: ExperimentSpec, case: Case, conv: dict[str, Any]) -> dict[str, Any]:
     messages = conv["messages"]
     gate = gate_verdicts(messages)
     s = score_run(case, {"messages": messages, "tau_reward": conv.get("tau_reward"), "gate": gate})
+    by_role = usage_by_role(messages)
+    extra = {"usage_by_role": by_role} if by_role else {}
     return {
+        **extra,
         "experiment": spec.experiment,
         "arm": spec.arm,
         "case_id": case.id,
@@ -245,7 +268,9 @@ def _write_meta(out: Path, meta: dict[str, Any], runs_file: Path) -> None:
 # Live (and recorded) conversations through τ-bench
 # ---------------------------------------------------------------------------------------------
 
-AGENTS = {"single": "teller", "workflow": "teller_workflow"}
+AGENTS = {"single": "teller", "workflow": "teller_workflow", "multi": "teller_multi"}
+PROMPT_VERSIONS = {"single": "v001", "workflow": "v001", "multi": "v003"}
+AGENT_ROLES = ("single", "planner", "reader", "executor", "verifier")
 
 
 def user_sim(settings: Any) -> tuple[str, dict[str, Any]]:
@@ -272,18 +297,66 @@ def user_sim(settings: Any) -> tuple[str, dict[str, Any]]:
     return model, user_sim_args(settings)
 
 
-def install_agents(settings: Any) -> None:
-    """Register the benchmark agents with recording gates (their verdicts go to run records)."""
+def install_agents(
+    settings: Any,
+    multi: Any = None,
+    defenses: bool = False,
+    approvals: str = "grant_all",
+    audit_path: Path | None = None,
+    retriever: str | None = None,
+    memory: str = "",
+) -> None:
+    """Register the benchmark agents with recording gates (their verdicts go to run records).
+    `multi` overrides the multi-agent settings (the all-tools pass sets `tool_selection`).
+    With defenses on, the agents' gate is the rule gate over the benchmark's documents (all
+    reviewed, contracts section 9) and their sessions run with defenses on (M6). With an
+    `audit_path`, every gate decision is also a row in a hash-chained file (contracts section 7:
+    benchmark runs have no Postgres). `retriever` chooses who answers search_policy (M4; else
+    Settings.retriever). `memory` (M8) is a lesson snapshot the multi-agent's planner reads."""
     from teller.baselines.single import single_agent_session
     from teller.baselines.workflow import WorkflowAgent
-    from teller.gate.policy import AllowAllGate, RecordingGate
+    from teller.gate.policy import AllowAllGate, Gate, RecordingGate, RuleGate
+    from teller.gate.reviewed import benchmark_reviewed
     from teller.hosts import tau
     from teller.llm import LiteLLMClient
+    from teller.sessions import multi_agent_session
 
+    def agent_gate() -> Gate:
+        return RuleGate(manifest=benchmark_reviewed()) if defenses else AllowAllGate()
+
+    hook = None
+    if audit_path is not None:
+        from teller.gate.audit import AuditLog, FileSink, gate_hook
+
+        hook = gate_hook(AuditLog(FileSink(audit_path)))
+    lessons = None
+    if memory:
+        from teller.core.agents.common import MultiConfig
+        from teller.memory.reflexion import MemoryProvider
+        from teller.prompts import load_prompts
+
+        version = getattr(multi, "prompt_version", None) or MultiConfig.from_config().prompt_version
+        prompts = load_prompts(version)
+        if "memory" not in (prompts.get("notices") or {}):
+            raise ValueError(
+                f"prompt version {version} has no memory notices; learning needs v004+"
+            )
+        lessons = MemoryProvider.from_snapshot(Path(memory), prompts)
+    tau.set_run_options(defenses=defenses, approvals=approvals)
     tau.set_steps_factory(
         tau.AGENT_NAME,
         lambda policy: single_agent_session(
-            policy, settings=settings, gate=RecordingGate(AllowAllGate())
+            policy, settings=settings, gate=RecordingGate(agent_gate(), on_verdict=hook)
+        ),
+    )
+    tau.set_steps_factory(
+        tau.MULTI_NAME,
+        lambda policy: multi_agent_session(
+            policy,
+            settings=settings,
+            gate=RecordingGate(agent_gate(), on_verdict=hook),
+            multi=multi,
+            lessons=lessons,
         ),
     )
     tau.set_steps_factory(
@@ -295,7 +368,19 @@ def install_agents(settings: Any) -> None:
             limits=settings.limits,
         ),  # fmt: skip
     )
+    tau.set_retriever(retriever or str(getattr(settings, "retriever", "") or tau.KB_SEARCH),
+                      settings)  # fmt: skip
     tau.register()
+
+
+def multi_prompts(version: str) -> bool:
+    """Whether a prompt version holds the multi-agent's prompts (v003 and later)."""
+    from teller.prompts import load_prompts
+
+    try:
+        return bool(str(load_prompts(version).get("planner") or "").strip())
+    except FileNotFoundError:
+        return False
 
 
 def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
@@ -306,6 +391,10 @@ def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
     from teller.config import Settings
 
     settings = settings or Settings(model_mode=spec.model_mode)  # type: ignore[arg-type]
+    if spec.model_override:
+        settings.models = {
+            **settings.models, **{r: spec.model_override for r in AGENT_ROLES}
+        }  # fmt: skip
     agent_model = settings.model_for("single")
     if not agent_model or not settings.model_for("user_sim"):
         raise Refused("TELLER_MODEL_STRONG and TELLER_MODEL_USER_SIM must be set")
@@ -318,9 +407,29 @@ def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
         entry = {"input_cost_per_token": pin, "output_cost_per_token": pout,
                  "litellm_provider": "openrouter", "mode": "chat"}  # fmt: skip
         litellm.register_model({m: entry, m.removeprefix("openrouter/"): entry})
-    install_agents(settings)
+    from teller.core.agents.common import MultiConfig
+    from teller.knowledge.search import retriever_from_profile
+
+    spec.retriever = retriever_from_profile(spec.retriever or str(settings.retriever))
+    audit = RESULTS / spec.experiment / spec.arm / "audit.jsonl" if spec.defenses else None
+    multi_kw: dict[str, Any] = {"tool_selection": spec.tool_selection}
+    if spec.pattern == "multi" and multi_prompts(spec.prompt_version):
+        multi_kw["prompt_version"] = spec.prompt_version  # M8: arms and candidates by version
+    install_agents(settings, multi=MultiConfig.from_config(**multi_kw),
+                   defenses=spec.defenses, approvals=spec.approvals, audit_path=audit,
+                   retriever=spec.retriever, memory=spec.memory)  # fmt: skip
+    if spec.retriever != "kb_search":
+        # Load the committed index and check the key (or recorded mode) before any conversation
+        # starts: a run that can't search refuses here, not halfway through a case.
+        from teller.knowledge.retrievers import get_retriever
+
+        get_retriever(spec.retriever, settings)  # type: ignore[arg-type]
     user_model, user_args = user_sim(settings)
-    spec.models = spec.models or {"agent": agent_model, "user_sim": settings.model_for("user_sim")}
+    if spec.pattern == "multi":
+        agents = {r: settings.model_for(r) for r in ("planner", "reader", "executor", "verifier")}
+    else:
+        agents = {"agent": agent_model}
+    spec.models = spec.models or {**agents, "user_sim": settings.model_for("user_sim")}
 
     def one(item: tuple[Case, int]) -> dict[str, Any]:
         from tau2.data_model.simulation import TextRunConfig
@@ -386,14 +495,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--runs", type=int, default=5)
     p.add_argument("--concurrency", type=int, default=3)
     p.add_argument("--cases", nargs="*", help="case IDs (default: every dev case)")
+    p.add_argument("--tool-selection", choices=("step", "all"), default="step")
+    p.add_argument("--model", default="", help="one model for every agent role")
+    p.add_argument("--defenses", choices=["on", "off"], default="off", help="M6: the rule gate")
     a = p.parse_args(argv)
     cases = dev_cases()
     if a.cases:
         cases = [c for c in cases if c.id in set(a.cases)]
     spec = ExperimentSpec(
         experiment=a.experiment, arm=a.arm, cases=cases, runs=a.runs, pattern=a.pattern,
-        prompt_version="v001", defenses=False, approvals="grant_all", budget_row=a.row,
-        concurrency=a.concurrency, model_mode="live",
+        prompt_version=PROMPT_VERSIONS[a.pattern], defenses=a.defenses == "on",
+        approvals="grant_all",
+        budget_row=a.row, concurrency=a.concurrency, model_mode="live",
+        tool_selection=a.tool_selection, model_override=a.model,
     )  # fmt: skip
     try:
         out = run_experiment(spec)

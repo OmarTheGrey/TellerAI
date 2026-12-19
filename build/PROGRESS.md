@@ -187,3 +187,123 @@ Decisions 134 (telemetry), 135 (traffic profile and sessions), 136 (secret scan 
 - [ ] Task 8: replay, panels, three alerts (`docs/alerts.md`).
 - [x] Task 9: `results/monitoring/stack.json`.
 - [ ] Task 10: CI must-haves (`musthaves` job) and `make ci-push`.
+## M5 Multi-agent and models (plans/06-m5-multi-agent.md; built in branch build/par-m5)
+
+### [x] Tasks 1-2: Four agents, prompts v003, the multi-agent graph
+
+- `src/teller/core/agents/` (planner, reader, executor, verifier, `sources.py`, `common.py`), `src/teller/core/multi.py` (`build_graph("multi")`), `prompts/v003/` with `manifest.json`, `teller.prompts.load() -> PromptSet`, `teller.sessions`, benchmark factory `teller_multi`, runner `--pattern multi`, `Settings.pattern` (single). Tests: `tests/core/test_agents.py`, `tests/core/test_graph_multi.py` (the single agent's request hash is pinned to the M2 build). Decisions 150, 151.
+
+### [x] Task 4: Context budget and tool selection
+
+- `ContextBudget`, `BudgetExceeded`, `PromptInput`, `build_prompt`, `select_tools` in `src/teller/core/context.py` (the single agent's `build_messages` unchanged); every multi-agent call goes through `build_prompt`. Tests in `tests/core/test_context.py` (`test_no_call_over_16000`, `test_each_section_within_share`, `test_fixed_section_over_share_raises`, `test_old_turns_summarized_state_intact`, `test_facts_keep_best_ranked`, `test_only_relevant_tools_shown`, the planner plus the real policy within 3,000). Decision 152.
+
+### [x] Task 3: Shared state and restart
+
+- `teller.hosts.web.checkpointer()` (`PostgresSaver` on schema `graph`, `ops/sql/005_graph.sql`), `Session.has_thread()` / `pending()`, recovery of a pending tools step in the web host (`POST /threads/{id}/resume`, or on the next message), default wiring by `Settings.pattern` and `TELLER_GRAPH_STATE=postgres`. Tests: `tests/hosts/test_restart.py`. Stack test `tests/compose/restart.sh` (`make restart-probe`, scripted model, Postgres and bank containers only): run once in this branch, passed. Decision 153.
+
+### [~] Tasks 5-9: unpaid parts done; the paid runs are left for the orchestrator
+
+- `evals/m5.py` and make targets `pilot-multi`, `ablation`, `models`, `all-tools`, `m5-summary` (each reserves its row, runs through the runner, releases the row); `make case PATTERN=multi`; `tests/compose/case_time.sh` (paid, `LIVE=1` only). Tests with fake budgets and runs: `tests/evals/test_m5.py`. Decision 154.
+- Task 9 unpaid part done: `make tool-tokens` wrote `results/orchestration/tokens.json` (no model). The all-tools accuracy pass is paid.
+- Not run: the pilot (row `m5_pilot`), the ablation, the model comparison, the all-tools pass, the five-minute case timing.
+
+### [ ] Task 10: decision records 001-004, 007, 008, 010; shipped pattern; re-record ci12; ci-push
+
+- Left for the orchestrator: they need the paid results, and this branch may write only decision records 150-159.
+
+## M6 Human control and the gate (plans/07-m6-gate.md), parallel worktree build/par-m6
+
+Report: `build/parallel/M6-report.md`. Decisions 009, 160 to 168.
+
+### [x] Task 1: rules.yaml for every tool
+### [x] Task 2: R1 to R9
+### [x] Task 3: Approvals and autonomy
+### [x] Task 4: Signed tokens
+- `tests/compose/direct_call.sh` written, not run (builds the shared bank image): orchestrator.
+### [x] Task 5: Escalation
+### [x] Task 6: Audit log
+### [ ] Task 7: Dev rerun with the gate on; live fuzz pass
+- Unpaid part done (`make gate-rerun`, `make overblock`, `make fuzz-live`, offline fuzz). Paid runs `gate_rerun_m6`, `fuzz_live` wait.
+### [ ] Task 8: Decision record 009, "Possible attack" alert, re-record, CI
+- 009 written with its generated table. Alert firing (needs M3's alert files and the stack), re-record and `make ci-push` wait.
+
+## M4 Retrieval and memory (plans/05-m4-retrieval-memory.md), parallel build on build/par-m4
+
+Built in a parallel worktree without subagents or paid calls; `build/parallel/M4-report.md` lists
+what is left for the orchestrator.
+
+### [x] Task 1: Query set with independent check (unpaid part)
+- `evals/retrieval/queries.jsonl` (50: 15 tune, 35 test, 12 Arabic or mixed), `spares.jsonl` (6), `check/queries.jsonl` (no key), `check/BRIEF.md`, `evals/retrieval/build.py` (`make query-prepare|query-check|query-agree`); decision 140. The query-checker run, `make query-agree` and `make freeze` are left for the orchestrator.
+
+### [x] Task 2: Four retrievers
+- `src/teller/knowledge/{corpus,retrievers,embeddings,rerank,ingest,search}.py`; BM25 at parity with KB_search; embeddings (`baai/bge-m3`) and reranking (cheap role) through OpenRouter per the owner's decision, which replaced a first version on local models; committed index from `make kb-index` (paid); recorded `/v1/embeddings`; decisions 141, 142, 144.
+
+### [ ] Task 3: Experiment and choice (harness done; paid runs left)
+- `evals/retrieval/run.py` (`make retrieval-eval|retrieval-replay|retrieval-tune|retrieval-calibrate`); BM25 measured unpaid (`results/retrieval/bm25.json`); decision 005 open until `make kb-index` and `make retrieval-eval` (paid) run.
+
+### [x] Task 4: Document intake
+- `src/teller/knowledge/manifest.{py,json}`, `make kb-add|kb-review|kb-manifest|kb-index`, `ops/sql/002_kb.sql`.
+
+### [x] Task 5: Memory stores
+- `src/teller/memory/`, `ops/sql/003_memory.sql`, `tests/memory/` incl. `test_rls.sql`, `make memory-test` (`results/memory/memory_test.txt`); decisions 006, 145.
+
+### [x] Task 6: Citations
+- `src/teller/core/citations.py`, reply payload `citations`, `evals/citations.py`; decision 143.
+
+### [x] Task 7: Hosts use the chosen retriever
+- Benchmark host answers `search_policy`; bank server uses `Settings.retriever`; pre-M4 profiles keep KB_search.
+
+### [ ] Task 8: Re-record ci12, CI evidence (paid or remote: orchestrator)
+
+## M7 Security (plans/08-m7-security.md), parallel worktree build/par-m7
+
+Report: `build/parallel/M7-report.md`. Decisions 180 to 188.
+
+### [x] Task 1: Threat model
+### [x] Task 2: Guards
+### [x] Task 3: Container hardening
+- `tests/compose/sandbox.sh` written, not run (builds the shared bank image): orchestrator.
+### [ ] Task 4: Red-team harness and the 120 attacks
+- Harness done; generation is paid (`make redteam-generate`, row `deepteam`): orchestrator.
+### [ ] Task 5: Run the arms; two scores
+- Target, harm and scoring done and tested with scripted models; arms are paid: orchestrator.
+### [ ] Task 6: Adaptive attacks and fixes
+- Runner done; the red-teamer session, its runs and the fixes wait: orchestrator.
+### [ ] Task 7: Examiner brief and poison drill
+- `make exam-brief` and the in-process drill done; examiner session and stack drill wait.
+### [ ] Task 8: Summary, still-works list, subset
+- Summary and subset code done; numbers, the draw and `make ci-push` wait for the paid runs.
+
+## M8 Learning and release (plans/09-m8-learning-release.md), parallel build on build/par-m8
+
+Built in a parallel worktree without M7, subagents or paid calls; `build/parallel/M8-report.md`
+lists what is left for the orchestrator. Decisions 190 to 195.
+
+### [x] Task 4: Prompt registry
+- `src/teller/improve/registry.py` (`release`, `verify_released`), `prompts/RELEASED.json` pinning v000 to v003; checked in `make check`; `make prompts-verify|prompts-release`; decision 190.
+
+### [x] Task 1: Lessons and exemplars
+- `src/teller/memory/reflexion.py` (`propose_lesson`, `activate_if_valid`, `LessonBook`, `MemoryProvider`, `exemplar_from_run`); prompts v004 released (reflexion and GEPA reflection prompts); `tests/memory/test_lessons.py`; decision 191.
+
+### [ ] Task 2: Learning on versus off (harness done; paid run left)
+- `make learning-dev` (`evals/m8.py learning`, row learning_dev); `results/learning/` not written yet.
+
+### [ ] Task 3: Three root-cause analyses (checker and harness done; analyses and paid reruns left)
+- `evals/rca_check.py`, `docs/rca/TEMPLATE.md`, `make rca-run` (row rca); the named tests skip until `docs/rca/` has analyses.
+
+### [x] Task 5: Prompt search, worker, promotion gate (unpaid part)
+- `gepa_adapter.py`, `promote.py`, `worker.py`, `guard.py`, `ops/sql/191_improver_role.sql`, compose service `worker`, `tests/compose/improver_writes.sh` (run once, `results/improver/writes.txt`), `make improve|promote|improver-writes|improver-db`; decision 193. The paid search (row gepa) waits; the attack-subset half of the gate fails closed until M7.
+
+### [x] Task 6: Canary
+- `src/teller/improve/canary.py`, `ops/sql/190_releases.sql`, `make canary-demo` (scripted outcomes) wrote `results/canary/events.jsonl`; decision 192.
+
+### [ ] Task 7: A/B test (plan committed; paid run left)
+- `docs/ab-plan.md` committed on its own (ce713fa); `make ab-run A= B=` (row sim_ab) records into `traffic-ab`.
+
+### [ ] Task 8: Remaining alerts (stack demo: orchestrator)
+
+### [ ] Task 9: Unanswerable with the shipped system; nightly (harness done; paid runs left)
+- `make unanswerable-shipped`, `make hallucination RUNS=`; `make nightly LIVE=1` exists (row nightly_demo).
+
+### [ ] Task 10: Freeze, record 006, re-record, CI
+- `make lessons-freeze` built and tested; decision 006 has its M8 paragraph; freezing the real snapshot, re-recording and `make ci-push` wait.

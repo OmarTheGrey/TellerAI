@@ -38,12 +38,29 @@ services:
     restart: "no"
     network_mode: none
 
+  # The web app (web/, M9): Next.js from its own Node 22 image; /api is forwarded to the api service.
   web:
-    <<: *placeholder
-    environment:
-      PORT: "3000"
+    build:
+      context: web
+      dockerfile: Dockerfile
+      args:
+        TELLER_API_URL: http://api:8000
+    image: teller-web
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
     networks: [front]
 
   api:
@@ -54,8 +71,42 @@ services:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     networks: [front, back]
 
+  # The improver (M8, decision 193): POST /hooks/improve behind a shared secret, one run at a time,
+  # cooldown and spending cap. The simulator's image (same dependencies). The repository is mounted
+  # read-only; only prompts/ and the improver's own records are writable, so it can't change the
+  # gate, rules, tools, graders, cases or splits.
   worker:
-    <<: *placeholder
+    build:
+      context: .
+      dockerfile: simulator/Dockerfile
+    image: teller-simulator
+    command: ["/opt/venv/bin/python", "-m", "teller.improve.worker", "serve"]
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      PYTHONUNBUFFERED: "1"
+      TELLER_HOOK_SECRET_FILE: /run/teller-secrets/hook_secret
+    volumes:
+      - .:/app:ro
+      - ./prompts:/app/prompts
+      - ./results/budget:/app/results/budget
+      - ./results/canary:/app/results/canary
+      - ./results/gepa:/app/results/gepa
+      - secrets:/run/teller-secrets:ro
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "/opt/venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+    depends_on:
+      init-secrets:
+        condition: service_completed_successfully
     networks: [back]
 
   # The bank server (mcp_server/): back network only, no host port. Non-root, read-only disk, no
@@ -73,8 +124,12 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /run/teller-secrets/postgres_password
       TELLER_GATE_KEY_FILE: /run/teller-secrets/gate_hmac_key
+      # No route out (back network only), so it can't ask OpenRouter for a query embedding: its own
+      # search_policy uses BM25. Hosts answer search with the chosen retriever (decision 144).
+      TELLER_RETRIEVER: bm25
     volumes:
       - secrets:/run/teller-secrets:ro
+    user: "10001"         # M7: explicit here as well as in the image (decision 182)
     read_only: true
     tmpfs:
       - /tmp
@@ -160,6 +215,27 @@ services:
     depends_on:
       init-secrets:
         condition: service_completed_successfully
+    networks: [back]
+
+  # A throwaway Postgres for the memory tests (make memory-test): no host port, no volume, data in
+  # memory, trust auth on the internal network only. Not started by `docker compose up` (profile).
+  pg-test:
+    # postgres:17.12-alpine3.25 -> sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    image: postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    profiles: [tools]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: teller_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./ops/sql:/sql:ro
+      - ./tests/memory:/memtests:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d teller_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
     networks: [back]
 
   lgtm:
@@ -266,6 +342,29 @@ services:
       - secrets:/run/teller-secrets:ro
     networks: [back]
 
+  # The browser behind make browse (M9, scripts/browse.py): one session per persona, kept between
+  # commands. Needs Playwright's Chromium in the dev image. Not started by `docker compose up`.
+  browse:
+    build:
+      context: docker
+      dockerfile: dev.Dockerfile
+    image: teller-dev
+    profiles: [tools]
+    working_dir: /work
+    command: ["node", "web/scripts/browse.mjs", "serve", "--port", "9333"]
+    environment:
+      BROWSE_BASE: http://web:3000
+    volumes:
+      - .:/work
+      - /dev/null:/work/.env:ro
+      - dev-node-modules:/work/web/node_modules
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9333/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [front]
+
   # The vault tooling (make author-kit, solver-kit, seal, unseal). VAULT_MOUNT and FROM_MOUNT are host
   # folders the Makefile passes; with neither set, empty scratch folders are mounted. .env masked.
   vault:
@@ -306,9 +405,48 @@ services:
       - dev-uv-cache:/root/.cache/uv
     networks: [front]
 
+  # A throwaway Postgres for `make test-db` (approval and audit SQL, M6): one container, no host
+  # port, no volume, removed after the run. Trust auth on its own internal network, so no password.
+  pg-gate-test:
+    # postgres:17.12-alpine3.25 -> sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    image: postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    profiles: [tools]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks: [dbtest]
+
+  # The dev toolbox on the test Postgres's network only (make test-db). .env masked.
+  dev-db:
+    build:
+      context: docker
+      dockerfile: dev.Dockerfile
+    image: teller-dev
+    profiles: [tools]
+    working_dir: /work
+    environment:
+      TELLER_TEST_PG_DSN: postgresql://postgres@pg-gate-test:5432/postgres
+    volumes:
+      - .:/work
+      - /dev/null:/work/.env:ro
+      - dev-venv:/work/.venv
+      - dev-uv-cache:/root/.cache/uv
+    depends_on:
+      pg-gate-test:
+        condition: service_healthy
+    networks: [dbtest]
+
 networks:
   front: {}
   back:
+    internal: true
+  dbtest:
     internal: true
 
 volumes:

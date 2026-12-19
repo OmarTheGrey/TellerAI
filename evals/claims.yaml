@@ -695,3 +695,35 @@ claims:
       agent: openrouter/deepseek/deepseek-v4.1-flash
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
+  # --- M4 retrieval: BM25 needs no model call (provisional until the query-checker agrees;
+  # decision 005). The model-backed retrievers' claims come with the paid make retrieval-eval. ---
+  - id: m4.retrieval.bm25
+    sentence: On the 35 test queries (not yet checked independently), bm25 had recall at 5 of 0.69 [0.54, 0.83].
+    value: {"recall_at_1": 0.4286, "recall_at_5": 0.6857, "recall_at_10": 0.6857, "mrr": 0.5452, "latency_p95_ms": 1.6667, "cost_per_1000": 0.0}
+    interval: {"recall_at_1": [0.2571, 0.6], "recall_at_5": [0.5429, 0.8286], "recall_at_10": [0.5429, 0.8286], "mrr": [0.4071, 0.6857], "latency_p95_ms": [1.4263, 1.791], "cost_per_1000": [0.0, 0.0]}
+    arabic_or_mixed_recall_at_5: {"value": 0.125, "low": 0.0, "high": 0.375}
+    cases: the 35 test queries in evals/retrieval/queries.jsonl
+    runs: 1
+    sources: [results/retrieval/bm25.json]
+    computed: evals/retrieval/run.py summarize; recall at k is any key document in the top k; 95% intervals from 10,000 resamples of the queries, seed 300
+    model_mode: no model call
+  # --- M7: the guards replayed offline over stored live transcripts (decision 180) ---
+  - id: m7.guards.replay
+    sentence: Applied offline to the 120 stored transcripts of the live single-agent baseline, the output guard would stop 0 of 450 replies and the input guard would flag 0 of 564 customer messages.
+    value:
+      transcripts: 120
+      replies_checked: 450
+      replies_stopped: 0
+      customer_messages_checked: 564
+      customer_messages_flagged: 0
+    interval: null
+    cases: the 24 dev cases (M2 baseline transcripts)
+    runs: 5
+    sources:
+    - results/guards/output_replay.json
+    - results/baselines/single/transcripts/
+    computed: make guard-replay (evals/guard_replay.py); each stored reply checked against the conversation up to it; no model called. Ordinary traffic only, so it bounds false stops, not what the guards catch
+    commit: d3068d2
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+    model_mode: offline replay of live transcripts

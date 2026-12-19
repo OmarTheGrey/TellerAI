@@ -24,10 +24,10 @@ def apply() -> None:
         if _applied[0]:
             return
         _applied[0] = True
-        original = KnowledgeBase.load.__func__  # type: ignore[attr-defined]
+        original = KnowledgeBase.load.__func__
 
         def load(cls: Any, documents_dir: str) -> Any:
             kb = original(cls, documents_dir)
             return cls(documents=dict(sorted(kb.documents.items())))
 
-        KnowledgeBase.load = classmethod(load)  # type: ignore[method-assign,assignment]
+        KnowledgeBase.load = classmethod(load)

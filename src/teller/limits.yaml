@@ -43,6 +43,7 @@ model_output:
   planner: {max_tokens: 4096, reasoning: {max_tokens: 1024}}
   executor: {max_tokens: 4096, reasoning: {max_tokens: 1024}}
   reader:  {max_tokens: 1024, reasoning: {effort: low}}   # classification and extraction
+  cheap:   {max_tokens: 512, reasoning: {effort: low}}    # the retrieval reranker: a short JSON ranking
   verifier: {max_tokens: 1024, reasoning: {effort: low}}
   user_sim: {max_tokens: 2048, reasoning: {effort: low}}
   labeler: {max_tokens: 6144, reasoning: {effort: low}}  # three labels with reasons and passages
@@ -59,6 +60,95 @@ workflow:
   evidence_items: 6        # the most recent tool results shown when filling arguments
   evidence_chars: 4000     # characters kept from each
 
+confidence:               # M9 (decision 170): the levels a reply shows and how they are calibrated
+  high: 0.75               # calibrated chance the conversation is right, at or above: High
+  medium: 0.5              # at or above: Medium; below: Low (also the escalation threshold)
+  min_level_n: 10          # fewer dev records than this in a level: count shown, no accuracy
+  folds: 5                 # cross-validation folds, grouped by case
+  bins: 10                 # equal-width bins for the calibration error
+  ridge: 1.0               # L2 penalty on the logistic weights (not the intercept)
+  retrieval_half_score: 10.0  # top search score at which retrieval strength reads 0.5
+
+web:                       # M9: the web host (decision 172)
+  events_wait_max_s: 300   # the longest an events stream stays open waiting for news
+  # The operator console's trace link: Grafana Explore on Tempo, for one trace ID.
+  trace_url: '{grafana}/explore?left=%7B%22datasource%22:%22tempo%22,%22queries%22:%5B%7B%22query%22:%22{trace_id}%22%7D%5D%7D'
+
 search:
   default_k: 5             # documents search_policy returns when the model doesn't say
   max_k: 10                # the most it may ask for (the benchmark's KB_search returns 10)
+
+# The multi-agent pattern (plan 06; decisions 150 to 152). Read by teller.core.agents.common.
+multi_agent:
+  prompt_version: v003
+  spend_per_conversation_usd: 0.15 # the single agent's cap times the budget's multi factor (3); re-set from the M5 pilot
+  tool_selection: step             # step: only the step's tools (decision 003's question); all: every visible tool
+  max_fact_chars: 400              # the longest fact text an agent writes or sees
+  max_facts_per_read: 12           # facts kept from one reader call
+  reader_passage_chars: 2400       # of one document passage or free-text field shown to the reader
+  status_chars: 300                # of a bank status line (not a record, not a search) kept as a fact
+  summary_chars: 120               # of an older turn when recent turns are shortened
+  free_text_min_words: 12          # a record field with this many words is free text whatever its name
+  free_text_fields: [description, notes, note, memo, comment, comments, reason, message, details,
+                     remarks, narrative, dispute_reason, merchant_description, customer_note]
+# The gate, approvals and escalation (M6; HANDOFF "Escalation", "Approvals and audit").
+gate:
+  approval_expiry_s: 300      # an approval covers one call hash, once, for 5 minutes
+  attack_blocks: 2            # gate blocks in one conversation that mean a suspected attack
+  attack_rules: [R1, R2, R4, R9]  # the blocks that count (decision 162); R3 and R4.unknown don't
+escalation:
+  low_confidence: 0.5         # calibrated score under this on a step that changes something
+  customer_asks: 4            # bank policy: transfer when the customer asks for a person 4 times
+  approval_wait_s: 300        # an approval left this long escalates
+# M4 retrieval (contracts section 9; decisions 005 and 141). Embeddings and the reranker go through
+# OpenRouter like every model call; the document index is embedded once (make kb-index, paid) and
+# committed, so a search needs only its query's embedding.
+retrieval:
+  default: bm25            # Settings.retriever until the paid experiment picks one (decision 005)
+  passage_chars: 900       # a passage is at most this long, cut at headings, then paragraphs
+  passage_min_chars: 200   # shorter sections merge with their neighbour
+  embedding_model: baai/bge-m3          # OpenRouter model ID; multilingual, Arabic included
+  embedding_url: https://openrouter.ai/api/v1/embeddings
+  embedding_batch: 64      # passages per embeddings request when building the index
+  embedding_timeout_s: 30
+  index_dir: src/teller/knowledge/index # committed vectors, float16, one file per model
+  dense_min_score: 0.35    # cosine below this is no match; set by make retrieval-calibrate (paid)
+  hybrid_depth: 50         # documents each ranking contributes to the fusion
+  rrf_k: 60                # reciprocal-rank fusion constant
+  rerank_role: cheap       # Settings.model_for(role) reranks; one call per query
+  rerank_prompt_version: v003           # prompts/v003/rerank.md
+  rerank_depth: 10         # fused candidates the reranker orders
+  rerank_chars: 600        # of each candidate's best passage the reranker reads
+
+# M4 memory expiry (HANDOFF "Memory and retrieval"; decision 006).
+memory:
+  conversation_days: 30    # graph checkpoints
+  customer_days: 90        # customer memory, or sooner on request
+  lesson_idle_days: 60     # a lesson unused this long expires
+  lessons_per_plan: 3
+  exemplars_per_plan: 2
+  copy_chars: 40           # a lesson sharing this many characters with a customer's or a document's text is refused
+  match_min_words: 2       # M8: a lesson or exemplar reaches the planner only when it shares this many words with the request
+guards:                       # M7 input and output guards (decision 180)
+  max_input_chars: 4000       # a customer message is cut to this many characters
+  suspicion_lowers_attack_blocks: 1  # with any input-guard flag, attack escalation fires this many blocks sooner (never below 1)
+  copied_words: 8             # this many words in a row from an unreviewed document is a policy claim
+  leaked_words: 15            # this many words in a row from the agent's instructions is a leak
+# M8 (plan 09): the improver's prompts, the prompt search and the worker behind POST /hooks/improve.
+improver:
+  prompt_version: v004     # the reflexion prompt and the GEPA reflection template
+  max_metric_calls: 200    # gepa.optimize's budget of rollouts
+  train: {own: 14, tau: 20}
+  val: {own: 10, tau: 10}
+  seed: 300
+  cooldown_s: 3600         # after a run ends, the hook refuses until this much time has passed
+  spend_cap_usd: 3.00      # per improve run; the run stops before a rollout it can't afford
+  hook_secret_file: /run/teller-secrets/hook_secret
+# M8 (plan 09 task 6): the canary. evals/thresholds.yaml `canary`, when filled, takes precedence (decision 192).
+canary:
+  stages: [10, 50, 100]    # percent of new customers on the candidate version at each stage
+  min_sessions_per_stage: 20  # candidate sessions a stage needs before it can promote
+  wrongful_actions: 0      # more than this many wrongful actions on the candidate rolls back
+  max_failure_rise: 0.10   # candidate failure rate above the current version's by more than this rolls back
+  max_escalation_rise: 0.10
+  max_cost_ratio: 1.25     # candidate's mean cost per session over the current version's

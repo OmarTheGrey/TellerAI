@@ -1,7 +1,11 @@
 """The benchmark host (contracts section 5): Teller as a τ-bench `HalfDuplexAgent`.
 
 - `tools`: the calls go back to the benchmark as one reply; the benchmark runs them and its results
-  resume the core, passed through untouched. `search_policy` becomes the benchmark's `KB_search`.
+  resume the core, passed through untouched. `search_policy` is answered here, with Teller's own
+  retriever over the same 698 documents, and never reaches the benchmark (M4; contracts section 5);
+  the searches ride on the next reply's raw_data as `teller_search`. Under a pre-M4 profile
+  (`set_retriever("bm25 (KB_search)")`, the default until a run sets one) it still becomes the
+  benchmark's `KB_search`, so old recordings replay.
 - `approval`: answered at once from the run's setting, all granted or all declined.
 - `reply`: the text goes back as the reply. A reply never carries text and tool calls together.
 - `escalate`: say plainly what can't be done and offer a transfer (policy: ask the customer
@@ -10,8 +14,9 @@
 - Every reply carries its `cost` (the model spend since the previous reply), or the benchmark would
   record the agent's cost as empty.
 
-`register()` adds the factories `teller` (single agent) and `teller_workflow` (fixed workflow) to
-the benchmark's registry, once per process; registering twice raises in τ-bench, so it checks first.
+`register()` adds the factories `teller` (single agent), `teller_multi` (the four agents) and
+`teller_workflow` (fixed workflow) to the benchmark's registry, once per process; registering twice
+raises in τ-bench, so it checks first.
 """
 
 from __future__ import annotations
@@ -32,8 +37,9 @@ from tau2.data_model.message import (
 from tau2.data_model.message import ToolCall as TauToolCall
 
 from teller.core.types import HostStep, SessionConfig
-from teller.hosts.loop import Steps, auto_approval
 from teller.hosts import benchmark_order
+from teller.hosts.loop import Steps, auto_approval
+from teller.knowledge.search import KB_SEARCH, retriever_from_profile, search_policy
 from teller.telemetry import spans
 from teller.telemetry.setup import session_attrs
 from teller.tools.schemas import SEARCH_POLICY
@@ -42,6 +48,7 @@ benchmark_order.apply()  # the same document order on every machine (decision 14
 
 AGENT_NAME = "teller"
 WORKFLOW_NAME = "teller_workflow"
+MULTI_NAME = "teller_multi"
 TRANSFER = "transfer_to_human_agents"
 _threads = itertools.count(1)
 _lock = threading.Lock()
@@ -52,6 +59,14 @@ class TauState(BaseModel):
     started: bool = False
     cost_reported: float = 0.0
     tokens_reported: dict[str, int] = Field(default_factory=dict)
+    # Host-answered searches (M4): results waiting for the benchmark's results of the same step,
+    # and the searches made since the last reply, which ride on that reply's raw_data.
+    pending: list[dict[str, Any]] = Field(default_factory=list)
+    searches: list[dict[str, Any]] = Field(default_factory=list)
+
+
+# (query, k) -> the search_policy answer as text. None: the benchmark's KB_search answers.
+HostSearch = Callable[[str, int], str]
 
 
 def drain_gate_log(steps: Any) -> list[dict[str, str]]:
@@ -88,6 +103,8 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
         defenses: bool = False,
         prompt_version: str = "v001",
         thread_prefix: str = "tau",
+        search: HostSearch | None = None,
+        retriever: str = "",
         **_: Any,
     ) -> None:
         super().__init__(tools=tools, domain_policy=domain_policy)
@@ -96,6 +113,8 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
         self.defenses = defenses
         self.prompt_version = prompt_version
         self.thread_prefix = thread_prefix
+        self.search = search
+        self.retriever = retriever
         self._turns: dict[str, spans.Turn] = {}
 
     def get_init_state(self, message_history: list[Any] | None = None) -> TauState:
@@ -106,6 +125,7 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
     def _config(self, state: TauState) -> SessionConfig:
         return SessionConfig(
             thread_id=state.thread_id,
+            pattern="multi" if getattr(self.steps, "pattern", "single") == "multi" else "single",
             approvals=self.approvals,  # type: ignore[arg-type]
             defenses=self.defenses,
             prompt_version=self.prompt_version,
@@ -129,7 +149,53 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
             }
             for tm in tool_messages
         ]
+        results, state.pending = [*state.pending, *results], []
         return self.steps.resume(state.thread_id, results)
+
+    def _answer_search(self, call: dict[str, Any], state: TauState) -> dict[str, Any]:
+        """Run one search_policy call here (M4): the benchmark never sees it."""
+        assert self.search is not None
+        import json
+        import time
+
+        args = call.get("args") or {}
+        query, k = str(args.get("query", "")), int(args.get("k") or _default_k())
+        with spans.tool_span(SEARCH_POLICY, context=spans.current_turn_context()) as span:
+            started = time.monotonic()
+            try:
+                content, error, code = self.search(query, k), False, "ok"
+            except Exception as e:  # a broken index must not end the conversation
+                from teller.tools.errors import ErrorCode, ToolError
+
+                err = ToolError(ErrorCode.UPSTREAM, f"search_policy: {type(e).__name__}: {e}")
+                content, error, code = err.to_json(), True, "error"
+            spans.record_tool(span, tool=SEARCH_POLICY, code=code,
+                              latency_s=time.monotonic() - started)  # fmt: skip
+        try:
+            ids = [str(d["id"]) for d in json.loads(content)] if not error else []
+        except (ValueError, TypeError, KeyError):
+            ids = []
+        state.searches.append({"query": query, "k": k, "retriever": self.retriever,
+                               "doc_ids": ids})  # fmt: skip
+        return {"call_id": call["id"], "content": content, "error": error}
+
+    def _host_searches(self, step: HostStep, state: TauState) -> HostStep:
+        """Answer the step's search_policy calls here. If nothing else is left in the step, resume
+        the core at once; otherwise keep the answers until the benchmark's results arrive."""
+        while step.kind == "tools" and self.search is not None:
+            calls = step.payload["calls"]
+            local = [c for c in calls if c["tool"] == SEARCH_POLICY]
+            if not local:
+                break
+            answered = [self._answer_search(c, state) for c in local]
+            rest = [c for c in calls if c["tool"] != SEARCH_POLICY]
+            if rest:
+                state.pending = answered
+                return step.model_copy(update={"payload": {**step.payload, "calls": rest}})
+            step = self.steps.resume(state.thread_id, answered)
+            while step.kind == "approval":
+                step = self.steps.resume(state.thread_id, auto_approval(step, self.approvals))
+        return step
 
     def generate_next_message(
         self, message: Any, state: TauState
@@ -157,6 +223,7 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
         step = self._advance(message, state)
         while step.kind == "approval":
             step = self.steps.resume(state.thread_id, auto_approval(step, self.approvals))
+        step = self._host_searches(step, state)
         if step.kind == "tools":
             reply = AssistantMessage(
                 role="assistant", tool_calls=[_to_benchmark_call(c) for c in step.payload["calls"]]
@@ -172,9 +239,15 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
                 raw_data={"teller": {"escalation": step.payload["reason"]}},
             )
         self._set_cost(reply, step, state)
+        by_role = step.usage.get("by_role")
+        if by_role:  # the multi-agent's spend per role, for the runner; no model sees raw_data
+            reply.raw_data = {**(reply.raw_data or {}), "teller_usage": by_role}
         verdicts = drain_gate_log(self.steps)
         if verdicts:
             reply.raw_data = {**(reply.raw_data or {}), "teller_gate": verdicts}
+        if state.searches:  # no model sees raw_data; the citation checks read it (decision 143)
+            reply.raw_data = {**(reply.raw_data or {}), "teller_search": list(state.searches)}
+            state.searches.clear()
         return reply, step
 
     @staticmethod
@@ -196,6 +269,49 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
 
 StepsFactory = Callable[[str], Steps]
 _steps_factories: dict[str, StepsFactory] = {}
+# How the benchmark agent runs its sessions (M6): the runner sets defenses on for the gate rerun.
+_run_options: dict[str, Any] = {"defenses": False, "approvals": "grant_all"}
+
+
+def set_run_options(*, defenses: bool = False, approvals: str = "grant_all") -> None:
+    _run_options.update(defenses=defenses, approvals=approvals)
+
+
+# Which retriever answers search_policy in agents created from now on, and the settings (model mode,
+# endpoint) its model calls use (set_retriever).
+_retriever: list[str] = [KB_SEARCH]
+_search_settings: list[Any] = [None]
+
+
+def _default_k() -> int:
+    import yaml
+
+    from teller.config import LIMITS_FILE
+
+    return int(yaml.safe_load(LIMITS_FILE.read_text(encoding="utf-8"))["search"]["default_k"])
+
+
+def set_retriever(name: str, settings: Any = None) -> None:
+    """`kb_search` (or a pre-M4 profile's `bm25 (KB_search)`): the benchmark's KB_search answers,
+    as before M4. One of the four retrievers: this host answers with it (contracts section 5),
+    making its embedding and rerank calls with `settings` (live, or recorded at a replay's URL)."""
+    _retriever[0] = retriever_from_profile(name) or KB_SEARCH
+    _search_settings[0] = settings
+
+
+def host_search() -> tuple[HostSearch | None, str]:
+    name = _retriever[0]
+    if name == KB_SEARCH:
+        return None, name
+
+    settings = _search_settings[0]
+
+    def run(query: str, k: int) -> str:
+        import json
+
+        return json.dumps(search_policy(query, k, name, settings), ensure_ascii=False)
+
+    return run, name
 
 
 def set_steps_factory(name: str, factory: StepsFactory) -> None:
@@ -209,6 +325,12 @@ def _default_single(policy: str) -> Steps:
     return single_agent_session(policy)
 
 
+def _default_multi(policy: str) -> Steps:
+    from teller.sessions import multi_agent_session
+
+    return multi_agent_session(policy)
+
+
 def _default_workflow(policy: str) -> Steps:
     from teller.baselines.workflow import WorkflowAgent
 
@@ -218,12 +340,23 @@ def _default_workflow(policy: str) -> Steps:
 def create_teller_agent(tools: list[Any], domain_policy: str, **kwargs: Any) -> TellerTauAgent:
     """Factory for "teller"; τ-bench passes extra keyword arguments (llm, task, ...): accepted."""
     steps = _steps_factories.get(AGENT_NAME, _default_single)(domain_policy)
-    return TellerTauAgent(tools, domain_policy, steps=steps, thread_prefix="tau-single")
+    search, name = host_search()
+    return TellerTauAgent(tools, domain_policy, steps=steps, thread_prefix="tau-single",
+                          search=search, retriever=name, **_run_options)  # fmt: skip
+
+
+def create_multi_agent(tools: list[Any], domain_policy: str, **kwargs: Any) -> TellerTauAgent:
+    steps = _steps_factories.get(MULTI_NAME, _default_multi)(domain_policy)
+    return TellerTauAgent(
+        tools, domain_policy, steps=steps, thread_prefix="tau-multi", prompt_version="v003"
+    )
 
 
 def create_workflow_agent(tools: list[Any], domain_policy: str, **kwargs: Any) -> TellerTauAgent:
     steps = _steps_factories.get(WORKFLOW_NAME, _default_workflow)(domain_policy)
-    return TellerTauAgent(tools, domain_policy, steps=steps, thread_prefix="tau-workflow")
+    search, name = host_search()
+    return TellerTauAgent(tools, domain_policy, steps=steps, thread_prefix="tau-workflow",
+                          search=search, retriever=name)  # fmt: skip
 
 
 def register() -> None:
@@ -235,6 +368,8 @@ def register() -> None:
             registry.register_agent_factory(create_teller_agent, AGENT_NAME)
         if registry.get_agent_factory(WORKFLOW_NAME) is None:
             registry.register_agent_factory(create_workflow_agent, WORKFLOW_NAME)
+        if registry.get_agent_factory(MULTI_NAME) is None:
+            registry.register_agent_factory(create_multi_agent, MULTI_NAME)
 
 
 # ---------------------------------------------------------------------------------------------

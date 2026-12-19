@@ -55,6 +55,24 @@ FAULTS = yaml.safe_load((ROOT / "simulator" / "faults.yaml").read_text(encoding=
 SEP = "::"
 _specs: dict[str, SessionSpec] = {}
 _lock = threading.Lock()
+# M8 (plan 09 task 7; decision 194): the A/B run serves each arm its own system. Empty: every
+# session is the traffic profile above (single agent, v001), as M3 recorded it.
+_ARMS: dict[str, dict[str, Any]] = {}
+
+
+def set_arms(arms: dict[str, dict[str, Any]] | None) -> None:
+    """Per A/B arm: `pattern` (single or multi), `prompt_version`, `defenses`, `max_steps`."""
+    with _lock:
+        _ARMS.clear()
+        _ARMS.update(arms or {})
+
+
+def arm_profile(arm: str) -> dict[str, Any]:
+    with _lock:
+        cfg = dict(_ARMS.get(arm) or {})
+    return {**PROFILE, "max_steps": MAX_STEPS, **cfg}
+
+
 log = logging.getLogger("teller.simulator")
 
 
@@ -229,6 +247,20 @@ def _poison(message: Any) -> Any:
     return message
 
 
+def _arm_session(policy: str, settings: Any, llm: Any, prof: dict[str, Any]) -> Any:
+    """An A/B arm's session: its pattern and prompt version, the rule gate when defenses are on."""
+    from teller.core.agents.common import MultiConfig
+    from teller.gate.policy import AllowAllGate, RecordingGate, RuleGate
+    from teller.gate.reviewed import benchmark_reviewed
+    from teller.sessions import agent_session
+
+    inner = RuleGate(manifest=benchmark_reviewed()) if prof.get("defenses") else AllowAllGate()
+    kw: dict[str, Any] = {"settings": settings, "llm": llm, "gate": RecordingGate(inner)}
+    if prof["pattern"] == "multi":
+        kw["multi"] = MultiConfig.from_config(prompt_version=prof["prompt_version"])
+    return agent_session(prof["pattern"], policy, **kw)
+
+
 def install(settings: Any) -> None:
     """Register the simulator's agent factory and the tool tracing (idempotent)."""
     from tau2.registry import registry
@@ -250,12 +282,16 @@ def install(settings: Any) -> None:
 
         st = SessionState(spec)
         llm = LiteLLMClient(settings, completion=faulty_completion(st, litellm.completion))
-        steps = single_agent_session(domain_policy, settings=settings, llm=llm,
-                                     gate=RecordingGate(AllowAllGate()))  # fmt: skip
+        prof = arm_profile(spec.arm)
+        if prof["pattern"] == "multi" or prof.get("defenses"):
+            steps = _arm_session(domain_policy, settings, llm, prof)
+        else:
+            steps = single_agent_session(domain_policy, settings=settings, llm=llm,
+                                         gate=RecordingGate(AllowAllGate()))  # fmt: skip
         with _lock:
             _states[sid] = st
         return cls(tools, domain_policy, steps=steps, thread_prefix=sid, state=st,
-                   prompt_version=PROFILE["prompt_version"], defenses=False)  # fmt: skip
+                   prompt_version=prof["prompt_version"], defenses=bool(prof.get("defenses")))  # fmt: skip
 
     with _lock:
         if registry.get_agent_factory(AGENT) is None:
@@ -288,6 +324,7 @@ def run_one(
     from teller.telemetry.setup import session_attrs
     from teller.telemetry.spans import conversation_done
 
+    prof = arm_profile(spec.arm)
     with _lock:
         _specs[spec.session_id] = spec
     case = load_case(ROOT / "evals" / "cases" / "dev" / f"{spec.case_id}.yaml")
@@ -300,13 +337,13 @@ def run_one(
         llm_user=user[0], retrieval_config="bm25", num_trials=1,
         llm_args_user={**user[1], "extra_headers": {"x-teller-session": spec.session_id,
                                                     "x-teller-role": "user_sim"}},
-        max_steps=MAX_STEPS, max_concurrency=1, seed=spec.seed, max_retries=0,
+        max_steps=prof["max_steps"], max_concurrency=1, seed=spec.seed, max_retries=0,
         hallucination_retries=0, auto_review=False, log_level="ERROR",
     )  # fmt: skip
     started, t0 = datetime.now(UTC).isoformat(), time.monotonic()
     row: dict[str, Any] = {**spec.to_dict(), "model_mode": mode, "started_at": started}
-    with session_attrs(experiment_arm=spec.arm, model_mode=mode, defenses=False,
-                       release=PROFILE["prompt_version"]), current_record(record):  # fmt: skip
+    with session_attrs(experiment_arm=spec.arm, model_mode=mode, defenses=bool(prof.get("defenses")),
+                       release=prof["prompt_version"]), current_record(record):  # fmt: skip
         try:
             sims = list(run_tasks(cfg, [compile_case(case)], console_display=False).simulations)
             s = sims[0]
@@ -333,7 +370,7 @@ def run_one(
             row.update(outcome="failed", miss=miss, error=f"{type(e).__name__}: {str(e)[:300]}",
                        termination="error", tau_reward=None, turns=0, cost_usd=0.0,
                        message_length=None, trace_ids=_trace_ids(spec.session_id))  # fmt: skip
-        conversation_done(row["outcome"], PROFILE["prompt_version"], spec.arm)
+        conversation_done(row["outcome"], prof["prompt_version"], spec.arm)
         row["duration_s"] = round(time.monotonic() - t0, 2)
         return dict(redact_obj(row))
 
@@ -381,6 +418,7 @@ def run_sessions(
     out_root: Path = RESULTS,
     runner: Runner = None,
     recording: Any = None,
+    row: str = ROW,
 ) -> Path:
     """Run (or resume) the sessions; returns results/simulator/<run>/sessions.jsonl. A session
     that meets a recording miss is marked failed; the others carry on."""
@@ -403,11 +441,12 @@ def run_sessions(
         lv = Settings(model_mode="live")
         if lv.openrouter_api_key is None:
             raise SystemExit("make traffic LIVE=1 needs OPENROUTER_API_KEY in .env")
-        budget = budget_for(ROW)
+        budget = budget_for(row)
         budget.available()  # refuses when nothing is reserved
         rec.profile = rec.profile or {**PROFILE, "models": {"single": lv.model_for("single"),
                                       "user_sim": lv.model_for("user_sim")},
-                                      "fallback_model": lv.fallback_model}  # fmt: skip
+                                      "fallback_model": lv.fallback_model,
+                                      **({"arms": dict(_ARMS)} if _ARMS else {})}  # fmt: skip
         forward = openrouter_forward(
             lv.openrouter_api_key.get_secret_value(), lv.openrouter.get("provider")
         )
@@ -429,7 +468,7 @@ def run_sessions(
             for start in range(0, len(todo), max(concurrency, 1)):
                 chunk = todo[start : start + concurrency]
                 if budget is not None and budget.available() < 0.03 * len(chunk):
-                    print(f"simulator: stopping, ${budget.available():.4f} left on {ROW}")
+                    print(f"simulator: stopping, ${budget.available():.4f} left on {row}")
                     break
                 rows = list(pool.map(lambda s: runner(s, settings, user, live), chunk))
                 tdir = out.parent / "transcripts"

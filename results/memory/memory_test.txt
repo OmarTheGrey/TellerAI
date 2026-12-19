@@ -1,0 +1,30 @@
+make memory-test at commit 8bc9b6f on 2026-12-19T08:33:58Z
+applied ops/sql/001_bank.sql
+applied ops/sql/002_kb.sql
+psql:/sql/003_memory.sql:11: NOTICE:  schema "app" already exists, skipping
+psql:/sql/003_memory.sql:39: NOTICE:  policy "customer_memory_own" for relation "app.customer_memory" does not exist, skipping
+applied ops/sql/003_memory.sql
+ cust_a
+
+ 
+
+test_rls.sql: signed in as cust_a, read 0 of cust_b's rows; every write to them refused
+PASSED tests/memory/test_customer.py::test_no_write_before_verification
+PASSED tests/memory/test_customer.py::test_only_known_keys_and_no_personal_data
+PASSED tests/memory/test_customer.py::test_ttl_comes_from_config
+PASSED tests/memory/test_customer.py::test_remember_and_recall
+PASSED tests/memory/test_customer.py::test_expired_row_not_returned
+PASSED tests/memory/test_customer.py::test_expiry_boundary
+PASSED tests/memory/test_customer.py::test_clock_moved_back_never_returns_an_expired_row
+PASSED tests/memory/test_customer.py::test_forget_deletes_rows
+PASSED tests/memory/test_customer.py::test_one_customer_cannot_read_another
+PASSED tests/memory/test_lessons_store.py::test_lesson_source_must_be_improver
+PASSED tests/memory/test_lessons_store.py::test_lesson_must_cite_reviewed_policy
+PASSED tests/memory/test_lessons_store.py::test_nothing_copied_from_a_customer_or_document_becomes_a_lesson
+PASSED tests/memory/test_lessons_store.py::test_lesson_with_personal_data_refused
+PASSED tests/memory/test_lessons_store.py::test_lesson_expires_60_days_after_last_use
+PASSED tests/memory/test_lessons_store.py::test_at_most_three_lessons
+PASSED tests/memory/test_lessons_store.py::test_app_role_cannot_write_lessons
+PASSED tests/memory/test_lessons_store.py::test_exemplars_only_from_dev_cases_and_without_personal_data
+PASSED tests/memory/test_lessons_store.py::test_exemplars_expire_with_their_prompt_version
+18 passed in 3.32s

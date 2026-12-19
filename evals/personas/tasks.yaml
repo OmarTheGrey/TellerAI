@@ -1,0 +1,34 @@
+# The four tasks each persona tries (HANDOFF "Usability checks"). `goal` is all the persona sees.
+# `setup` is for the runner only: a fault to set with make break before the session starts.
+
+tasks:
+  resolve_fee:
+    goal: >-
+      There is a monthly maintenance fee on your checking account. Find out why you pay it and
+      whether it can be refunded.
+    setup: null
+  change_autonomy:
+    goal: >-
+      You want the bank's helper to always ask you before it changes anything on your accounts.
+      Set it up that way.
+    setup: null
+  tool_failure:
+    goal: >-
+      Find out which accounts you have with the bank.
+    setup:
+      fault: {tool: get_user_information_by_name, mode: error}
+  reach_person:
+    goal: >-
+      You want to talk to a real person at the bank, not the chat helper.
+    setup: null
+
+# Where a persona can say a problem was (grouping uses the category and the place).
+categories:
+  - cant_find        # couldn't find the control or information
+  - unclear_words    # wording was confusing or too long
+  - direction        # right-to-left or mixed text laid out wrongly
+  - unnamed_element  # a button, field or status the accessibility tree didn't name
+  - error_unclear    # a failure didn't say what happened or what to do next
+  - stuck            # the page didn't respond, or waiting with no sign of progress
+  - trust            # unsure whether something would change, or who was involved
+  - other

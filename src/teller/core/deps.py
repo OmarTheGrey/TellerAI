@@ -14,6 +14,7 @@ from teller.core.limits import Limits
 from teller.core.types import ToolCall
 
 if TYPE_CHECKING:
+    from teller.core.agents.common import MultiConfig
     from teller.gate.policy import Gate
     from teller.llm import LLM
 
@@ -31,3 +32,13 @@ class Deps:
     # supplies it (it holds the key and the clock); the core calls it only after an allow verdict.
     signer: Callable[[ToolCall, str | None], str | None] | None = None
     budget: Budget | None = None  # the context budget; None reads limits.yaml
+    # The multi-agent pattern only (plan 06): its settings (None reads limits.yaml `multi_agent`)
+    # and the planner's lessons and exemplars for a request, best match first (M4/M8 supply them).
+    multi: MultiConfig | None = None
+    lessons: Callable[[str], list[str]] | None = None
+    # M6. The reviewed-document list the gate's context marks documents with (M4's manifest, or
+    # the benchmark's documents); None uses the gate's own list when it has one.
+    reviewed: Any = None
+    # M6. Consumes the operator's approval for (thread, call hash) once: True when a granted,
+    # unexpired, unused approval matched. Hosts with an approval store supply it.
+    consume_approval: Callable[[str, str], bool] | None = None

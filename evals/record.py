@@ -34,6 +34,7 @@ from teller.recorded.store import RecordingSet
 ROOT = Path(__file__).resolve().parents[1]
 RECORDINGS = ROOT / "simulator" / "recordings"
 OPENROUTER = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_EMBEDDINGS = "https://openrouter.ai/api/v1/embeddings"
 
 Forward = Callable[[dict[str, Any]], dict[str, Any]]
 
@@ -50,12 +51,20 @@ def make_app(
     forward: Forward | None = None,
     profile: dict[str, Any] | None = None,
     misses: list[dict[str, Any]] | None = None,
+    forward_embeddings: Forward | None = None,
 ) -> Starlette:
-    """Replay from `rec`; with `forward`, record what is missing instead of failing."""
+    """Replay from `rec`; with `forward` (chat) and `forward_embeddings` (/v1/embeddings, M4),
+    record what is missing instead of failing. Both paths share one key space and one set."""
     lock = threading.Lock()
     misses = misses if misses is not None else []
 
     async def chat(request: Request) -> JSONResponse:
+        return await serve_one(request, forward)
+
+    async def embeddings(request: Request) -> JSONResponse:
+        return await serve_one(request, forward_embeddings)
+
+    async def serve_one(request: Request, forward: Forward | None) -> JSONResponse:
         body: Any = await request.json()
         key = request_key(body)
         with lock:
@@ -81,7 +90,8 @@ def make_app(
                     tools_hash=tools_hash(body), profile=profile or {}, request=body)  # fmt: skip
         return JSONResponse(reply)
 
-    return Starlette(routes=[Route("/v1/chat/completions", chat, methods=["POST"])])
+    return Starlette(routes=[Route("/v1/chat/completions", chat, methods=["POST"]),
+                             Route("/v1/embeddings", embeddings, methods=["POST"])])  # fmt: skip
 
 
 def openrouter_forward(api_key: str, provider: dict[str, Any] | None) -> Forward:
@@ -98,6 +108,21 @@ def openrouter_forward(api_key: str, provider: dict[str, Any] | None) -> Forward
             live["provider"] = provider
         live.pop("stream", None)
         r = client.post(OPENROUTER, json=live, headers={"Authorization": f"Bearer {api_key}"})
+        r.raise_for_status()
+        data: dict[str, Any] = r.json()
+        return data
+
+    return forward
+
+
+def openrouter_embeddings_forward(api_key: str, url: str = OPENROUTER_EMBEDDINGS) -> Forward:
+    """Send a recorded-mode embeddings request to OpenRouter unchanged; its reply carries usage."""
+    import httpx
+
+    client = httpx.Client(timeout=60.0)
+
+    def forward(body: dict[str, Any]) -> dict[str, Any]:
+        r = client.post(url, json=body, headers={"Authorization": f"Bearer {api_key}"})
         r.raise_for_status()
         data: dict[str, Any] = r.json()
         return data
@@ -147,14 +172,18 @@ def recorded_settings(url: str, profile: dict[str, Any]) -> Any:
 def replay_cases(name: str, cases: list[Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Replay every case once from the set. Returns (conversations, misses)."""
     from evals.runner import ExperimentSpec, tau_converse
+    from teller.knowledge.search import KB_SEARCH as KB
 
     rec = RecordingSet(set_path(name))
     misses: list[dict[str, Any]] = []
     with serve(make_app(rec, misses=misses)) as url:
         settings = recorded_settings(url, rec.profile)
+        # A set recorded before M4 has no retriever in its profile, or "bm25 (KB_search)": its
+        # searches went to the benchmark's KB_search, and so must the replay's.
         spec = ExperimentSpec(experiment="replay", arm=name, cases=cases, runs=1,
                               pattern=str(rec.profile.get("pattern", "single")),
-                              model_mode="recorded", concurrency=len(cases))  # fmt: skip
+                              model_mode="recorded", concurrency=len(cases),
+                              retriever=str(rec.profile.get("retriever") or KB))  # fmt: skip
         converse = tau_converse(spec, settings)
         convs = converse(spec, [(c, 1) for c in cases])
     return convs, misses
@@ -170,18 +199,24 @@ def record_cases(name: str, cases: list[Any], row: str, profile: dict[str, Any])
         raise RuntimeError("OPENROUTER_API_KEY is not set")
     rec = RecordingSet(set_path(name))
     rec.entries.clear()
-    profile = {**profile, "models": {"single": live.model_for("single"),
+    from teller.knowledge.search import retriever_from_profile
+
+    retriever = retriever_from_profile(str(profile.get("retriever") or live.retriever))
+    profile = {**profile, "retriever": retriever,
+               "models": {"single": live.model_for("single"),
                                      "user_sim": live.model_for("user_sim"),
-                                     "reader": live.model_for("reader")},
+                                     "reader": live.model_for("reader"),
+                                     "cheap": live.model_for("cheap")},
                "fallback_model": live.fallback_model}  # fmt: skip
     forward = openrouter_forward(live.openrouter_api_key.get_secret_value(),
                                  live.openrouter.get("provider"))  # fmt: skip
-    with serve(make_app(rec, forward=forward, profile=profile)) as url:
+    embed = openrouter_embeddings_forward(live.openrouter_api_key.get_secret_value())
+    with serve(make_app(rec, forward=forward, profile=profile, forward_embeddings=embed)) as url:
         settings = recorded_settings(url, profile)
         spec = ExperimentSpec(experiment="record", arm=name, cases=cases, runs=1,
                               pattern=str(profile["pattern"]), prompt_version=str(
                                   profile["prompt_version"]), budget_row=row,
-                              concurrency=4, model_mode="live")  # fmt: skip
+                              concurrency=4, model_mode="live", retriever=retriever)  # fmt: skip
         out = run_experiment(spec, converse=tau_converse(spec, settings))
     from evals.results import read_runs
 

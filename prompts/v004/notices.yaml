@@ -1,0 +1,96 @@
+# Fixed messages the core sends without a model call, and the text it uses to shorten context.
+# Released with v003: v001's notices, one more escalation reason (verifier) and the `multi:` block.
+unavailable: >-
+  I'm sorry, I couldn't {action} just now because the bank's system didn't respond, so I can't
+  confirm that it went through. Nothing else was changed. Would you like me to try again later,
+  or transfer you to a human agent?
+escalate: >-
+  I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a
+  human agent who can help?
+empty: >-
+  Sorry, could you tell me a little more about what you need?
+replan: >-
+  You have made the same tool call with the same arguments {count} times. Stop repeating it: use
+  the results you already have, try a different step, or explain the situation to the customer.
+actions:
+  default: complete that action
+  change_user_email: update your email address
+  log_verification: record your verification
+  transfer_to_human_agents: transfer you
+  call_discoverable_agent_tool: complete that action
+  give_discoverable_user_tool: set that up for you
+transferred: >-
+  I've transferred you to a human agent, who will be with you shortly.
+after_transfer: >-
+  You've been transferred to a human agent, who will be with you shortly.
+transfer_summary: >-
+  Customer request: {request}. Identity: {identity}. Teller escalated because {reason}.
+  Failed steps: {failed}.
+identity_verified: verified as user {customer}
+identity_unverified: not verified
+reasons:
+  tool_calls_per_turn: it reached the limit of tool calls in one customer turn
+  tool_calls_per_conversation: it reached the limit of tool calls in one conversation
+  replans_per_step: it kept repeating the same calls
+  turn_s: the customer's turn took too long
+  spend_per_conversation_usd: the conversation reached its spending limit
+  model_unavailable: the language model could not answer
+  context_budget: the conversation no longer fits the context budget
+  verifier: the results of a step could not be confirmed
+  unknown: of an unexpected problem
+context:
+  search_brief: "Search results from an earlier turn, by document ID and title: {docs}"
+  search_entry: "[{id}] {title}"
+  search_full_entry: "[{id}] {title}\n{content}"
+  cut: " …[{n} more characters left out]"
+  omitted: >-
+    Earlier messages of this conversation were left out to fit the context budget. Ask the
+    customer again for anything you need that is no longer shown.
+multi:
+  # How the multi-agent pattern lays out a prompt (core/context.py build_prompt) and what it says
+  # without a model call (core/multi.py).
+  sections:
+    plan_and_state: "<plan_and_state>\n{body}\n</plan_and_state>"
+    facts: "<facts>\n{body}\n</facts>"
+    recent_turns: "<recent_turns>\n{body}\n</recent_turns>"
+    lessons_and_exemplars: "<lessons>\n{body}\n</lessons>"
+    tool_list: "<tools>\n{body}\n</tools>"
+  fact: "[{id}] ({origin}{doc}) {text}"
+  fact_doc: ", doc {doc_id}"
+  facts_omitted: "({n} lower-ranked facts left out to fit the context budget.)"
+  no_facts: "(none yet)"
+  collapsed_steps: "{n} finished steps: {ids}"
+  turn: "{who}: {text}"
+  who:
+    user: customer
+    assistant: teller
+  turns_summary: "Earlier in this conversation, shortened:"
+  turns_omitted: "({n} earlier messages left out.)"
+  summary_cut: "…"
+  lessons_omitted: "({n} more left out.)"
+  tool_line: "- {name}: {description}"
+  task: "Task: {task}"
+  planner_task: >-
+    Decide what happens next: give the steps still to do, or write the message to the customer.
+  planner_feedback: "The last step did not succeed: {reasons}"
+  executor_task: "Propose the tool calls for the current step: {intent}"
+  verifier_task: "Check whether the current step was done: {intent}"
+  reader_task: "Extract the facts from these sources."
+  source_document: "[{sid}] document {doc_id} \"{title}\" ({status})\n{passage}"
+  source_record: "[{sid}] record {table}/{record_id}, field {field}\n{text}"
+  reviewed: reviewed
+  unreviewed: unreviewed
+  free_text_placeholder: "[free text, read separately]"
+  record_fact: "{table} {record_id}: {fields}"
+  status_fact: "{tool}: {text}"
+  no_calls: The executor proposed no tool call for step {step}.
+  unknown_tools: Step {step} names no tool the executor can use.
+  verifier_unreadable: The verifier's answer could not be read.
+  call_failed: "{tool} failed: {text}"
+  call_blocked: "{tool} was blocked: {text}"
+# M8 (plan 09 task 1): how a lesson and an exemplar read in the planner's <lessons> section.
+memory:
+  lesson: "Lesson (when {applies_when}): {what_went_wrong} Instead: {what_to_do} [doc:{doc_id}]"
+  exemplar: "Example of a request handled well ({request_type}): {summary} Steps: {steps}"
+  exemplar_step_sep: " -> "
+  failure_none: "(none)"

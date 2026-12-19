@@ -26,6 +26,11 @@ KEY_FIELDS = (
     "frequency_penalty",
     "logit_bias",
     "reasoning",  # OpenRouter's reasoning limit (decision 112)
+    # Embeddings requests (/v1/embeddings, M4): absent from chat requests, so their keys are as
+    # before.
+    "input",
+    "encoding_format",
+    "dimensions",
 )
 
 
