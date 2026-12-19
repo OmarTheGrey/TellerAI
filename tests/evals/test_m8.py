@@ -107,7 +107,9 @@ def test_learning_off_lessons_on(tmp_path: Path) -> None:
         titles={},
         reviewed=lambda d: True,
     )
-    assert log[0][:3] == ("reserve", "--row", "learning_dev") and log[-1][0] == "release"
+    assert log[0] == ("reserve", "--row", "learning_dev", "--conversations", "56")
+    assert log[-1][0] == "release"
+    assert {s.runs for s in run.specs} == {1}, "decision 196: one run a case in each arm"
     arms = [s.arm for s in run.specs]
     assert arms[0] == "off" and arms[-1] == "on" and sum(a.startswith("rerun-") for a in arms) == 6
     on = next(s for s in run.specs if s.arm == "on")
@@ -123,7 +125,7 @@ def test_learning_off_lessons_on(tmp_path: Path) -> None:
 def test_rca_before_after(tmp_path: Path) -> None:
     root = tmp_path / "results"
     cases = dev_cases()
-    before_dir = fake_run(root, lambda s, c, r: c != cases[0].id)(
+    before_dir = fake_run(root, lambda s, c, r: r > 1)(
         ExperimentSpec(experiment="learning", arm="off", cases=cases, runs=5)
     )
     log: list[tuple[str, ...]] = []
@@ -140,6 +142,90 @@ def test_rca_before_after(tmp_path: Path) -> None:
     ).is_file()
     assert out["pass_rate_difference"]["point"] > 0
     assert out["fix_version"] == "v005"
+    # Decision 196: 10 dev cases, seeded by the analysis's number, one run each.
+    assert log[0] == ("reserve", "--row", "rca", "--conversations", "10")
+    after = read_runs(root / "rca/1/after/runs.jsonl")
+    chosen = sorted({r["case_id"] for r in after})
+    assert len(after) == 10 and chosen == sorted(c.id for c in m8.rca_cases(1, cases))
+    assert m8.rca_cases(1, cases) == m8.rca_cases(1, cases) != m8.rca_cases(2, cases)
+    assert out["cases_chosen_by"] == "seeded sample" and "wider" in out["interval_note"]
+
+
+def test_rca_named_cases(tmp_path: Path) -> None:
+    root = tmp_path / "results"
+    cases = dev_cases()
+    before_dir = fake_run(root, lambda s, c, r: True)(
+        ExperimentSpec(experiment="learning", arm="off", cases=cases, runs=1)
+    )
+    log: list[tuple[str, ...]] = []
+    named = [cases[3].id, cases[5].id]
+    out = m8.rca(2, "v006", before_dir, budget=fake_budget(log),
+                 run=fake_run(root, lambda s, c, r: True), out_root=root,
+                 case_ids=named)  # fmt: skip
+    assert log[0] == ("reserve", "--row", "rca", "--conversations", "2")
+    assert out["cases_chosen_by"] == "named"
+    with pytest.raises(Refused):
+        m8.rca(3, "v006", before_dir, budget=fake_budget([]), out_root=root,
+               run=fake_run(root, lambda s, c, r: True), case_ids=["no_such_case"])  # fmt: skip
+
+
+def test_learning_reruns_stop_at_the_sized_cap(tmp_path: Path) -> None:
+    from teller.memory.reflexion import make_lesson
+
+    cases = dev_cases()
+    failing = {c.id for c in cases[:12]}
+
+    def passes(spec: ExperimentSpec, case_id: str, run: int) -> bool:
+        return spec.arm != "off" or case_id not in failing
+
+    def propose(failure: dict[str, Any]) -> Any:
+        return make_lesson(
+            source_case=failure["case_id"], request_type=failure["request_type"],
+            applies_when="a customer asks for something this case covers",
+            what_went_wrong="a required step was skipped", what_to_do="do the required step",
+            policy_doc_id=failure["policy_docs"][0]["id"],
+        )  # fmt: skip
+
+    run = fake_run(tmp_path / "results", passes)
+    summary = m8.learning(
+        budget=fake_budget([]), run=run, propose=propose, out_root=tmp_path / "results",
+        book_path=tmp_path / "memory" / "working.json", memory_dir=tmp_path / "memory",
+        titles={}, reviewed=lambda d: True,
+    )  # fmt: skip
+    assert sum(s.arm.startswith("rerun-") for s in run.specs) == 8
+    assert summary["lessons_active"] == 8 and summary["lessons_tried"] == 8
+    memory = json.loads((tmp_path / "results/learning/memory.json").read_text("utf-8"))
+    assert sum(1 for x in memory["log"] if "rerun cap" in str(x.get("why"))) == 4
+    assert "wider" in summary["interval_note"]
+
+
+def test_ab_sessions_are_half_the_specs_balanced_by_stratum() -> None:
+    from simulator.sessions import build_specs
+
+    specs = build_specs()
+    chosen = m8.ab_sessions(specs)
+    assert len(chosen) == 160 and len({s.session_id for s in chosen}) == 160
+    assert chosen == m8.ab_sessions(specs), "the same draw every time"
+    t = m8.balance_table(chosen)
+    assert t["per_arm"] == {"A": 80, "B": 80}
+    strata: dict[tuple[str, str], list[Any]] = {}
+    for s in specs:
+        strata.setdefault((s.scenario, s.fault or "none"), []).append(s)
+    picked: dict[tuple[str, str], list[Any]] = {}
+    for s in chosen:
+        picked.setdefault((s.scenario, s.fault or "none"), []).append(s)
+    for key, group in strata.items():
+        assert abs(len(picked.get(key, [])) - len(group) / 2) <= 1, key
+        arms = [s.arm for s in picked.get(key, [])]
+        assert abs(arms.count("A") - arms.count("B")) <= 1, key
+
+
+def test_promotion_eval_is_sized(tmp_path: Path) -> None:
+    run = fake_run(tmp_path / "results", lambda s, c, r: True)
+    result = m8.eval_gate("v005", run=run)
+    spec = run.specs[0]
+    assert spec.runs == 2 and len(spec.cases) == 24 and spec.budget_row == "gepa"
+    assert result.passed, result.reasons
 
 
 def test_balanced_arms() -> None:
@@ -202,7 +288,8 @@ def test_ab_run_and_summary(tmp_path: Path) -> None:
     assert log[0][:3] == ("reserve", "--row", "sim_ab")
     for k in ("arms", "n_per_arm", "metric", "difference", "interval", "plan_commit"):
         assert k in s, k
-    assert s["n_per_arm"] == {"A": 160, "B": 160} and s["plan_commit"] == "deadbeef"
+    assert s["n_per_arm"] == {"A": 80, "B": 80} and s["plan_commit"] == "deadbeef"
+    assert log[0] == ("reserve", "--row", "sim_ab", "--conversations", "160")
     assert s["complete"] is True
     lo, hi = s["interval"]
     assert lo <= s["difference"] <= hi

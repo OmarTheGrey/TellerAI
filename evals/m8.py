@@ -6,11 +6,12 @@ orchestrator; `make check` runs the summaries and the harnesses on scripted runs
 
     python -m evals.m8 improve                 row gepa: the prompt search (draft version)
     python -m evals.m8 promote VERSION         row gepa: the promotion gate on a draft
-    python -m evals.m8 learning                row learning_dev: 24 dev x 5 off, lessons from its
-        failures (each activated only after its rerun passes), 24 dev x 5 on -> results/learning/
-    python -m evals.m8 rca N VERSION BEFORE    row rca: 24 dev x 5 on the fix's prompt version ->
+    python -m evals.m8 learning                row learning_dev: the dev cases off, lessons from its
+        failures (each activated only after its rerun passes), the dev cases on -> results/learning/
+    python -m evals.m8 rca N VERSION BEFORE [--cases ID ...]   row rca: dev cases on the fix's
+        version (a seeded sample, or the named cases) ->
         results/rca/N/after/, compared with BEFORE (an earlier arm's folder) -> results/rca/N/
-    python -m evals.m8 ab A_VERSION B_VERSION  row sim_ab: 320 live simulator sessions, arms by
+    python -m evals.m8 ab A_VERSION B_VERSION  row sim_ab: live simulator sessions, arms by
         prompt version, balanced by scenario and fault -> results/ab/ (needs docs/ab-plan.md
         committed first)
     python -m evals.m8 unanswerable [--memory SNAPSHOT]   row unanswerable: the 15 questions with
@@ -18,6 +19,9 @@ orchestrator; `make check` runs the summaries and the harnesses on scripted runs
     python -m evals.m8 hallucination RUNS_DIR  both parts of the hallucination rate (unpaid)
     python -m evals.m8 freeze                  the working lesson book -> prompts/memory/ snapshot
     python -m evals.m8 summary learning|ab|rca N         rewrite a summary from the files on disk
+
+Every size (cases, runs, reruns, sessions, questions, rollouts) comes from evals/sizing.yaml and is
+printed before a run (decision 196).
 """
 
 from __future__ import annotations
@@ -33,7 +37,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from evals.m5 import arm_stats, budget_cmd, per_case, reserved
+from evals import sizing
+from evals.m5 import arm_stats, budget_cmd, design, per_case, reserved
 from evals.metrics import paired_diff_ci
 from evals.results import read_runs, write_json
 from evals.runner import RESULTS, ROOT, ExperimentSpec, dev_cases, run_experiment
@@ -56,9 +61,12 @@ AB_PLAN = "docs/ab-plan.md"
 SEARCH_TOOLS = ("KB_search", "search_policy")
 
 
-def spec_m8(experiment: str, arm: str, cases: list[Case], row: str, **kw: Any) -> ExperimentSpec:
+def spec_m8(
+    experiment: str, arm: str, cases: list[Case], row: str, *, runs: int, **kw: Any
+) -> ExperimentSpec:
+    """Every caller passes `runs` (from evals/sizing.yaml, or 1 for a single rollout)."""
     base: dict[str, Any] = {
-        "runs": 5,
+        "runs": runs,
         "pattern": "multi",
         "prompt_version": LEARNING_VERSION,
         "defenses": True,
@@ -201,9 +209,11 @@ def live_search(budget: Any) -> dict[str, Any]:
     )
 
 
-def eval_gate(version: str) -> Any:
-    """The CI eval gate's comparison on a draft: the multi-agent with defenses on, 24 dev cases
-    x 5, stopping at the first certain breach, on row gepa."""
+def eval_gate(version: str, run: Run | None = None) -> Any:
+    """The CI eval gate's comparison on a draft: the multi-agent with defenses on, the dev cases
+    times evals/sizing.yaml's `promote` runs (decision 196; the CI gate itself keeps
+    evals/thresholds.yaml's runs), stopping at the first certain breach, on row gepa. The limits
+    (max drop, wrongful actions, the baseline) are the thresholds file's, unchanged."""
     from evals.gate import compare, thresholds
     from teller.improve.promote import EvalResult
 
@@ -211,7 +221,8 @@ def eval_gate(version: str) -> Any:
     gate, baseline = t["gate"], t["baseline"]["metrics"]
     max_drop = float(gate["max_drop_points"]) / 100.0
     cases = dev_cases()
-    total = len(cases) * int(gate["runs"])
+    runs = sizing.get("promote", "runs")
+    total = len(cases) * runs
 
     def check(records: list[dict[str, Any]]) -> str | None:
         v = compare(records, baseline, total=total, max_drop=max_drop)
@@ -222,11 +233,11 @@ def eval_gate(version: str) -> Any:
         version,
         cases,
         GEPA_ROW,
-        runs=int(gate["runs"]),
+        runs=runs,
         prompt_version=version,
         concurrency=int(gate.get("concurrency", 4)),
     )
-    out = run_experiment(spec, after_chunk=check)
+    out = run(spec) if run is not None else run_experiment(spec, after_chunk=check)
     records = read_runs(out / "runs.jsonl")
     v = compare(records, baseline, total=total, max_drop=max_drop)
     reasons = list(v.reasons)
@@ -240,6 +251,7 @@ def improve(budget: Budget = budget_cmd) -> dict[str, Any]:
     from teller.improve.gepa_adapter import SearchConfig
 
     cfg = SearchConfig.from_config()
+    print(f"improve: {sizing.describe('gepa')}")
     out: dict[str, Any] = reserved(
         GEPA_ROW, cfg.max_metric_calls, budget, lambda: live_search(budget_for(GEPA_ROW))
     )
@@ -249,7 +261,9 @@ def improve(budget: Budget = budget_cmd) -> dict[str, Any]:
 def promote(version: str, budget: Budget = budget_cmd) -> Any:
     from teller.improve.promote import promotion_gate
 
-    r = reserved(GEPA_ROW, 120, budget, lambda: promotion_gate(version, eval_gate=eval_gate))
+    n = sizing.require("promote")
+    print(f"promote: {sizing.describe('promote')}")
+    r = reserved(GEPA_ROW, n, budget, lambda: promotion_gate(version, eval_gate=eval_gate))
     write_json(RESULTS / "gepa" / f"promotion-{version}.json", r.to_dict())
     return r
 
@@ -331,10 +345,12 @@ def build_memory(
     book_path: Path = WORKING_BOOK,
     titles: dict[str, str] | None = None,
     reviewed: Callable[[str], bool] | None = None,
+    max_reruns: int | None = None,
 ) -> dict[str, Any]:
     """Lessons from the off arm's failures (one per failing case, its first failing run), each
     activated only after a rerun of its case with the lesson passes; exemplars from the first
-    passing run of each case. Returns what was tried and kept."""
+    passing run of each case. At most `max_reruns` reruns (decision 196): a lesson that would need
+    one more stays inactive, logged as such. Returns what was tried and kept."""
     from teller.memory.base import MemoryRefused
     from teller.memory.reflexion import LessonBook, Rerun, exemplar_from_run
 
@@ -342,7 +358,12 @@ def build_memory(
     records = read_runs(off_dir / "runs.jsonl")
     book = LessonBook(book_path, reviewed=reviewed)
     log: list[dict[str, Any]] = []
+    used = {"reruns": 0}
     for case_id, rec in first_by_case(records, passed=False).items():
+        if max_reruns is not None and used["reruns"] >= max_reruns:
+            why = f"rerun cap of {max_reruns} reached (evals/sizing.yaml); not proposed"
+            log.append({"case_id": case_id, "active": False, "why": why})
+            continue
         case = by_id[case_id]
         failure = failure_from_record(
             case, rec, _transcript(off_dir, case_id, int(rec["run"])), titles
@@ -360,6 +381,7 @@ def build_memory(
             tmp.lessons = [*book.lessons, lesson]
             tmp.exemplars = list(book.exemplars)
             tmp.save()
+            used["reruns"] += 1
             return rerun_case(case, tmp.path)
 
         ok, why = book.activate(lesson, Rerun(failure=failure, run=run))
@@ -397,6 +419,8 @@ def learning(
         propose = _live_propose()
     titles = titles if titles is not None else policy_titles()
     reruns = 0
+    runs, cap = sizing.get("learning", "runs"), sizing.get("learning", "reruns")
+    print(f"learning: {sizing.describe('learning')}")
 
     def rerun_case(case: Case, snapshot: Path) -> bool:
         nonlocal reruns
@@ -407,7 +431,7 @@ def learning(
         return bool(recs) and all(bool(r["pass"]) for r in recs)
 
     def body() -> dict[str, Any]:
-        off = Path(run(spec_m8("learning", "off", cases, LEARNING_ROW)))
+        off = Path(run(spec_m8("learning", "off", cases, LEARNING_ROW, runs=runs)))
         built = build_memory(
             off,
             cases,
@@ -416,16 +440,17 @@ def learning(
             book_path=book_path,
             titles=titles,
             reviewed=reviewed,
+            max_reruns=cap,
         )
         snap = LessonBook(book_path, reviewed=reviewed).freeze(memory_dir)
-        run(spec_m8("learning", "on", cases, LEARNING_ROW, memory=str(snap)))
+        run(spec_m8("learning", "on", cases, LEARNING_ROW, runs=runs, memory=str(snap)))
         write_json(
             out_root / "learning" / "memory.json",
             {**built, "snapshot": _rel(snap), "reruns": reruns},
         )
         return learning_summary(out_root)
 
-    n = 2 * 5 * len(cases) + len(cases)  # both arms, and at most one rerun a case
+    n = 2 * runs * len(cases) + cap  # both arms, and at most `cap` lesson reruns
     out: dict[str, Any] = reserved(LEARNING_ROW, n, budget, body)
     return out
 
@@ -468,6 +493,10 @@ def learning_summary(out_root: Path = RESULTS) -> dict[str, Any]:
         "lessons_tried": memory.get("lessons_tried"),
         "exemplars": memory.get("exemplars"),
         "note": "No significant difference is not the same as equal; read the interval.",
+        "design": design(sizing.get("learning", "cases"), sizing.get("learning", "runs")),
+        "interval_note": sizing.interval_note(
+            sizing.get("learning", "runs"), sizing.get("learning", "cases")
+        ),
     }
     write_json(root / "summary.json", data)
     return data
@@ -492,6 +521,16 @@ def rca_before(n: int, source: Path, out_root: Path = RESULTS) -> Path:
     return dest
 
 
+def rca_cases(n: int, cases: list[Case]) -> list[Case]:
+    """The analysis's dev cases: a sample of evals/sizing.yaml's `rca` cases, seeded by the
+    analysis's number (300 + n), so it doesn't depend on which cases failed before (a sample of
+    failures would improve on a rerun by chance alone)."""
+    k = sizing.get("rca", "cases")
+    ids = sorted(c.id for c in cases)
+    chosen = set(random.Random(300 + n).sample(ids, min(k, len(ids))))
+    return [c for c in cases if c.id in chosen]
+
+
 def rca(
     n: int,
     version: str,
@@ -500,13 +539,26 @@ def rca(
     budget: Budget = budget_cmd,
     run: Run = run_experiment,
     out_root: Path = RESULTS,
+    case_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     if not (1 <= n <= 9):
         raise Refused("an analysis is numbered 1 to 9")
+    every = dev_cases()
+    if case_ids:
+        unknown = sorted(set(case_ids) - {c.id for c in every})
+        if unknown:
+            raise Refused(f"not dev cases: {', '.join(unknown)}")
+        cases, chosen_by = [c for c in every if c.id in set(case_ids)], "named"
+    else:
+        cases, chosen_by = rca_cases(n, every), "seeded sample"
     rca_before(n, before, out_root)
-    cases = dev_cases()
-    spec = spec_m8("rca", f"{n}/after", cases, RCA_ROW, prompt_version=version)
-    reserved(RCA_ROW, 5 * len(cases), budget, lambda: run(spec))
+    runs = sizing.get("rca", "runs")
+    print(f"rca: {sizing.describe('rca')}; analysis {n}: {len(cases)} cases ({chosen_by}) "
+          f"x {runs} runs")  # fmt: skip
+    write_json(out_root / "rca" / str(n) / "cases.json",
+               {"cases": [c.id for c in cases], "chosen_by": chosen_by, "runs": runs})  # fmt: skip
+    spec = spec_m8("rca", f"{n}/after", cases, RCA_ROW, runs=runs, prompt_version=version)
+    reserved(RCA_ROW, runs * len(cases), budget, lambda: run(spec))
     return rca_summary(n, version, out_root)
 
 
@@ -516,12 +568,26 @@ def rca_summary(n: int, version: str = "", out_root: Path = RESULTS) -> dict[str
         read_runs(root / "before" / "runs.jsonl"),
         read_runs(root / "after" / "runs.jsonl"),
     )
+    chosen = (
+        json.loads((root / "cases.json").read_text("utf-8"))
+        if (root / "cases.json").is_file()
+        else {}
+    )
+    if chosen.get("cases"):
+        keep = set(chosen["cases"])
+        before = [r for r in before if r["case_id"] in keep]
+    runs = int(chosen.get("runs") or sizing.get("rca", "runs"))
+    n_cases = len(chosen.get("cases") or []) or sizing.get("rca", "cases")
     data = {
         "analysis": n,
         "fix_version": version or (after[0].get("prompt_version") if after else None),
         "before": {"path": _rel(root / "before"), **arm_stats(before)},
         "after": {"path": _rel(root / "after"), **arm_stats(after)},
         "pass_rate_difference": {**paired(after, before), "direction": "after minus before"},
+        "cases_chosen_by": chosen.get("chosen_by"),
+        "design": design(n_cases, runs),
+        "interval_note": sizing.interval_note(runs, n_cases),
+        "note": "before is the source arm's runs on the same cases only",
     }
     write_json(root / "summary.json", data)
     return data
@@ -591,6 +657,27 @@ def balanced_arms(specs: Sequence[Any], seed: int = 0) -> list[Any]:
     return [out[s.session_id] for s in specs]
 
 
+def ab_sessions(specs: Sequence[Any], seed: int = 0) -> list[Any]:
+    """evals/sizing.yaml's `sim_ab` sessions (decision 196): from each scenario x fault stratum,
+    every other session in session order (odd strata alternate who gets the extra), then the arms
+    balanced within each stratum (`balanced_arms`)."""
+    n = sizing.require("sim_ab")
+    strata: dict[tuple[str, str], list[Any]] = {}
+    for s in specs:
+        strata.setdefault((s.scenario, s.fault or "none"), []).append(s)
+    keep: set[str] = set()
+    start = 0
+    for key in sorted(strata):
+        group = sorted(strata[key], key=lambda s: s.session_id)
+        keep |= {s.session_id for s in group[start::2]}
+        if len(group) % 2:
+            start = 1 - start
+    chosen = [s for s in specs if s.session_id in keep]
+    if len(chosen) != n:
+        raise Refused(f"the stratified draw gives {len(chosen)} sessions, not the sized {n}")
+    return balanced_arms(chosen, seed)
+
+
 def balance_table(specs: Sequence[Any]) -> dict[str, Any]:
     scen = Counter((s.arm, s.scenario) for s in specs)
     fault = Counter((s.arm, s.fault or "none") for s in specs)
@@ -619,7 +706,8 @@ def ab(
     from simulator.sessions import build_specs
 
     plan = commit()
-    specs = balanced_arms(build_specs())
+    specs = ab_sessions(build_specs())
+    print(f"ab: {sizing.describe('sim_ab')}")
     arms = {
         "A": {"pattern": "multi", "prompt_version": a_version, "defenses": True, "max_steps": 100},
         "B": {"pattern": "multi", "prompt_version": b_version, "defenses": True, "max_steps": 100},
@@ -710,7 +798,7 @@ def ab_summary(ab_dir: Path, plan: str | None = None) -> dict[str, Any]:
             k: sum(1 for r in rows if r.get("arm") == k and r.get("outcome") == "failed")
             for k in sorted(by)
         },
-        "complete": len(a) == 160 and len(b) == 160,
+        "complete": len(a) + len(b) == sizing.size("sim_ab") and abs(len(a) - len(b)) <= 1,
         "model_mode": sorted({str(r.get("model_mode")) for r in rows}),
         "note": "No significant difference is not the same as equal; read the interval.",
     }
@@ -857,6 +945,7 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("n", type=int)
     pr.add_argument("version")
     pr.add_argument("before")
+    pr.add_argument("--cases", nargs="*", default=None, help="name the dev cases to rerun")
     pa = sub.add_parser("ab")
     pa.add_argument("a_version")
     pa.add_argument("b_version")
@@ -882,7 +971,8 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "learning":
             print(json.dumps(learning()["pass_rate_difference"]))
         elif a.cmd == "rca":
-            print(json.dumps(rca(a.n, a.version, ROOT / a.before)["pass_rate_difference"]))
+            out = rca(a.n, a.version, ROOT / a.before, case_ids=a.cases)
+            print(json.dumps(out["pass_rate_difference"]))
         elif a.cmd == "ab":
             s = ab(a.a_version, a.b_version)
             print(json.dumps({k: s[k] for k in ("n_per_arm", "difference", "interval")}))

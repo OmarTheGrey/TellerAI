@@ -573,6 +573,9 @@ def heldout(
     out = repo / "results" / "final"
     out.mkdir(parents=True, exist_ok=True)
     sessions = out / "sessions.jsonl"
+    from evals import sizing as _sizing
+
+    print(f"heldout: {_sizing.describe('final')}")
     with sessions.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps({"event": "start", "at": datetime.now(UTC).isoformat()}) + "\n")
     (reserve or _reserve_rows)(sorted({spec["row"] for spec in arms.values()}))
@@ -584,7 +587,10 @@ def heldout(
 
         recs = read_runs(folder / "runs.jsonl")
         counts[arm] = len({(r["case_id"], r["run"]) for r in recs})
-    if any(n < N_SEALED * 5 for n in counts.values()):
+    from evals import sizing
+
+    runs = sizing.get("final", "runs")
+    if any(n < N_SEALED * runs for n in counts.values()):
         print(f"heldout: not complete ({counts}); rerun make heldout to resume")
         return 1
     starts = [json.loads(x) for x in sessions.read_text(encoding="utf-8").splitlines() if x.strip()]
@@ -597,7 +603,7 @@ def heldout(
         f"- Frozen commit: {commit}",
         f"- Models: {json.dumps(_models(), sort_keys=True)}",
         f"- Arms: {', '.join(arms)}",
-        f"- Cases: {len(cases)}; runs per case: 5; records per arm: "
+        f"- Cases: {len(cases)}; runs per case: {runs} (evals/sizing.yaml); records per arm: "
         + ", ".join(f"{a} {n}" for a, n in counts.items()),
         f"- Interruptions: {interruptions} (each restart resumed by case, run and arm; "
         "no result was deleted)",
@@ -640,11 +646,19 @@ def _reserve_rows(rows: list[str]) -> None:
             raise HeldoutRefused(f"the budget refused row {row}: {p.stderr.strip()}")
 
 
+def _final_runs() -> int:
+    """Runs a held-out case (evals/sizing.yaml `final`, decision 196)."""
+    from evals import sizing
+
+    print(f"heldout: {sizing.describe('final')}")
+    return sizing.get("final", "runs")
+
+
 def _run_arm(arm: str, spec: dict[str, str], cases: list[Case]) -> Path:
     from evals.runner import ExperimentSpec, run_experiment
 
     s = ExperimentSpec(
-        experiment="final", arm=arm, cases=cases, runs=5, pattern=spec["pattern"],
+        experiment="final", arm=arm, cases=cases, runs=_final_runs(), pattern=spec["pattern"],
         budget_row=spec["row"], concurrency=3, model_mode="live", defenses=True,
     )  # fmt: skip
     return run_experiment(s)

@@ -82,21 +82,28 @@ def test_refusal_leaves_ledger_unchanged(run: Run, ledger: Path) -> None:
 
 
 def test_drop_plan_order(run: Run) -> None:
-    out = run("drop-plan", ceiling="3000").stdout.split()
+    # A ceiling far below the projection: every droppable row is listed, in drop_rank order.
+    out = run("drop-plan", ceiling="100").stdout.split()
     order = ["nightly_demo", "fuzz_live", "redteam_declined", "tau_heldout", "models", "gepa"]
-    assert out and out[:6] == order[: len(out)]
+    assert out == order
     assert "final" not in out and "sim_record_m3" not in out
 
 
 def test_protected_row_that_cannot_run_is_code_3(run: Run) -> None:
-    assert run("reserve", "--row", "final", ceiling="500").code == 3
+    assert run("reserve", "--row", "final", ceiling="100").code == 3
 
 
-def test_final_is_never_cut_below_five_runs(rows: dict[str, Any]) -> None:
-    assert rows["final"]["conversations"] == 36 * 5 * 4 and rows["final"]["protected"] is True
+def test_final_is_sized_by_the_sizing_file(rows: dict[str, Any]) -> None:
+    """Decision 196: the held-out run is 36 cases x 4 arms x the runs evals/sizing.yaml gives."""
+    from evals import sizing
+
+    e = sizing.entry("final")
+    assert rows["final"]["conversations"] == 36 * 4 * e["runs"] and e["cases"] == 36
+    assert rows["final"]["protected"] is True
 
 
-def test_rows_total_matches_the_spec(rows: dict[str, Any]) -> None:
+def test_rows_total_matches_the_sizing_file(rows: dict[str, Any]) -> None:
+    """The HANDOFF's 3,470 conversations became these sizes under decision 196."""
     handoff = [
         "baseline_workflow",
         "models",
@@ -109,7 +116,10 @@ def test_rows_total_matches_the_spec(rows: dict[str, Any]) -> None:
         "final",
         "tau_heldout",
     ]
-    assert sum(rows[r]["conversations"] for r in handoff) == 3470
+    assert (
+        sum(rows[r]["conversations"] for r in handoff)
+        == 120 + 48 + 96 + 56 + 30 + 88 + 100 + 160 + 144 + 0
+    )
 
 
 def test_record_then_status(run: Run) -> None:
@@ -327,14 +337,17 @@ def test_dropped_row_cannot_be_reserved(run: Run) -> None:
     assert run("reserve", "--row", "nightly_demo", ceiling="3000").code == 2
 
 
-def test_partial_drop_keeps_the_rest_of_the_row(run: Run, ledger: Path) -> None:
-    run("drop-plan", "--apply", ceiling="3000")
+def test_partial_drop_keeps_the_rest_of_the_row(
+    run: Run, ledger: Path, rows: dict[str, Any]
+) -> None:
+    run("drop-plan", "--apply", ceiling="100")
     drops = [e for e in events(ledger) if e["event"] == "drop"]
     models = [e for e in drops if e["row"] == "models"]
-    if models:
-        assert models[0]["conversations"] == 120, "only the third model is dropped"
-        r = run("reserve", "--row", "models", ceiling="1000000")
-        assert r.code == 0 and "240 conversations" in r.stdout
+    assert models, "models is dropped at this ceiling"
+    part, full = rows["models"]["partial"], rows["models"]["conversations"]
+    assert models[0]["conversations"] == part, "only the second compare model is dropped"
+    r = run("reserve", "--row", "models", ceiling="1000000")
+    assert r.code == 0 and f"{full - part} conversations" in r.stdout
 
 
 def test_spent_rows_project_their_actual_ledger_figures(
@@ -352,6 +365,33 @@ def test_spent_rows_project_their_actual_ledger_figures(
     line = next(x for x in out.read_text().splitlines() if x.startswith("| models_probe |"))
     assert "0.00" in line and "spent" in line
     assert "0.0147" not in line and "0.06" not in line
+
+
+def test_a_row_that_ran_in_part_projects_its_spend_plus_what_is_left(
+    run: Run, budget_dir: Path, tmp_path: Path
+) -> None:
+    """Decision 196: m5_pilot's 6 ran; make all-tools' 24 are still to come and are projected."""
+    (budget_dir / "costs.json").write_text(
+        json.dumps({"workflow": 0.01, "single": 0.02, "multi": 0.03})
+    )
+    run("reserve", "--row", "m5_pilot", "--conversations", "6", ceiling="20")
+    run("record", "--row", "m5_pilot", "--usd", "0.1", "--conversations", "6", ceiling="20")
+    run("release", "--row", "m5_pilot", ceiling="20")
+    out = tmp_path / "p.md"
+    assert run("project", "--out", str(out), ceiling="20").code == 0
+    line = next(x for x in out.read_text().splitlines() if x.startswith("| m5_pilot |"))
+    assert "| 0.82 |" in line, line  # 0.10 spent + 24 x 0.03
+    assert "spent (ledger) + 24 projected" in line
+
+
+def test_projection_can_be_shown_against_a_given_ceiling(
+    run: Run, budget_dir: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "p.md"
+    r = run("project", "--out", str(out), "--ceiling", "30", ceiling="20")
+    assert r.code == 0, r.stderr
+    text = out.read_text()
+    assert "Ceiling $30.00 (given with --ceiling" in text and "$25.50 can be reserved" in text
 
 
 def test_pilot_row_is_for_both_baselines(rows: dict[str, Any]) -> None:

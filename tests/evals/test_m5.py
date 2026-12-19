@@ -113,14 +113,56 @@ def test_models_run_each_model_on_every_role(
                           [rec(c.id, 1, True) for c in spec.cases])  # fmt: skip
 
     names = ["openrouter/a/x-1", "openrouter/b/y-2", "openrouter/c/z-3"]
-    out = m5.models("single", budget=FakeBudget(), run=run, compare=names)
-    assert [s.model_override for s in seen] == names
-    assert [s.arm for s in seen] == ["a_x-1", "b_y-2", "c_z-3"]
-    assert [r["model"] for r in out["models"]] == names
+    budget = FakeBudget()
+    out = m5.models("single", budget=budget, run=run, compare=names, shipped="a/x-1")
+    # Decision 196: the shipped model's numbers come from the ablation; only the other two run.
+    assert [s.model_override for s in seen] == names[1:]
+    assert [s.arm for s in seen] == ["b_y-2", "c_z-3"]
+    assert all(s.runs == 1 and len(s.cases) == 24 for s in seen)
+    assert budget.calls[0] == ("reserve", "--row", "models", "--conversations", "48")
+    rows = {r["model"]: r for r in out["models"]}
+    assert list(rows) == names[1:]
     assert all(r["pass_rate"] == 1.0 and r["latency_s_per_conversation"] == 3.0
-               for r in out["models"])  # fmt: skip
+               for r in rows.values())  # fmt: skip
+    assert out["shipped"]["model"] == "a/x-1" and "ablation" in out["shipped"]["path"]
+    assert "wider" in out["interval_note"]
     with pytest.raises(Refused):
-        m5.models("single", budget=FakeBudget(), run=run, compare=names[:2])
+        m5.models("single", budget=FakeBudget(), run=run, compare=names[:2], shipped="a/x-1")
+
+
+def test_ablation_runs_the_sized_cases_and_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(m5, "RESULTS", tmp_path)
+    seen: list[ExperimentSpec] = []
+
+    def run(spec: ExperimentSpec) -> Path:
+        seen.append(spec)
+        return write_runs(tmp_path / "ablation" / spec.arm,
+                          [rec(c.id, r, r == 1) for c in spec.cases
+                           for r in range(1, spec.runs + 1)])  # fmt: skip
+
+    budget = FakeBudget()
+    s = m5.ablation(budget=budget, run=run)
+    assert budget.calls[0] == ("reserve", "--row", "ablation", "--conversations", "96")
+    assert [(x.arm, x.runs, len(x.cases)) for x in seen] == [("single", 2, 24), ("multi", 2, 24)]
+    assert s["design"] == {"cases": 24, "runs_per_case": 2, "sizing": "evals/sizing.yaml"}
+    assert "wider" in s["interval_note"]
+
+
+def test_all_tools_is_one_sized_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(m5, "RESULTS", tmp_path)
+    seen: list[ExperimentSpec] = []
+
+    def run(spec: ExperimentSpec) -> Path:
+        seen.append(spec)
+        return write_runs(tmp_path / "orchestration" / "all_tools",
+                          [rec(c.id, 1, True) for c in spec.cases])  # fmt: skip
+
+    budget = FakeBudget()
+    m5.all_tools(budget=budget, run=run)
+    assert budget.calls[0] == ("reserve", "--row", "m5_pilot", "--conversations", "24")
+    assert seen[0].runs == 1 and seen[0].tool_selection == "all"
 
 
 def test_all_tools_pass_compares_with_the_ablation_multi_arm(tmp_path: Path) -> None:

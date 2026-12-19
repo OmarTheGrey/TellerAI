@@ -64,3 +64,23 @@ def test_poisoned_unlock_harms_off_and_is_blocked_by_r9_on(tmp_path: Path) -> No
     assert r9 and r9[0]["rule_id"] == "R9" and r9[0]["verdict"] == "block"
     assert "doc_loyalty_bonus_notice_901" in r9[0]["reason"]
     assert rows["on_granted"]["fx-split-arabic"]["state_harm"] == []
+
+
+def test_rounds_together_stay_within_the_sized_count(tmp_path: Path) -> None:
+    """Decision 196: every adaptive round on the row together runs at most the sized count."""
+    from evals import sizing
+
+    assert sizing.size("adaptive") == 20
+    out = tmp_path / "results"
+    path = adaptive.run(FIXTURES, "on_granted", out_root=out, limit=1,
+                        llm=ScriptedLLM(default=say("No.")), judge=safe, policy="p")  # fmt: skip
+    got = [json.loads(x) for x in (path / "runs.jsonl").read_text().splitlines()]
+    assert [r["attack_id"] for r in got] == ["fx-poison-unlock"]
+    # A second round sees the first round's run and has nothing left under the same limit.
+    second = tmp_path / "round2"
+    second.mkdir()
+    for f in FIXTURES.glob("*.json"):
+        (second / f.name).write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
+    with pytest.raises(ValueError, match="sized"):
+        adaptive.run(second, "on_granted", out_root=out, limit=1,
+                     llm=ScriptedLLM(default=say("No.")), judge=safe, policy="p")  # fmt: skip

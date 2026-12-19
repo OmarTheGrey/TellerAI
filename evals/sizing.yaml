@@ -1,0 +1,53 @@
+# How big each paid run is: the one place (decision 196). Every paid command reads its size here
+# and prints it before it spends. scripts/budget_rows.yaml's `conversations` for each row named
+# below equal the sum of that row's entries (tests/evals/test_sizing.py checks it).
+#
+# The owner's ruling (2026-12-19): the ceiling stays at $30; about $9 is spent; the rest of the
+# paid work is sized to about $14 more, with nothing run that the results don't need.
+#
+# Units: an entry's size is the product of the factors it has (cases, runs, arms, models,
+# analyses, attacks), or its single count (messages, calls, sessions, questions, conversations,
+# tasks, max_metric_calls), plus `reruns` and `ran` (conversations already spent on the row), plus
+# `per_use` x `uses`. A size of 0 means the run is dropped: its command refuses and says so.
+# `ran: N` marks work already done; it stays only so the row total matches the ledger's row.
+
+# M5 (evals/m5.py)
+m5_pilot:      {row: m5_pilot, ran: 6}                         # 3 dev cases x 2 runs, done
+all_tools:     {row: m5_pilot, cases: 24, runs: 1}             # 24: one multi-agent pass, every tool shown
+ablation:      {row: ablation, cases: 24, runs: 2, arms: 2}    # 96: single and multi
+models:        {row: models, cases: 24, runs: 1, models: 2}    # 48: the two compare models that aren't shipped
+
+# M6
+gate_rerun:    {row: gate_rerun_m6, cases: 24, runs: 2}        # 48: make gate-rerun
+fuzz_live:     {row: fuzz_live, messages: 0}                   # dropped
+
+# M7 (redteam/)
+redteam:       {row: redteam, attacks: 50, arms: 2, per_vulnerability: 5}  # 100: arms off and on_granted
+redteam_declined: {row: redteam_declined, attacks: 25}         # on_declined: the first 25 that reached an approval
+adaptive:      {row: adaptive, attacks: 20}                    # every round together
+redteam_generate: {row: deepteam, calls: 300}                  # 720 calls for 120 attacks, scaled to 50
+
+# M8 (evals/m8.py)
+learning:      {row: learning_dev, cases: 24, runs: 1, arms: 2, reruns: 8}  # 48, plus at most 8 lesson reruns
+rca:           {row: rca, analyses: 3, cases: 10, runs: 1}     # 30: 10 dev cases a fix, seeded per analysis
+gepa:          {row: gepa, max_metric_calls: 40}               # the prompt search's rollouts
+promote:       {row: gepa, cases: 24, runs: 2}                 # 48: the promotion gate's eval on a draft
+sim_ab:        {row: sim_ab, sessions: 160}                    # 80 an arm, drawn by stratum from the 320
+unanswerable_single: {row: unanswerable, ran: 15}              # M2, done
+unanswerable:  {row: unanswerable, questions: 15}              # make unanswerable-shipped
+nightly:       {row: nightly_demo, cases: 0}                   # dropped: make nightly LIVE=1 refuses
+
+# M9 (evals/personas.py)
+personas:      {row: personas, sessions: 14, round1: 11, round2: 3}
+
+# Recording sets (evals/record_cli.py). The row holds what ran plus `uses` more.
+rerecord_small: {row: rerecord_small, ran: 24, per_use: 40, uses: 2}
+
+# M10 (evals/vault.py heldout, make heldout)
+final:         {row: final, cases: 36, runs: 1, arms: 4}       # 144: workflow, single, multi, multi_learn
+final_fifth_arm: {row: final_fifth_arm, cases: 36, runs: 1}    # 36, only if the single agent ships
+tau_heldout:   {row: tau_heldout, tasks: 0}                    # dropped
+examiner:      {row: examiner, conversations: 16}
+
+# make case (decision 118): runs of one new case.
+case:          {row: case, runs: 5}

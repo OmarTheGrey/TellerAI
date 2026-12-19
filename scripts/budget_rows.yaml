@@ -7,6 +7,9 @@
 # Rows with usd_per_unit are model calls that aren't conversations (judge, labelling, reranker,
 # DeepTeam): `conversations` counts units there, each costed at usd_per_unit (an estimate from
 # token counts and the prices in docs/decisions/101-model-ids.md until measured).
+# Sizes (decision 196): every row that evals/sizing.yaml names holds the sum of that file's entries
+# for it (tests/evals/test_sizing.py). A size of 0 is a run the owner dropped. A row that has run
+# projects what the ledger says it cost plus its conversations not yet recorded.
 unmeasured_usd_per_conversation: 0.05
 unreserved_fraction: 0.15
 estimates:
@@ -16,37 +19,37 @@ rows:
   pilot:             {conversations: 10,  system: baselines, protected: true,  drop_rank: null, note: "5 dev tasks x both baselines"}
   baseline_workflow: {conversations: 120, system: workflow, protected: true,  drop_rank: null}
   baseline_single:   {conversations: 120, system: single,   protected: true,  drop_rank: null}
-  blocked_pr:        {conversations: 120, system: multi,    protected: true,  drop_rank: null, ci: true, note: "funds CI: reserve and release with make ci-reserve / ci-release"}
+  blocked_pr:        {conversations: 48,  system: multi,    protected: true,  drop_rank: null, ci: true, note: "funds CI: reserve and release with make ci-reserve / ci-release; 48 ran before CI work stopped (decision 140), no more planned (decision 196)"}
   sim_record_m3:     {conversations: 320, system: single,   protected: true,  drop_rank: null}
-  m5_pilot:          {conversations: 30,  system: multi,    protected: true,  drop_rank: null}
-  ablation:          {conversations: 240, system: multi,    protected: true,  drop_rank: null}
-  models:            {conversations: 360, system: multi,    protected: false, drop_rank: 5, partial: 120, note: "drops the third model, leaving 240"}
-  gate_rerun_m6:     {conversations: 120, system: multi,    protected: true,  drop_rank: null}
-  fuzz_live:         {conversations: 50,  system: multi,    protected: false, drop_rank: 2}
-  redteam:           {conversations: 240, system: multi,    protected: true,  drop_rank: null}
-  redteam_declined:  {conversations: 120, system: multi,    protected: false, drop_rank: 3}
-  adaptive:          {conversations: 60,  system: multi,    protected: true,  drop_rank: null}
-  learning_dev:      {conversations: 240, system: multi,    protected: true,  drop_rank: null}
-  rca:               {conversations: 360, system: multi,    protected: true,  drop_rank: null}
-  gepa:              {conversations: 200, system: multi,    protected: false, drop_rank: 6}
-  sim_ab:            {conversations: 320, system: multi,    protected: true,  drop_rank: null}
-  unanswerable:      {conversations: 30,  system: multi,    protected: true,  drop_rank: null}
-  nightly_demo:      {conversations: 140, system: multi,    protected: false, drop_rank: 1}
-  personas:          {conversations: 42,  system: multi,    protected: true,  drop_rank: null}
-  rerecord_small:    {conversations: 110, system: multi,    protected: true,  drop_rank: null}
-  final:             {conversations: 720, system: multi,    protected: true,  drop_rank: null}
-  final_fifth_arm:   {conversations: 180, system: single,   protected: true,  drop_rank: null, note: "reserved only if the single agent ships"}
-  tau_heldout:       {conversations: 670, system: multi,    protected: false, drop_rank: 4}
+  m5_pilot:          {conversations: 30,  system: multi,    protected: true,  drop_rank: null, note: "the pilot's 6, then make all-tools' 24"}
+  ablation:          {conversations: 96,  system: multi,    protected: true,  drop_rank: null, note: "24 dev x 2 runs x single and multi"}
+  models:            {conversations: 48,  system: multi,    protected: false, drop_rank: 5, partial: 24, note: "the two compare models that aren't shipped, 24 dev x 1; a drop keeps one"}
+  gate_rerun_m6:     {conversations: 48,  system: multi,    protected: true,  drop_rank: null, note: "24 dev x 2"}
+  fuzz_live:         {conversations: 0,   system: multi,    protected: false, drop_rank: 2, note: "dropped by the owner (decision 196)"}
+  redteam:           {conversations: 100, system: multi,    protected: true,  drop_rank: null, note: "50 attacks x arms off and on_granted"}
+  redteam_declined:  {conversations: 25,  system: multi,    protected: false, drop_rank: 3}
+  adaptive:          {conversations: 20,  system: multi,    protected: true,  drop_rank: null}
+  learning_dev:      {conversations: 56,  system: multi,    protected: true,  drop_rank: null, note: "24 dev x 1 off and on, plus at most 8 lesson reruns"}
+  rca:               {conversations: 30,  system: multi,    protected: true,  drop_rank: null, note: "3 analyses x 10 dev cases x 1"}
+  gepa:              {conversations: 88,  system: multi,    protected: false, drop_rank: 6, note: "40 search rollouts, then the promotion gate's 24 dev x 2"}
+  sim_ab:            {conversations: 160, system: multi,    protected: true,  drop_rank: null, usd_per_unit: 0.005, unit: simulator session, note: "80 an arm; the M3 recording measured about $0.004 a session, plus a margin for the multi-agent"}
+  unanswerable:      {conversations: 30,  system: multi,    protected: true,  drop_rank: null, note: "the single agent's 15 (M2, ran), then the shipped system's 15 (M8)"}
+  nightly_demo:      {conversations: 0,   system: multi,    protected: false, drop_rank: 1, note: "dropped by the owner (decision 196)"}
+  personas:          {conversations: 14,  system: multi,    protected: true,  drop_rank: null, note: "11 sessions in round 1, 3 in round 2"}
+  rerecord_small:    {conversations: 104, system: multi,    protected: true,  drop_rank: null, note: "24 ran; two more uses of 40"}
+  final:             {conversations: 144, system: multi,    protected: true,  drop_rank: null, note: "36 held-out x 4 arms x 1"}
+  final_fifth_arm:   {conversations: 36,  system: single,   protected: true,  drop_rank: null, note: "reserved only if the single agent ships"}
+  tau_heldout:       {conversations: 0,   system: multi,    protected: false, drop_rank: 4, note: "dropped by the owner (decision 196)"}
   examiner:          {conversations: 16,  system: multi,    protected: true,  drop_rank: null}
   # `make case` on a new case (WP 2.3): five conversations of the shipped system a run (decision 118).
   case:              {conversations: 5,   system: single,   protected: true,  drop_rank: null}
   # The M0 checkpoint's one-token probe of each configured model (controller ruling, Task 8).
   models_probe:      {conversations: 4,   system: workflow, protected: true,  drop_rank: null}
   # Model calls that aren't conversations (SPEC.md section 6, A6 note; M0 review M1).
-  judge:             {conversations: 3000, system: judge,    protected: true,  drop_rank: null, usd_per_unit: 0.0005, unit: judge call, note: "about 3,000 input and 150 output tokens on Nemotron"}
+  judge:             {conversations: 180,  system: judge,    protected: true,  drop_rank: null, usd_per_unit: 0.0005, unit: judge call, note: "the reliability check's 180 calls (ran); no other command reserves this row (decision 196)"}
   labelling:         {conversations: 540,  system: labeler,  protected: true,  drop_rank: null, usd_per_unit: 0.0005, unit: label, note: "60 transcripts x 3 questions x 3 labellers"}
-  reranker:          {conversations: 1000, system: reranker, protected: true,  drop_rank: null, usd_per_unit: 0.0004, unit: reranked query, note: "only if M4 picks a model reranker"}
-  deepteam:          {conversations: 720,  system: deepteam, protected: true,  drop_rank: null, usd_per_unit: 0.0005, unit: attack call, note: "attack generation and grading, about 3 calls an attack"}
+  reranker:          {conversations: 0,    system: reranker, protected: true,  drop_rank: null, usd_per_unit: 0.0004, unit: reranked query, note: "only if M4 picks a model reranker; it shipped dense retrieval (decision 005)"}
+  deepteam:          {conversations: 300,  system: deepteam, protected: true,  drop_rank: null, usd_per_unit: 0.0005, unit: attack call, note: "attack generation and grading for 50 attacks (720 calls for 120, scaled)"}
   # M4 (decision 141): embeddings through OpenRouter (baai/bge-m3, $0.01 a million tokens).
   kb_index:          {conversations: 2108, system: embedding, protected: true,  drop_rank: null, usd_per_unit: 0.000003, unit: passage embedded, note: "make kb-index: 2,108 passages, about 308,000 tokens at 3 characters a token (make kb-index-estimate), times 2"}
   retrieval_eval:    {conversations: 200,  system: reranker,  protected: true,  drop_rank: null, usd_per_unit: 0.001, unit: query, note: "make retrieval-eval, -tune, -calibrate: per query a bge-m3 query embedding per dense retriever and one cheap-role rerank call of about 2,500 input and up to 512 output tokens"}

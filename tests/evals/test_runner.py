@@ -275,3 +275,30 @@ def test_make_case_pattern(monkeypatch: pytest.MonkeyPatch) -> None:
     assert case_cli.pattern() == "multi"
     monkeypatch.setenv("TELLER_CASE_PATTERN", "nonsense")
     assert case_cli.pattern() == "single"
+
+
+def _capture_main(monkeypatch: pytest.MonkeyPatch, argv: list[str]) -> ExperimentSpec:
+    from evals import runner
+
+    seen: list[ExperimentSpec] = []
+
+    def fake(spec: ExperimentSpec, **kw: Any) -> Path:
+        seen.append(spec)
+        raise Refused("captured")
+
+    monkeypatch.setattr(runner, "run_experiment", fake)
+    assert runner.main(argv) == 2
+    return seen[0]
+
+
+def test_runner_takes_its_runs_from_the_sizing_file(
+    monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    """Decision 196: make gate-rerun passes no --runs; the row's sizing entry gives 2."""
+    spec = _capture_main(monkeypatch, ["--experiment", "gate", "--arm", "dev", "--pattern",
+                                       "single", "--row", "gate_rerun_m6"])  # fmt: skip
+    assert spec.runs == 2 and len(spec.cases) == 24
+    assert "24 cases x 2 runs = 48" in capsys.readouterr().out
+    spec = _capture_main(monkeypatch, ["--experiment", "nightly", "--arm", "x", "--pattern",
+                                       "single", "--row", "gate_rerun_m6", "--runs", "1"])  # fmt: skip  # noqa: E501
+    assert spec.runs == 1, "an explicit --runs still wins"
