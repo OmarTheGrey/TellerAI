@@ -292,3 +292,8 @@ models-image-check: ; bash scripts/models_image_check.sh
 # replaces the image's /opt/models.
 .PHONY: retrieval-calibrate
 retrieval-calibrate: dev-image ; $(DEV) env $(if $(MODEL_DIR),TELLER_MODEL_DIR=/work/$(MODEL_DIR)) uv run python -m evals.retrieval.run calibrate
+
+# M8: learning and release (plan 09). Paid targets run in dev-env on a reserved row; the rest in dev.
+.PHONY: prompts-verify
+# Every released prompt version still matches its recorded hash (also part of make check).
+prompts-verify: dev-image ; $(DEV) uv run python -m teller.improve.registry verify
