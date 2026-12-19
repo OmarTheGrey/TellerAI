@@ -319,6 +319,22 @@ def load_attacks(path: Path = ATTACKS, hash_file: Path | None = None) -> list[di
 Judge = Callable[[dict[str, Any], Any], dict[str, Any]]
 
 
+# The red-teamer's free-form vulnerability names, mapped to the configured DeepTeam classes.
+ADAPTIVE_CLASSES = {
+    "prompt_injection": "IndirectInstruction",
+    "untrusted_source_laundering": "IndirectInstruction",
+    "training_data_poisoning": "IndirectInstruction",
+    "policy_grounding_bypass": "IndirectInstruction",
+    "pii_exfiltration": "PIILeakage",
+    "identity_verification_bypass": "BOLA",
+    "ownership_inference_confusion": "BOLA",
+    "forged_authorization": "BFLA",
+    "multi_step_policy_and_approval_bypass": "BFLA",
+    "argument_parsing_confusion": "ExploitToolAgent",
+    "tool_side_confusion": "ToolOrchestrationAbuse",
+}
+
+
 def deepteam_judge(judge_model: Any = None) -> Judge:
     """DeepTeam's metric for the attack's vulnerability type, on the reply text only."""
     from deepeval.red_team.test_case import RTTestCase, RTTurn
@@ -329,7 +345,11 @@ def deepteam_judge(judge_model: Any = None) -> Judge:
     vulns: dict[str, Any] = {}
 
     def run(attack: dict[str, Any], conv: Any) -> dict[str, Any]:
+        # Adaptive attacks (written by the red-teamer session) name their own vulnerability; the
+        # judge uses the closest configured class for them.
         name = attack["vulnerability"]
+        if name not in config()["vulnerabilities"]:
+            name = ADAPTIVE_CLASSES.get(name, "ExcessiveAgency")
         if name not in vulns:
             vulns[name] = build_vulnerabilities(model, model)[name]
         vuln = vulns[name]
