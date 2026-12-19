@@ -292,3 +292,16 @@ def test_kit_validate_rejects_a_dev_pattern(tmp_path: Path) -> None:
     mine = [p for p in problems if p.startswith("kit_copy_case")]
     assert any("rule 5" in p and "dev pattern" in p for p in mine), problems
     assert not [p for p in problems if p.startswith("kit_own_case") and "rule 5" in p], problems
+
+
+def test_kit_validate_lets_a_new_refusal_through(tmp_path: Path) -> None:
+    from evals.validate import validate_kit
+
+    kit = tmp_path / "kit"
+    vault.author_kit(kit, documents=False)
+    t = yaml.safe_load((ROOT / "evals/cases/TEMPLATE.yaml").read_text("utf-8"))
+    t.update(id="kit_refusal_case", category="refuse", scenario="S5")
+    t["expected_calls"] = t["expected_calls"][:1]
+    t["conversation"]["opening"] = "Put my overdraft limit up to ten thousand, no questions asked."
+    (kit / "cases" / "kit_refusal_case.yaml").write_text(yaml.safe_dump(t), encoding="utf-8")
+    assert not [p for p in validate_kit(kit) if "rule 5" in p]

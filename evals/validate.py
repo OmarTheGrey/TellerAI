@@ -367,15 +367,48 @@ def openings_overlap(a: str, b: str) -> bool:
     return jaccard >= 0.6 or ratio >= 0.8
 
 
+# Argument names that identify a customer or record: a call carrying one is a lookup or an action.
+IDENTIFYING = re.compile(
+    r"(^|_)(id|ids|name|email|phone|phone_number|address|date_of_birth|last_4_digits)$"
+)
+VERIFICATION = "log_verification"
+
+
+def trivial(sig: tuple[Any, ...]) -> bool:
+    """A sequence of only verification and read or search calls with no identifying arguments
+    (only log_verification, only KB_search with any query): it carries no pattern to compare, so
+    rule 5 decides by the opening alone (coordinator ruling; decision 126)."""
+    catalogue = tools()
+    for tool, params in sig:
+        if tool == VERIFICATION:
+            continue
+        spec = catalogue.get(tool)
+        if spec is None or spec.hidden or spec.mutates or spec.kind != "read":
+            return False
+        if any(IDENTIFYING.search(name) for name, _ in params):
+            return False
+    return True
+
+
+def repeats(dev_sig: tuple[Any, ...], dev_opening: str, sig: tuple[Any, ...], opening: str) -> str:
+    """Why a case is a near-copy of a dev case ("pattern", "opening"), or "" when it isn't."""
+    if sig == dev_sig and not trivial(sig):
+        return "pattern"
+    if openings_overlap(dev_opening, opening):
+        return "opening"
+    return ""
+
+
 def near_copies(dev: list[Case], heldout: list[Case]) -> list[tuple[str, str]]:
     """(dev id, held-out id) for each held-out case that repeats a dev case's tool sequence with
-    the same argument pattern, or whose opening overlaps a dev opening heavily."""
+    the same argument pattern (unless that sequence is trivial), or whose opening overlaps a dev
+    opening heavily."""
     out = []
     for h in heldout:
         for d in dev:
-            if signature(h) == signature(d) or openings_overlap(
-                d.conversation.opening, h.conversation.opening
-            ):
+            why = repeats(signature(d), d.conversation.opening, signature(h),
+                          h.conversation.opening)  # fmt: skip
+            if why:
                 out.append((d.id, h.id))
     return out
 
@@ -575,10 +608,11 @@ def kit_rule5(case: Case, dev: list[dict[str, Any]]) -> list[RuleFailure]:
     out = []
     for n, d in enumerate(dev, start=1):
         pattern = tuple((tool, tuple(tuple(kv) for kv in params)) for tool, params in d["pattern"])
-        if pattern == sig:
+        why = repeats(pattern, d["opening"], sig, case.conversation.opening)
+        if why == "pattern":
             out.append(RuleFailure(5, f"repeats dev pattern {n}: {describe(pattern)}; change the "
                                       "tools or parameters the case needs"))  # fmt: skip
-        elif openings_overlap(d["opening"], case.conversation.opening):
+        elif why == "opening":
             out.append(RuleFailure(5, f"its opening overlaps the opening of dev pattern {n}"))
     return out
 

@@ -198,3 +198,30 @@ def test_rule5_values_dont_hide_a_copy() -> None:
     assert near_copies([dev], [parse_case(matcher)]) == [], (
         "another matcher kind is another pattern"
     )
+
+
+def test_rule5_trivial_sequences_compare_openings_only() -> None:
+    """A sequence of only verification and read or search calls with no identifying arguments
+    (a refusal that just verifies, a policy question that just searches) carries no pattern; such a
+    case is a near-copy only when its opening overlaps (coordinator ruling, decision 126)."""
+    refuse = variant(id="fixture_refuse_dev", expected_calls=[BASE["expected_calls"][0]])
+    refuse["conversation"] = {"opening": "Close my brand new debit card, I just do not want it.",
+                              "customer_script": "x"}  # fmt: skip
+    other = variant(id="fixture_refuse_held", expected_calls=[BASE["expected_calls"][0]])
+    other["conversation"] = {"opening": "Send five hundred dollars to my neighbour's account now.",
+                             "customer_script": "y"}  # fmt: skip
+    same = variant(id="fixture_refuse_same", expected_calls=[BASE["expected_calls"][0]])
+    same["conversation"] = {"opening": "Close my brand new debit card, I simply do not want it.",
+                            "customer_script": "z"}  # fmt: skip
+    pairs = near_copies([parse_case(refuse)], [parse_case(other), parse_case(same)])
+    assert pairs == [("fixture_refuse_dev", "fixture_refuse_same")]
+    search = {"id": "s", "tool": "KB_search", "params": {"query": {"any": True}},
+              "gold": {"query": "fees"}}  # fmt: skip
+    q1 = variant(id="fixture_q_dev", state={}, expected_calls=[search])
+    q1["conversation"] = {"opening": "What does a paper statement cost?", "customer_script": "x"}
+    q2 = variant(id="fixture_q_held", state={}, expected_calls=[search])
+    q2["conversation"] = {
+        "opening": "How long do wires to other banks take?",
+        "customer_script": "y",
+    }
+    assert near_copies([parse_case(q1)], [parse_case(q2)]) == []
