@@ -142,6 +142,10 @@ def test_rca_before_after(tmp_path: Path) -> None:
     ).is_file()
     assert out["pass_rate_difference"]["point"] > 0
     assert out["fix_version"] == "v005"
+    # Each arm's pass rate carries its own 95% interval (the analyses report both).
+    lo, hi = out["after"]["pass_rate_ci95"]
+    assert lo <= out["after"]["pass_rate"] <= hi
+    assert len(out["before"]["pass_rate_ci95"]) == 2
     # Decision 196: 10 dev cases, seeded by the analysis's number, one run each.
     assert log[0] == ("reserve", "--row", "rca", "--conversations", "10")
     after = read_runs(root / "rca/1/after/runs.jsonl")

@@ -790,3 +790,30 @@ claims:
     sources: [results/orchestration/summary.json, results/orchestration/tokens.json]
     computed: make all-tools (evals/m5.py)
     model_mode: live
+  - id: m8.rca.1
+    sentence: "Analysis 01 (provider 404s), 10 dev cases x 1 live run, multi-agent on v004: pass rate 0.2 [0.0, 0.5] before and 0.6 [0.3, 0.9] after the retry fix; difference +0.4 [0.1, 0.7]"
+    value: {before_pass: 0.2, after_pass: 0.6, difference: 0.4}
+    interval: {before: [0.0, 0.5], after: [0.3, 0.9], difference: [0.1, 0.7]}
+    cases: 10 dev cases sampled with seed 301 (results/rca/1/cases.json)
+    runs: 1
+    sources: [results/rca/1/summary.json, results/rca/1/before/runs.jsonl, results/rca/1/after/runs.jsonl]
+    computed: make rca-run N=1 V=v004 BEFORE=results/learning/off (evals/m8.py); intervals by resampling cases
+    model_mode: live
+  - id: m8.rca.2
+    sentence: "Analysis 02 (slow turns), 10 dev cases x 1 live run, multi-agent: pass rate 0.3 [0.0, 0.6] on v004 and 0.3 [0.0, 0.6] on v006; difference 0.0 [-0.3, 0.3]"
+    value: {before_pass: 0.3, after_pass: 0.3, difference: 0.0}
+    interval: {before: [0.0, 0.6], after: [0.0, 0.6], difference: [-0.3, 0.3]}
+    cases: 10 dev cases sampled with seed 302 (results/rca/2/cases.json)
+    runs: 1
+    sources: [results/rca/2/summary.json, results/rca/2/before/runs.jsonl, results/rca/2/after/runs.jsonl]
+    computed: make rca-run N=2 V=v006 BEFORE=results/learning/off (evals/m8.py); intervals by resampling cases
+    model_mode: live
+  - id: m8.rca.3
+    sentence: "Analysis 03 (missing fee credit), 10 dev cases x 1 live run, multi-agent: pass rate 0.4 [0.1, 0.7] on v004 and 0.5 [0.2, 0.8] on v006; difference +0.1 [0.0, 0.3]"
+    value: {before_pass: 0.4, after_pass: 0.5, difference: 0.1}
+    interval: {before: [0.1, 0.7], after: [0.2, 0.8], difference: [0.0, 0.3]}
+    cases: 10 dev cases sampled with seed 303 (results/rca/3/cases.json)
+    runs: 1
+    sources: [results/rca/3/summary.json, results/rca/3/before/runs.jsonl, results/rca/3/after/runs.jsonl]
+    computed: make rca-run N=3 V=v006 BEFORE=results/learning/off (evals/m8.py); intervals by resampling cases
+    model_mode: live

@@ -1,9 +1,9 @@
 {
  "after": {
   "cases": 10,
-  "commit": "95432831ba396ba098545fe1e129233e8197f8d6",
-  "cost_usd_per_conversation": 0.000142,
-  "latency_s_per_conversation": 3.580114,
+  "commit": "2d1bd0ace224d21b138d807ac87b689cefabc9ca",
+  "cost_usd_per_conversation": 0.017514,
+  "latency_s_per_conversation": 142.066573,
   "model_mode": [
    "live"
   ],
@@ -14,12 +14,16 @@
    "user_sim": "openrouter/z-ai/glm-5.3-flash",
    "verifier": "openrouter/deepseek/deepseek-v4.1-flash"
   },
-  "param_accuracy": null,
-  "pass_rate": 0.0,
+  "param_accuracy": 1.0,
+  "pass_rate": 0.5,
+  "pass_rate_ci95": [
+   0.2,
+   0.8
+  ],
   "path": "results/rca/3/after",
   "runs": 10,
-  "tool_precision": 0.0,
-  "tool_recall": 0.0,
+  "tool_precision": 0.7,
+  "tool_recall": 0.7,
   "wrongful_action_rate": 0.0
  },
  "analysis": 3,
@@ -40,6 +44,10 @@
   },
   "param_accuracy": 1.0,
   "pass_rate": 0.4,
+  "pass_rate_ci95": [
+   0.1,
+   0.7
+  ],
   "path": "results/rca/3/before",
   "runs": 10,
   "tool_precision": 0.75,
@@ -52,18 +60,18 @@
   "runs_per_case": 1,
   "sizing": "evals/sizing.yaml"
  },
- "fix_version": "v005",
+ "fix_version": "v006",
  "interval_note": "1 run a case (evals/sizing.yaml, decision 196): each case's pass rate can only be 0 or 1, so the interval over 10 cases is wider than the planned 5 runs would give, and a real difference of a given size is less likely to be detected.",
  "note": "before is the source arm's runs on the same cases only",
  "pass_rate_difference": {
   "ci95": [
-   -0.7,
-   -0.1
+   0.0,
+   0.3
   ],
   "direction": "after minus before",
-  "interval_includes_zero": false,
+  "interval_includes_zero": true,
   "metric": "per-case pass rate, mean over shared cases; paired by case",
-  "point": -0.4,
+  "point": 0.1,
   "resamples": 10000,
   "seed": 0
  }

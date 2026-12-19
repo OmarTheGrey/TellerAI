@@ -42,9 +42,9 @@ model_output:
   single:  {max_tokens: 4096, reasoning: {max_tokens: 1024}}
   planner: {max_tokens: 4096, reasoning: {max_tokens: 1024}}
   executor: {max_tokens: 4096, reasoning: {max_tokens: 1024}}
-  reader:  {max_tokens: 1024, reasoning: {effort: low}}   # classification and extraction
+  reader:  {max_tokens: 2048, reasoning: {effort: low}}   # classification and extraction (rca 01: 1024 cut replies off)
   cheap:   {max_tokens: 512, reasoning: {effort: low}}    # the retrieval reranker: a short JSON ranking
-  verifier: {max_tokens: 1024, reasoning: {effort: low}}
+  verifier: {max_tokens: 2048, reasoning: {effort: low}}  # rca 01: 1024 cut replies off
   user_sim: {max_tokens: 2048, reasoning: {effort: low}}
   labeler: {max_tokens: 6144, reasoning: {effort: low}}  # three labels with reasons and passages
   judge:   {max_tokens: 8192, reasoning: {effort: low}}  # one yes/no and a reason (Nemotron reasons at length)

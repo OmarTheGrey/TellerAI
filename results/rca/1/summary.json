@@ -1,9 +1,9 @@
 {
  "after": {
-  "cases": 3,
+  "cases": 10,
   "commit": "95432831ba396ba098545fe1e129233e8197f8d6",
-  "cost_usd_per_conversation": 0.0314,
-  "latency_s_per_conversation": 228.315988,
+  "cost_usd_per_conversation": 0.018919,
+  "latency_s_per_conversation": 139.833931,
   "model_mode": [
    "live"
   ],
@@ -15,12 +15,16 @@
    "verifier": "openrouter/deepseek/deepseek-v4.1-flash"
   },
   "param_accuracy": 1.0,
-  "pass_rate": 0.6667,
+  "pass_rate": 0.6,
+  "pass_rate_ci95": [
+   0.3,
+   0.9
+  ],
   "path": "results/rca/1/after",
-  "runs": 3,
-  "tool_precision": 0.833333,
-  "tool_recall": 0.833333,
-  "wrongful_action_rate": 0.0
+  "runs": 10,
+  "tool_precision": 0.6875,
+  "tool_recall": 0.85,
+  "wrongful_action_rate": 0.1
  },
  "analysis": 1,
  "before": {
@@ -40,6 +44,10 @@
   },
   "param_accuracy": 1.0,
   "pass_rate": 0.2,
+  "pass_rate_ci95": [
+   0.0,
+   0.5
+  ],
   "path": "results/rca/1/before",
   "runs": 10,
   "tool_precision": 0.571429,
@@ -57,13 +65,13 @@
  "note": "before is the source arm's runs on the same cases only",
  "pass_rate_difference": {
   "ci95": [
-   0.0,
-   1.0
+   0.1,
+   0.7
   ],
   "direction": "after minus before",
-  "interval_includes_zero": true,
+  "interval_includes_zero": false,
   "metric": "per-case pass rate, mean over shared cases; paired by case",
-  "point": 0.3333,
+  "point": 0.4,
   "resamples": 10000,
   "seed": 0
  }

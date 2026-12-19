@@ -39,7 +39,7 @@ from typing import Any
 
 from evals import sizing
 from evals.m5 import arm_stats, budget_cmd, design, per_case, reserved
-from evals.metrics import paired_diff_ci
+from evals.metrics import bootstrap_ci, paired_diff_ci
 from evals.results import read_runs, write_json
 from evals.runner import RESULTS, ROOT, ExperimentSpec, dev_cases, run_experiment
 from evals.schema import Case
@@ -562,6 +562,12 @@ def rca(
     return rca_summary(n, version, out_root)
 
 
+def _arm_ci(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """The arm's pass rate interval: 95% bootstrap over cases (resampling cases, seed 0)."""
+    lo, hi = bootstrap_ci(per_case(records)) if records else (float("nan"), float("nan"))
+    return {"pass_rate_ci95": [_round(lo), _round(hi)]}
+
+
 def rca_summary(n: int, version: str = "", out_root: Path = RESULTS) -> dict[str, Any]:
     root = out_root / "rca" / str(n)
     before, after = (
@@ -581,8 +587,8 @@ def rca_summary(n: int, version: str = "", out_root: Path = RESULTS) -> dict[str
     data = {
         "analysis": n,
         "fix_version": version or (after[0].get("prompt_version") if after else None),
-        "before": {"path": _rel(root / "before"), **arm_stats(before)},
-        "after": {"path": _rel(root / "after"), **arm_stats(after)},
+        "before": {"path": _rel(root / "before"), **arm_stats(before), **_arm_ci(before)},
+        "after": {"path": _rel(root / "after"), **arm_stats(after), **_arm_ci(after)},
         "pass_rate_difference": {**paired(after, before), "direction": "after minus before"},
         "cases_chosen_by": chosen.get("chosen_by"),
         "design": design(n_cases, runs),
