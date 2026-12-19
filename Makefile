@@ -377,3 +377,8 @@ hallucination: dev-image ; $(DEV) uv run python -m evals.m8 hallucination "$(RUN
 # Freeze the working lesson book into prompts/memory/snapshot-<hash>.json (unpaid).
 lessons-freeze: dev-image ; $(DEV) uv run python -m evals.m8 freeze
 m8-summary: dev-image ; $(DEV) uv run python -m evals.m8 summary $(WHICH) $(N)
+
+# M10 task 6 (WP 10.7): the submission's housekeeping.
+.PHONY: licenses
+# THIRD_PARTY.md from the lock files and the installed packages' own license metadata (offline).
+licenses: dev-image ; $(DEV) uv run python -m scripts.licenses
