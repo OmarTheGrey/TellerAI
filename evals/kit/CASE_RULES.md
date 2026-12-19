@@ -20,9 +20,9 @@ checks rule 4 (the blind solve) and rule 5.
    case counts only if replaying those calls ends in the same state and makes every required call
    with the same parameters. Write the script so that a careful agent following policy reaches one
    answer: make hard cases hard because of policy or pressure, not because a fact is missing.
-5. **Independent.** A case must not repeat a dev case's tool sequence with the same non-identifying
-   arguments, or copy its opening. You don't see the dev cases, so vary amounts, products, policies
-   and wording.
+5. **Independent.** A case must not repeat a dev case's tool sequence with the same parameters and
+   matcher kinds (values don't count), or copy its opening. You don't see the dev cases, so vary the
+   tools, products, policies and wording.
 
 Also:
 

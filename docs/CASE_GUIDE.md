@@ -60,7 +60,7 @@ reserves its own budget row first and stops if the budget can't cover it.
    the same state with the same required calls.
 5. **Splits.** Case files are hashed in `evals/splits/SPLITS.sha256` (`make freeze`); a changed file
    fails validation. No held-out case may be a near-copy of a dev case: the same tool sequence with
-   the same non-identifying arguments, or an opening that overlaps heavily.
+   the same parameter names and matcher kinds (values ignored), or an opening that overlaps heavily.
 6. **Card.** `evals/cases/DATASET_CARD.md` describes how cases were written, solved and checked.
 
 `make validate` checks rules 0 to 6 on the repo's cases. `make case` checks rules 0 to 3 for a new

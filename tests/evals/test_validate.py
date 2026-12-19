@@ -179,3 +179,22 @@ def test_optional_write_refused() -> None:
     d = variant()
     d["expected_calls"][1]["required"] = False
     assert 0 in rules(validate_case(parse_case(d)))
+
+
+def test_rule5_values_dont_hide_a_copy() -> None:
+    """Rule 5's argument pattern is the keys and matcher kinds, never the values: a held-out case
+    that only changes the amount (and rewords the opening) is still a near-copy (M2 review I5)."""
+    dev = parse_case(BASE)
+    other = variant(id="fixture_fee_amount")
+    other["conversation"] = {"opening": "Statement charges were off on my account last cycle.",
+                             "customer_script": "You are someone else."}  # fmt: skip
+    other["expected_calls"][1]["params"]["amount"] = 7.25
+    assert near_copies([dev], [parse_case(other)]) == [("fixture_fee_base", "fixture_fee_amount")]
+    matcher = variant(id="fixture_fee_matcher")
+    matcher["conversation"] = other["conversation"]
+    matcher["expected_calls"][1]["params"]["amount"] = {"approx": 2.5, "tol": 0.01}
+    matcher["expected_calls"][1]["gold"] = {"account_id": "chk_fx01dw77aa", "amount": 2.5,
+                                            "credit_type": "fee_refund"}  # fmt: skip
+    assert near_copies([dev], [parse_case(matcher)]) == [], (
+        "another matcher kind is another pattern"
+    )

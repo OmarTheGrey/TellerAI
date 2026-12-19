@@ -343,26 +343,17 @@ def validate_case(case: Case, solution: list[dict[str, Any]] | None = None) -> l
 # Rule 5: near-copies and hashes
 # ---------------------------------------------------------------------------------------------
 
-# Arguments that only identify a customer or record; two cases differing only in these are copies.
-IDENTIFYING = re.compile(
-    r"(^|_)(id|ids|name|email|phone|phone_number|address|date_of_birth|time_verified|"
-    r"shipping_address|full_name|customer_name|last_4_digits|card_last_4_digits)$"
-)
-
 
 def signature(case: Case) -> tuple[Any, ...]:
-    """The case's tool sequence with its argument pattern: identifying values left out."""
-    calls = []
-    for c in case.expected_calls:
-        args = c.replay_args()
-        pattern = tuple(
-            sorted(
-                (k, "*" if IDENTIFYING.search(k) else json.dumps(v, sort_keys=True))
-                for k, v in args.items()
-            )  # fmt: skip
-        )
-        calls.append((c.tool, pattern))
-    return tuple(calls)
+    """The case's tool sequence with its argument pattern: each call's parameter names and matcher
+    kinds, never the values (M2 review I5). Two cases that differ only in amounts, IDs or names
+    have the same signature."""
+    from evals.schema import matcher_kind
+
+    return tuple(
+        (c.tool, tuple(sorted((k, matcher_kind(v)) for k, v in c.params.items())))
+        for c in case.expected_calls
+    )
 
 
 def _words(text: str) -> set[str]:

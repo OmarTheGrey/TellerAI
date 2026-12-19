@@ -15,7 +15,7 @@ leave some behaviour open. Each choice below is the safer reading and is covered
 | "Changes state" | A tool the catalogue marks as mutating, or any hidden tool (the wrapper logs every reference call to it in the graded table) |
 | How silence is scored (rule 1) | The compiled task graded by the benchmark's `evaluate_simulation` on an empty transcript; any reward above 0 fails |
 | Blind solve (rule 4) | The solver's calls are replayed on a fresh environment and graded the same way (reward 1), and every required call must be matched with correct parameters by the metrics' matcher |
-| Near-copy (rule 5) | Same tool sequence with the same non-identifying argument values (IDs, names, contact fields and times are ignored), or openings with word overlap (Jaccard) of 0.6 or more or a character similarity of 0.8 or more |
+| Near-copy (rule 5) | Same tool sequence with the same parameter names and matcher kinds, values ignored (decision 124), or openings with word overlap (Jaccard) of 0.6 or more or a character similarity of 0.8 or more |
 | Rule 0 | Unknown tools, parameters and documents are refused before any benchmark work, in one line naming the closest name |
 | Citations | `must_cite` needs a `[doc:<id>]` marker in a reply. The M2 agents don't cite until M4, so dev cases leave `must_cite` empty; policy questions (S1) require a `KB_search` call (which makes silence fail) and check the answer with `must_say` |
 | The validator's imports | `evals/schema.py`, `catalog.py`, `compile.py`, `validate.py` and `metrics.py` import nothing from `teller`; the catalogue is read as a YAML file (`TELLER_CATALOGUE` in the kit image) |
