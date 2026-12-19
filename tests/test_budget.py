@@ -335,3 +335,24 @@ def test_partial_drop_keeps_the_rest_of_the_row(run: Run, ledger: Path) -> None:
         assert models[0]["conversations"] == 120, "only the third model is dropped"
         r = run("reserve", "--row", "models", ceiling="1000000")
         assert r.code == 0 and "240 conversations" in r.stdout
+
+
+def test_spent_rows_project_their_actual_ledger_figures(
+    run: Run, budget_dir: Path, tmp_path: Path
+) -> None:
+    """M1 review M5: a row that has run shows what it cost, not a made-up estimate."""
+    (budget_dir / "costs.json").write_text(json.dumps({"workflow": 0.01, "single": 0.02}))
+    run("reserve", "--row", "models_probe", ceiling="20")
+    run(
+        "record", "--row", "models_probe", "--usd", "0.000014", "--conversations", "4", ceiling="20"
+    )
+    run("release", "--row", "models_probe", ceiling="20")
+    out = tmp_path / "p.md"
+    assert run("project", "--out", str(out), ceiling="20").code == 0
+    line = next(x for x in out.read_text().splitlines() if x.startswith("| models_probe |"))
+    assert "0.00" in line and "spent" in line
+    assert "0.0147" not in line and "0.06" not in line
+
+
+def test_pilot_row_is_for_both_baselines(rows: dict[str, Any]) -> None:
+    assert rows["pilot"]["system"] == "baselines"

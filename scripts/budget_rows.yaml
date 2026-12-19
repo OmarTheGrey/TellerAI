@@ -11,8 +11,9 @@ unmeasured_usd_per_conversation: 0.05
 unreserved_fraction: 0.15
 estimates:
   multi: {from: single, factor: 3, note: "planner, reader, executor and verifier calls a step; re-projected after M5's first runs"}
+  baselines: {mean_of: [workflow, single], note: "the pilot runs each baseline on the same tasks"}
 rows:
-  pilot:             {conversations: 10,  system: workflow, protected: true,  drop_rank: null}
+  pilot:             {conversations: 10,  system: baselines, protected: true,  drop_rank: null, note: "5 dev tasks x both baselines"}
   baseline_workflow: {conversations: 120, system: workflow, protected: true,  drop_rank: null}
   baseline_single:   {conversations: 120, system: single,   protected: true,  drop_rank: null}
   blocked_pr:        {conversations: 120, system: multi,    protected: true,  drop_rank: null}

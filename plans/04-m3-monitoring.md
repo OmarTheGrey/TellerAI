@@ -14,6 +14,19 @@
 
 Expand each task into steps in this file first, commit the expanded plan, then execute.
 
+Carried over from M1 (M1 review M13, M12):
+
+- **The benchmark's `KB_search` output varies run to run.** It ends with a wall-clock line
+  (`[Timing: retrieval=…ms, total=…ms]`), and the benchmark host passes tool results to the core
+  untouched (decision 110). Since decision 114 the core drops that line from search results when it
+  builds a prompt, so requests built through `core/context.py` replay identically; check this when
+  recording, and handle any other path that puts raw `KB_search` text in a request. A replay miss
+  returns 404 and becomes `ModelUnavailable` (three local attempts, never a live call), so a missed
+  case fails loudly.
+- OpenRouter's `reasoning` option is in the replay key (decision 112); keep it there.
+- **Redaction.** Re-write every result file written before the redactor (the M1 pilots in
+  `results/pilot/`) through it, as decision 115 requires.
+
 ## Global Constraints
 
 Those in `plans/README.md`, plus:

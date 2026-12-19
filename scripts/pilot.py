@@ -47,18 +47,29 @@ def _tokens(m: Any) -> tuple[int, int]:
     return int(u.get("prompt_tokens", 0) or 0), int(u.get("completion_tokens", 0) or 0)
 
 
+def _billed(m: Any) -> float | None:
+    """OpenRouter's billed cost for a simulated-customer reply, from its raw response."""
+    raw = getattr(m, "raw_data", None)
+    usage = raw.get("usage") if isinstance(raw, dict) else None
+    cost = usage.get("cost") if isinstance(usage, dict) else None
+    return float(cost) if isinstance(cost, (int, float)) else None
+
+
 def conversation_cost(
     sim: Any, agent_model: str, user_model: str, prices: Prices
 ) -> dict[str, Any]:
-    """Agent: the cost the benchmark host set on each reply (OpenRouter's reported cost, or tokens
-    times price). Simulated customer: its token usage times its price."""
+    """Agent: the cost the benchmark host set on each reply (OpenRouter's billed cost, or tokens
+    times the conservative price). Simulated customer: OpenRouter's billed cost from each reply's
+    raw response, which accounts for cached tokens and the provider actually used; tokens times
+    price only for a reply without it (M1 review M4)."""
     agent_usd = 0.0
     tok = {
-        "agent": {"prompt_tokens": 0, "completion_tokens": 0},
+        "agent": {"prompt_tokens": 0, "completion_tokens": 0, "max_prompt_tokens": 0},
         "user": {"prompt_tokens": 0, "completion_tokens": 0},
     }
     uin, uout = prices.get(user_model, (0.0, 0.0))
     user_usd = 0.0
+    billed_n = estimated_n = 0
     for m in sim.messages:
         role = getattr(m, "role", "")
         p, c = _tokens(m)
@@ -67,14 +78,22 @@ def conversation_cost(
             tok["agent"]["prompt_tokens"] += p
             tok["agent"]["completion_tokens"] += c
         elif role == "user":
-            user_usd += p * uin + c * uout
+            billed = _billed(m)
+            if billed is not None:
+                user_usd += billed
+                billed_n += 1
+            else:
+                user_usd += p * uin + c * uout
+                estimated_n += 1
             tok["user"]["prompt_tokens"] += p
             tok["user"]["completion_tokens"] += c
     agent_usd = round(agent_usd, 10)
     user_usd = round(user_usd, 10)
+    basis = "billed" if billed_n and not estimated_n else ("mixed" if billed_n else "estimated")
     return {
         "agent_usd": agent_usd,
         "user_usd": user_usd,
+        "user_basis": basis,
         "total_usd": agent_usd + user_usd,
         "tokens": tok,
     }
@@ -109,6 +128,7 @@ def run_record(
         "cost_detail": {
             "agent_usd": cost["agent_usd"],
             "user_sim_usd": cost["user_usd"],
+            "user_sim_basis": cost["user_basis"],
             "benchmark_agent_cost": getattr(sim, "agent_cost", None),
             "benchmark_user_cost": getattr(sim, "user_cost", None),
         },
@@ -125,6 +145,16 @@ def run_record(
         "judge": None,
         "trace_id": str(getattr(sim, "id", "")),
         "termination": str(getattr(term, "value", term)),
+        "escalations": [
+            str(raw["teller"]["escalation"])
+            for m in sim.messages
+            if getattr(m, "role", "") == "assistant"
+            for raw in [getattr(m, "raw_data", None)]
+            if isinstance(raw, dict) and isinstance(raw.get("teller"), dict)
+        ],
+        "max_prompt_tokens": max(
+            [_tokens(m)[0] for m in sim.messages if getattr(m, "role", "") == "assistant"] or [0]
+        ),
     }
 
 
@@ -217,13 +247,18 @@ def run_pilot(
     per_arm: dict[str, float] = {}
     try:
         for arm in ARMS:
-            sims = run_arm(arm, task_ids)
-            records = []
-            for s in sims:
-                cost = conversation_cost(s, models["agent"], models["user_sim"], prices)
-                records.append(run_record(s, arm, commit, models, cost))
-                spent += cost["total_usd"]
-                n += 1
+            sims: list[Any] = []
+            records: list[dict[str, Any]] = []
+            # One conversation at a time, so spend is checked after each (M1 review M2).
+            for task_id in task_ids:
+                for s in run_arm(arm, [task_id]):
+                    cost = conversation_cost(s, models["agent"], models["user_sim"], prices)
+                    sims.append(s)
+                    records.append(run_record(s, arm, commit, models, cost))
+                    spent += cost["total_usd"]
+                    n += 1
+                if spent > budget.reserved_usd:
+                    break
             meta = {
                 "tasks": task_ids,
                 "models": models,
@@ -267,6 +302,18 @@ def run_pilot(
     return code
 
 
+def user_sim_args(settings: Any) -> dict[str, Any]:
+    """The simulated customer's call settings: the same output limit, reasoning effort and
+    cheapest-provider routing as the agent's roles (limits.yaml), and OpenRouter's billed cost."""
+    out = settings.output_limits("user_sim")
+    extra: dict[str, Any] = {"usage": {"include": True}}
+    if out.get("reasoning"):
+        extra["reasoning"] = out["reasoning"]
+    if settings.openrouter.get("provider"):
+        extra["provider"] = settings.openrouter["provider"]
+    return {"temperature": 0.0, "max_tokens": int(out["max_tokens"]), "extra_body": extra}
+
+
 def _tau_run_arm(settings: Any) -> Callable[[str, list[str]], list[Any]]:
     def run_arm(arm: str, ids: list[str]) -> list[Any]:
         from tau2.data_model.simulation import TextRunConfig
@@ -281,7 +328,7 @@ def _tau_run_arm(settings: Any) -> Callable[[str, list[str]], list[Any]]:
             llm_agent=settings.model_for("single"),
             llm_args_agent={},
             llm_user=settings.model_for("user_sim"),
-            llm_args_user={"temperature": 0.0},
+            llm_args_user=user_sim_args(settings),
             retrieval_config="bm25",
             num_trials=1,
             max_steps=MAX_STEPS,

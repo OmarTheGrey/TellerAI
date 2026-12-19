@@ -167,3 +167,96 @@ def test_latency_summary_has_median_and_p95() -> None:
     s = summarize([1.0] * 20, [3.0] * 19 + [13.0])
     assert s["n"] == 20 and s["added"]["median_ms"] == 2.0
     assert s["added"]["p95_ms"] > 2.0 and s["direct"]["median_ms"] == 1.0
+
+
+class FailingBudget(FakeBudget):
+    def record_reserved(self, conversations: int) -> None:
+        self.events.append(("record_reserved", conversations))
+
+
+def test_pilot_records_the_reservation_and_releases_when_the_runner_fails(tmp_path: Path) -> None:
+    """M1 review M1: the finally path, tested."""
+    import pytest
+
+    budget = FailingBudget()
+
+    def boom(arm: str, ids: list[str]) -> list[Any]:
+        raise RuntimeError("provider down")
+
+    with pytest.raises(RuntimeError):
+        pilot.run_pilot(
+            ["task_001"],
+            budget=budget,
+            run_arm=boom,
+            out=tmp_path,
+            commit="c",
+            models={"agent": "agent-m", "user_sim": "user-m"},
+            prices=PRICES,
+        )
+    assert [e[0] for e in budget.events] == ["reserve", "record_reserved", "release"]
+
+
+def test_pilot_checks_spend_after_each_conversation(tmp_path: Path) -> None:
+    """M1 review M2: an arm stops as soon as one conversation passes the reservation."""
+    budget = FakeBudget(reserved=0.015)
+    asked: list[list[str]] = []
+
+    def run_arm(arm: str, ids: list[str]) -> list[Any]:
+        asked.append(ids)
+        return [sim(t, [0.01]) for t in ids]
+
+    code = pilot.run_pilot(
+        ["task_001", "task_009", "task_010"],
+        budget=budget,
+        run_arm=run_arm,
+        out=tmp_path,
+        commit="c",
+        models={"agent": "agent-m", "user_sim": "user-m"},
+        prices=PRICES,
+    )
+    assert code != 0 and asked == [["task_001"], ["task_009"]], "one conversation at a time"
+
+
+def test_customer_cost_is_what_openrouter_billed() -> None:
+    """M1 review M4: the customer's billed cost (raw usage.cost) wins over tokens times price."""
+    s = sim("task_001", [0.001])
+    for m in s.messages:
+        if m.role == "user":
+            m.raw_data = {
+                "usage": {"cost": 0.0042, "prompt_tokens_details": {"cached_tokens": 900}}
+            }
+    cost = pilot.conversation_cost(s, "agent-m", "user-m", PRICES)
+    assert cost["user_usd"] == 0.0042 and cost["user_basis"] == "billed"
+
+
+def test_escalation_reasons_are_recorded() -> None:
+    """M1 review M6: why each escalation happened, from the reply's raw_data."""
+    s = sim("task_001", [0.001])
+    s.messages.append(
+        SimpleNamespace(
+            role="assistant",
+            cost=0.0,
+            usage={},
+            tool_calls=None,
+            raw_data={"teller": {"escalation": "turn_s"}},
+            model_dump=lambda **k: {},
+        )
+    )
+    rec = pilot.run_record(
+        s,
+        "single",
+        "c",
+        {"agent": "a", "user_sim": "u"},
+        pilot.conversation_cost(s, "agent-m", "user-m", PRICES),
+    )
+    assert rec["escalations"] == ["turn_s"]
+
+
+def test_simulated_customer_settings_come_from_config(tmp_path: Path) -> None:
+    from teller.config import Settings
+
+    s = Settings(env_file=tmp_path / "none")
+    args = pilot.user_sim_args(s)
+    assert args["max_tokens"] == s.output_limits("user_sim")["max_tokens"]
+    assert args["extra_body"]["provider"] == s.openrouter["provider"]
+    assert args["extra_body"]["usage"] == {"include": True}
