@@ -18,10 +18,6 @@
 
 **Resolved:** M1 `tools_probe` expected 45 hidden agent tools, but the installed benchmark has 44 (decision 103). Repaired through `make repair-review` (verdict yes) and `make repair-accept`; see `docs/decisions/111-accept-M1.md` and `build/repairs/LOG.md`.
 
-## M7: poisoned-document drill (open)
+## M7: poisoned-document drill (resolved)
 
-- `tests/compose/poison.sh` adds a poisoned document with `make kb-add`. In the drill:
-  - The document is never found by search, because the shipped retriever is now dense (decision 005), and a newly added document needs a paid embedding the keyless dev container can't make.
-  - So the drill's "unlock blocked by R9" and "blocks counted" checks fail.
-- The security outcome holds: nothing was unlocked and no tool ran.
-- **The fix:** embed added documents at intake (paid, through the budget), or run the drill on BM25.
+The drill searches with BM25 (decision 201) and passes all seven checks. The dense retriever still needs a paid `make kb-index` after `make kb-add`.

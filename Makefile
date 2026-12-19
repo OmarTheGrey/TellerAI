@@ -325,7 +325,8 @@ adaptive: dev-image ; docker compose run --rm -T dev-env uv run python -m redtea
 
 # M7: the poisoned-document drill (in process until M4's kb-add and M3's dashboards are merged).
 .PHONY: poison-drill
-poison-drill: dev-image ; $(DEV) uv run python -m redteam.poison_drill "$(FILE)" $(if $(OUT),--out "$(OUT)",)
+# The drill searches with BM25 (decision 201): a keyless container can't embed a new query for the dense retriever.
+poison-drill: dev-image ; $(DEV) env TELLER_RETRIEVER=bm25 uv run python -m redteam.poison_drill "$(FILE)" $(if $(OUT),--out "$(OUT)",)
 
 # M7: the examiner's brief (build/exam/brief/): demo checks, case guide and template, tool names,
 # claim descriptions; no source code. Runs on the host (bash and awk only).
