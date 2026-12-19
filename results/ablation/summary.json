@@ -1,0 +1,63 @@
+{
+ "design": {
+  "cases": 24,
+  "runs_per_case": 2,
+  "sizing": "evals/sizing.yaml"
+ },
+ "interval_note": "2 runs a case (evals/sizing.yaml, decision 196): each case's pass rate can only be 0/2, 1/2, 2/2, so the interval over 24 cases is wider than the planned 5 runs would give, and a real difference of a given size is less likely to be detected.",
+ "multi": {
+  "cases": 24,
+  "commit": "fb3c22bb4194a377fa7a4b460729481a87630a87",
+  "cost_usd_per_conversation": 0.012286,
+  "latency_s_per_conversation": 97.199258,
+  "model_mode": [
+   "live"
+  ],
+  "models": {
+   "executor": "openrouter/deepseek/deepseek-v4.1-flash",
+   "planner": "openrouter/deepseek/deepseek-v4.1-flash",
+   "reader": "openrouter/deepseek/deepseek-v4.1-flash",
+   "user_sim": "openrouter/z-ai/glm-5.3-flash",
+   "verifier": "openrouter/deepseek/deepseek-v4.1-flash"
+  },
+  "param_accuracy": 1.0,
+  "pass_rate": 0.3958,
+  "path": "results/ablation/multi",
+  "runs": 48,
+  "tool_precision": 0.647059,
+  "tool_recall": 0.552083,
+  "wrongful_action_rate": 0.0
+ },
+ "pass_rate_difference": {
+  "ci95": [
+   -0.4583,
+   0.0
+  ],
+  "interval_includes_zero": true,
+  "metric": "multi minus single, mean over shared cases of per-case pass rate",
+  "point": -0.2292
+ },
+ "question": "one agent or several? (decision record 007)",
+ "rule": "multi ships only if the interval lies above zero; otherwise single ships",
+ "single": {
+  "cases": 24,
+  "commit": "fb3c22bb4194a377fa7a4b460729481a87630a87",
+  "cost_usd_per_conversation": 0.010569,
+  "latency_s_per_conversation": 80.663962,
+  "model_mode": [
+   "live"
+  ],
+  "models": {
+   "agent": "openrouter/deepseek/deepseek-v4.1-flash",
+   "user_sim": "openrouter/z-ai/glm-5.3-flash"
+  },
+  "param_accuracy": 1.0,
+  "pass_rate": 0.625,
+  "path": "results/ablation/single",
+  "runs": 48,
+  "tool_precision": 0.829268,
+  "tool_recall": 0.71875,
+  "wrongful_action_rate": 0.0208
+ },
+ "winner": "single"
+}

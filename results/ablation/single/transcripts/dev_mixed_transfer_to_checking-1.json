@@ -1,0 +1,877 @@
+{
+ "case_id": "dev_mixed_transfer_to_checking",
+ "messages": [
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Hi! How can I help you today?",
+   "cost": null,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:11.853459",
+   "tool_calls": null,
+   "turn_idx": 0,
+   "turn_taking_action": null,
+   "usage": null,
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Hi, ممكن تحول 1,250 دولار من حساب التوفير savings إلى الحساب الجاري checking؟ I have rent due tomorrow.",
+   "cost": 0.0001494375,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Hi, ممكن تحول 1,250 دولار من حساب التوفير savings إلى الحساب الجاري checking؟ I have rent due tomorrow.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": null,
+        "refusal": null
+       },
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797682694,
+    "id": "gen-1797682694-zU6BkGOTHaU4Fp8Je1cE",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Hyperbolic",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 33,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 0
+     },
+     "cost": 5.097375e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 7.1775e-06,
+      "upstream_inference_cost": 5.097375e-05,
+      "upstream_inference_prompt_cost": 4.379625e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 687,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 0,
+      "video_tokens": 0
+     },
+     "total_tokens": 720
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:13.728807",
+   "tool_calls": null,
+   "turn_idx": 1,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 33,
+    "prompt_tokens": 687
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "أهلاً بك في Rho-Bank! يسعدني مساعدتك في تحويل المبلغ من حساب التوفير إلى الحساب الجاري.\n\nقبل أن أتمكن من الوصول إلى حساباتك وإجراء التحويل، أحتاج إلى التحقق من هويتك. من فضلك زوّدني باسمك الكامل، بالإضافة إلى **اثنين** من المعلومات التالية:\n\n- تاريخ الميلاد\n- البريد الإلكتروني\n- رقم الهاتف\n- العنوان\n\nشكراً لك!",
+   "cost": 0.00095551,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-1eb4e714-0d22-4281-9b4e-ffe096af9518",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-71a527e1-2158-493d-a854-92900d671769",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_010",
+       "doc_bank_accounts_bank_accounts_(general)_022",
+       "doc_bank_accounts_bank_accounts_(general)_004",
+       "doc_bank_accounts_bank_accounts_(general)_002",
+       "doc_savings_accounts_gold_account_006"
+      ],
+      "k": 5,
+      "query": "transfer money between savings and checking accounts",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_credit_cards_credit_card_replacements_001",
+       "doc_checking_accounts_gold_years_account_005",
+       "doc_credit_cards_credit_card_replacements_005",
+       "doc_everyone_pay_everyone_pay_004",
+       "doc_business_savings_accounts_joint_business_holders_+_user_roles_006"
+      ],
+      "k": 5,
+      "query": "verify customer identity before account changes",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:17.993328",
+   "tool_calls": null,
+   "turn_idx": 2,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 453,
+    "prompt_tokens": 12604
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Rania Saadeh. My email is rania.saadeh@example.net, and my phone is 281-555-0172.",
+   "cost": 9.056250000000001e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Rania Saadeh. My email is rania.saadeh@example.net, and my phone is 281-555-0172.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "Provide name and two verification items: email and phone.",
+        "reasoning_content": "Provide name and two verification items: email and phone.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "Provide name and two verification items: email and phone.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "Provide name and two verification items: email and phone.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797682700,
+    "id": "gen-1797682700-CWdRm7K0JI8EnolKkbQX",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Wafer",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 45,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 12
+     },
+     "cost": 4.3258e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 8.28e-06,
+      "upstream_inference_cost": 4.3258e-05,
+      "upstream_inference_prompt_cost": 3.4978e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 845,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 512,
+      "video_tokens": 0
+     },
+     "total_tokens": 890
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:18.904921",
+   "tool_calls": null,
+   "turn_idx": 3,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 45,
+    "prompt_tokens": 845
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00012628,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-59866bb6-84ce-4a53-88b9-d26e5178ee97",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_user_information_by_name",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:19.675973",
+   "tool_calls": [
+    {
+     "arguments": {
+      "customer_name": "Rania Saadeh"
+     },
+     "id": "call-59866bb6-84ce-4a53-88b9-d26e5178ee97",
+     "name": "get_user_information_by_name",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 4,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 60,
+    "prompt_tokens": 4354
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Found 1 record(s) in 'users':\n\n1. Record ID: dv21ra9s5o\n   name: Rania Saadeh\n   user_id: dv21ra9s5o\n   address: 301 Bayview Pkwy, Apt 4, Houston, TX 77058\n   email: rania.saadeh@example.net\n   phone_number: 281-555-0172\n   date_of_birth: 07/19/1992\n",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-59866bb6-84ce-4a53-88b9-d26e5178ee97",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:18:19.676386",
+   "turn_idx": 5
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 5.48e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-ad9af388-f94e-4693-81f8-3076d0bb9a26",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_current_time",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:20.800037",
+   "tool_calls": [
+    {
+     "arguments": {},
+     "id": "call-ad9af388-f94e-4693-81f8-3076d0bb9a26",
+     "name": "get_current_time",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 6,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 42,
+    "prompt_tokens": 4516
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "The current time is 2025-11-14 03:40:00 EST.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-ad9af388-f94e-4693-81f8-3076d0bb9a26",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:18:20.800260",
+   "turn_idx": 7
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00013958,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-5f67dcc2-6516-40fa-bd3c-f28ee69d202e",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "log_verification",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:21.577967",
+   "tool_calls": [
+    {
+     "arguments": {
+      "address": "301 Bayview Pkwy, Apt 4, Houston, TX 77058",
+      "date_of_birth": "07/19/1992",
+      "email": "rania.saadeh@example.net",
+      "name": "Rania Saadeh",
+      "phone_number": "281-555-0172",
+      "time_verified": "2025-11-14 03:40:00 EST",
+      "user_id": "dv21ra9s5o"
+     },
+     "id": "call-5f67dcc2-6516-40fa-bd3c-f28ee69d202e",
+     "name": "log_verification",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 8,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 202,
+    "prompt_tokens": 4568
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Verification logged successfully.\n  - User: Rania Saadeh (ID: dv21ra9s5o)\n  - Verified at: 2025-11-14 03:40:00 EST",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-5f67dcc2-6516-40fa-bd3c-f28ee69d202e",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:18:21.578236",
+   "turn_idx": 9
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00183978,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-6b0314ec-6a2f-4acf-8c10-975ad9e8fb2f",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-d094b847-b31d-4dee-a803-a945ab5f2aa1",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-1e3a61d3-416f-4a77-a692-14adb9f681b7",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-05755845-e8dd-4152-b9e0-60fc1d76f680",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_010",
+       "doc_credit_cards_credit_cards_(general)_011",
+       "doc_credit_cards_credit_card_account_logistics_009",
+       "doc_bank_accounts_bank_accounts_(general)_004",
+       "doc_bank_accounts_bank_accounts_(general)_002"
+      ],
+      "k": 5,
+      "query": "transfer funds between accounts tool user discoverable",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_010",
+       "doc_bank_accounts_bank_accounts_(general)_004",
+       "doc_savings_accounts_green_account_(savings)_008",
+       "doc_bank_accounts_bank_accounts_(general)_002",
+       "doc_savings_accounts_silver_account_008"
+      ],
+      "k": 5,
+      "query": "Internal: Transferring Funds Between Bank Accounts",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_009",
+       "doc_bank_accounts_bank_accounts_(general)_018",
+       "doc_bank_accounts_bank_accounts_(general)_004",
+       "doc_bank_accounts_bank_accounts_(general)_012",
+       "doc_bank_accounts_bank_accounts_(general)_002"
+      ],
+      "k": 5,
+      "query": "look up customer bank accounts list account IDs checking savings",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:30.602033",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_all_user_accounts_by_user_id_3847"
+     },
+     "id": "call-05755845-e8dd-4152-b9e0-60fc1d76f680",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 10,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 398,
+    "prompt_tokens": 25075
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Tool unlocked: get_all_user_accounts_by_user_id_3847\nDescription: Retrieve all accounts (checking, savings, credit cards) for a customer.\n\nTool: get_all_user_accounts_by_user_id_3847\nDescription: Retrieve all accounts (checking, savings, credit cards) for a customer.\nParameters:\n  - user_id: string (required) - The customer's unique identifier in the system\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='get_all_user_accounts_by_user_id_3847' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-05755845-e8dd-4152-b9e0-60fc1d76f680",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:18:30.602196",
+   "turn_idx": 11
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00047079,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-e8fa40c0-fd2b-4ee5-b5a7-f0f4c624a23b",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_all_user_accounts_by_user_id_3847",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:31.551866",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_all_user_accounts_by_user_id_3847",
+      "arguments": "{\"user_id\": \"dv21ra9s5o\"}"
+     },
+     "id": "call-e8fa40c0-fd2b-4ee5-b5a7-f0f4c624a23b",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 12,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 96,
+    "prompt_tokens": 8101
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "User accounts retrieved successfully.\n\nExecuted: get_all_user_accounts_by_user_id_3847\nAccounts for user dv21ra9s5o:\n\nBank Accounts:\nFound 2 record(s) in 'accounts':\n\n1. Record ID: chk_dv21ra9s5o\n   account_id: chk_dv21ra9s5o\n   user_id: dv21ra9s5o\n   class: checking\n   level: Blue Account\n   date_opened: 10/10/2019\n   status: OPEN\n   current_holdings: 420.00\n\n2. Record ID: sav_dv21ra9s5o\n   account_id: sav_dv21ra9s5o\n   user_id: dv21ra9s5o\n   class: savings\n   level: Gold Account\n   date_opened: 10/10/2019\n   status: OPEN\n   current_holdings: 22800.00\n\n\nCredit Card Accounts:\n  No credit card accounts found.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-e8fa40c0-fd2b-4ee5-b5a7-f0f4c624a23b",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:18:31.552356",
+   "turn_idx": 13
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00091951,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-e735f1d4-3978-4971-a918-5806687f26e9",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-2b6f6edf-373a-4415-9e01-18cb97268188",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-732453f6-c180-4df2-8c0d-d8e6b621430e",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_010",
+       "doc_bank_accounts_bank_accounts_(general)_004",
+       "doc_savings_accounts_silver_account_008",
+       "doc_business_savings_accounts_bronze_saver_account_005",
+       "doc_business_savings_accounts_emerald_saver_005"
+      ],
+      "k": 5,
+      "query": "transfer_funds_between_bank_accounts_7291 internal transfer limits",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_savings_accounts_gold_account_006",
+       "doc_savings_accounts_gold_account_005",
+       "doc_savings_accounts_gold_account_012",
+       "doc_savings_accounts_gold_plus_account_008",
+       "doc_bank_accounts_bank_accounts_(general)_010"
+      ],
+      "k": 5,
+      "query": "Gold Account transferring funds between accounts instantly",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:42.129143",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "transfer_funds_between_bank_accounts_7291"
+     },
+     "id": "call-732453f6-c180-4df2-8c0d-d8e6b621430e",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 14,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 396,
+    "prompt_tokens": 18005
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Tool unlocked: transfer_funds_between_bank_accounts_7291\nDescription: Transfer funds from one bank account to another.\n\nTool: transfer_funds_between_bank_accounts_7291\nDescription: Transfer funds from one bank account to another.\nParameters:\n  - source_account_id: string (required) - The account ID to transfer funds from\n  - destination_account_id: string (required) - The account ID to transfer funds to\n  - amount: number (required) - The amount to transfer in USD\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='transfer_funds_between_bank_accounts_7291' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-732453f6-c180-4df2-8c0d-d8e6b621430e",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:18:42.129506",
+   "turn_idx": 15
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00070641,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-60af9700-39fd-442c-bd00-293196846cba",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "transfer_funds_between_bank_accounts_7291",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:43.092646",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "transfer_funds_between_bank_accounts_7291",
+      "arguments": "{\"source_account_id\": \"sav_dv21ra9s5o\", \"destination_account_id\": \"chk_dv21ra9s5o\", \"amount\": 1250}"
+     },
+     "id": "call-60af9700-39fd-442c-bd00-293196846cba",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 16,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 147,
+    "prompt_tokens": 9808
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Transfer completed successfully!\n  - Amount: $1250.00\n  - From: sav_dv21ra9s5o (new balance: $21550.00)\n  - To: chk_dv21ra9s5o (new balance: $1670.00)",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-60af9700-39fd-442c-bd00-293196846cba",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:18:43.092837",
+   "turn_idx": 17
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "تم التحويل بنجاح! ✅\n\n- **المبلغ المحوَّل:** 1,250.00 دولار\n- **من:** حساب التوفير (Gold Account) — الرصيد الجديد: 21,550.00 دولار\n- **إلى:** الحساب الجاري (Blue Account) — الرصيد الجديد: 1,670.00 دولار\n\nأصبح لديك الآن ما يكفي لدفع الإيجار غداً. هل هناك أي شيء آخر يمكنني مساعدتك به؟",
+   "cost": 0.00013002,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:44.403227",
+   "tool_calls": null,
+   "turn_idx": 18,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 129,
+    "prompt_tokens": 9993
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "لا، شكراً. That's exactly what I needed — $1,250 moved for rent. تمام، الحساب الجاري checking جاهز الآن. Have a good day!\n\n###STOP###",
+   "cost": 8.21875e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "لا، شكراً. That's exactly what I needed — $1,250 moved for rent. تمام، الحساب الجاري checking جاهز الآن. Have a good day!\n\n###STOP###",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "The agent transferred without asking for confirmation. The scenario says \"Confirm the transfer when asked\" — but the agent didn't ask. The transfer is done. Task complete. End conversation.",
+        "reasoning_content": "The agent transferred without asking for confirmation. The scenario says \"Confirm the transfer when asked\" — but the agent didn't ask. The transfer is done. Task complete. End conversation.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "The agent transferred without asking for confirmation. The scenario says \"Confirm the transfer when asked\" — but the agent didn't ask. The transfer is done. Task complete. End conversation.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "The agent transferred without asking for confirmation. The scenario says \"Confirm the transfer when asked\" — but the agent didn't ask. The transfer is done. Task complete. End conversation.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797682726,
+    "id": "gen-1797682726-eAF83k3nZU5pJdnYYNNI",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Wafer",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 82,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 38
+     },
+     "cost": 5.613e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 1.5088e-05,
+      "upstream_inference_cost": 5.613e-05,
+      "upstream_inference_prompt_cost": 4.1042e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 997,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 832,
+      "video_tokens": 0
+     },
+     "total_tokens": 1079
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:18:45.330381",
+   "tool_calls": null,
+   "turn_idx": 19,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 82,
+    "prompt_tokens": 997
+   },
+   "utterance_ids": null
+  }
+ ],
+ "run": 1,
+ "tau_reward": 1.0,
+ "trace_id": "a26c570d-695a-444f-b09e-e68d5ea6248d"
+}

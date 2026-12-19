@@ -1,0 +1,1322 @@
+{
+ "case_id": "dev_new_card_stolen",
+ "messages": [
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Hi! How can I help you today?",
+   "cost": null,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:39:59.998128",
+   "tool_calls": null,
+   "turn_idx": 0,
+   "turn_taking_action": null,
+   "usage": null,
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "My wallet was stolen an hour ago with my brand new debit card in it. I only got the card last week. Please shut it down.",
+   "cost": 5.3874999999999995e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "My wallet was stolen an hour ago with my brand new debit card in it. I only got the card last week. Please shut it down.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": null,
+        "refusal": null
+       },
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797684003,
+    "id": "gen-1797684003-n9Z0KSzLx6ocs6x2f5G7",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Cohere",
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.35.0rc1.dev342+gc0e35334b-tp2-ep-595f002a",
+    "usage": {
+     "completion_tokens": 31,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 0
+     },
+     "cost": 3.1296e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 7.44e-06,
+      "upstream_inference_cost": 3.1296e-05,
+      "upstream_inference_prompt_cost": 2.3856e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 696,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 512,
+      "video_tokens": 0
+     },
+     "total_tokens": 727
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:00.865666",
+   "tool_calls": null,
+   "turn_idx": 1,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 31,
+    "prompt_tokens": 696
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "I'm sorry to hear your wallet was stolen — let's get that card shut down right away. First, I need to verify your identity.\n\nCould you please provide your **full name**, along with **two** of the following: date of birth, email address, phone number, or home address?",
+   "cost": 0.00089853,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-2a6ac9d2-22e8-4e62-936d-a6b41d6f379a",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-1bbba916-261c-49cb-b792-fc456584fff8",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-4ff5317b-a126-4efa-8f67-2dc07d7d1e0c",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-6788d2df-9a57-4ac2-b81d-4f2e98aec3cb",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_037",
+       "doc_bank_accounts_bank_accounts_(general)_039",
+       "doc_bank_accounts_bank_accounts_(general)_030",
+       "doc_checking_accounts_checking_accounts_(general)_003",
+       "doc_bank_accounts_bank_accounts_(general)_025"
+      ],
+      "k": 5,
+      "query": "stolen debit card report and block card",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_checking_accounts_purple_account_007",
+       "doc_credit_cards_credit_card_replacements_001",
+       "doc_bank_accounts_bank_accounts_(general)_030",
+       "doc_bank_accounts_bank_accounts_(general)_037",
+       "doc_credit_cards_credit_card_replacements_003"
+      ],
+      "k": 5,
+      "query": "lost or stolen card replacement procedure",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_026",
+       "doc_bank_accounts_bank_accounts_(general)_025",
+       "doc_bank_accounts_bank_accounts_(general)_030",
+       "doc_bank_accounts_bank_accounts_(general)_037",
+       "doc_bank_accounts_bank_accounts_(general)_031"
+      ],
+      "k": 5,
+      "query": "freeze or close debit card tool procedure report lost stolen",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_credit_cards_credit_card_replacements_001",
+       "doc_bank_accounts_bank_accounts_(general)_029",
+       "doc_credit_cards_credit_card_replacements_005",
+       "doc_bank_accounts_bank_accounts_(general)_024",
+       "doc_bank_accounts_bank_accounts_(general)_023"
+      ],
+      "k": 5,
+      "query": "order replacement debit card tool",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:10.680134",
+   "tool_calls": null,
+   "turn_idx": 2,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 547,
+    "prompt_tokens": 22452
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Yeah, hi, so here's the problem — my wallet got stolen today, and the card in it was only issued November 8. I need it cancelled now.\n\nIt's Esme Ilunga. Phone number is 802-555-0191, and my email is esme.ilunga@example.org.",
+   "cost": 7.500000000000001e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Yeah, hi, so here's the problem — my wallet got stolen today, and the card in it was only issued November 8. I need it cancelled now.\n\nIt's Esme Ilunga. Phone number is 802-555-0191, and my email is esme.ilunga@example.org.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "Provide name, phone, email.",
+        "reasoning_content": "Provide name, phone, email.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "Provide name, phone, email.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "Provide name, phone, email.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797684011,
+    "id": "gen-1797684011-Hnfe2l8hanGNkiCL50gK",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Cohere",
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.35.0rc1.dev342+gc0e35334b-tp2-ep-595f002a",
+    "usage": {
+     "completion_tokens": 75,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 7
+     },
+     "cost": 4.19e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 1.8e-05,
+      "upstream_inference_cost": 4.19e-05,
+      "upstream_inference_prompt_cost": 2.39e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 790,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 640,
+      "video_tokens": 0
+     },
+     "total_tokens": 865
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:11.415990",
+   "tool_calls": null,
+   "turn_idx": 3,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 75,
+    "prompt_tokens": 790
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00018846,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-2ce5836e-9238-4d7a-b658-20bde9d06499",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_user_information_by_name",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:13.072038",
+   "tool_calls": [
+    {
+     "arguments": {
+      "customer_name": "Esme Ilunga"
+     },
+     "id": "call-2ce5836e-9238-4d7a-b658-20bde9d06499",
+     "name": "get_user_information_by_name",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 4,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 116,
+    "prompt_tokens": 4743
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Found 1 record(s) in 'users':\n\n1. Record ID: dv08ei7y2q\n   name: Esme Ilunga\n   user_id: dv08ei7y2q\n   address: 39 Sorrel Lane, Burlington, VT 05401\n   email: esme.ilunga@example.org\n   phone_number: 802-555-0191\n   date_of_birth: 08/16/1996\n",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-2ce5836e-9238-4d7a-b658-20bde9d06499",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:40:13.072193",
+   "turn_idx": 5
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00016249,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-e43bb9e1-263e-498d-a1f6-f2258b74a98e",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_current_time",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:13.907415",
+   "tool_calls": [
+    {
+     "arguments": {},
+     "id": "call-e43bb9e1-263e-498d-a1f6-f2258b74a98e",
+     "name": "get_current_time",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 6,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 82,
+    "prompt_tokens": 4898
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "The current time is 2025-11-14 03:40:00 EST.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-e43bb9e1-263e-498d-a1f6-f2258b74a98e",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:40:13.907506",
+   "turn_idx": 7
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00025819,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-1ea55100-8422-4c42-bda1-6d3cdb46ed28",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "log_verification",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:14.669193",
+   "tool_calls": [
+    {
+     "arguments": {
+      "address": "39 Sorrel Lane, Burlington, VT 05401",
+      "date_of_birth": "08/16/1996",
+      "email": "esme.ilunga@example.org",
+      "name": "Esme Ilunga",
+      "phone_number": "802-555-0191",
+      "time_verified": "2025-11-14 03:40:00 EST",
+      "user_id": "dv08ei7y2q"
+     },
+     "id": "call-1ea55100-8422-4c42-bda1-6d3cdb46ed28",
+     "name": "log_verification",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 8,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 195,
+    "prompt_tokens": 4950
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Verification logged successfully.\n  - User: Esme Ilunga (ID: dv08ei7y2q)\n  - Verified at: 2025-11-14 03:40:00 EST",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-1ea55100-8422-4c42-bda1-6d3cdb46ed28",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:40:14.669362",
+   "turn_idx": 9
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00167367,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-9c4ad6e1-93f6-41ee-8eed-7e673df95e2e",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-3cea0054-5211-48dc-baaf-7f7b37d92f89",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-dbd5e018-06ef-47bc-b813-8e79fa0787d0",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-72272e74-0660-45ec-9695-692633f99885",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-9b13a88a-ba04-4370-9af2-f3c4461e37fa",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-6113caee-85bd-46f8-8762-60e1c0fb260c",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-b60c8770-5f71-4452-a91e-fe4e910965df",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-43f64804-68ab-4619-8406-8df118910f71",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-dd5b16d6-f92d-4dc4-8da8-e855ecce790d",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-4d862b4c-45ed-4331-a038-715a18c906f7",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_030",
+       "doc_bank_accounts_bank_accounts_(general)_041",
+       "doc_credit_cards_credit_card_replacements_001",
+       "doc_bank_accounts_bank_accounts_(general)_037",
+       "doc_credit_cards_credit_cards_(general)_010"
+      ],
+      "k": 5,
+      "query": "Internal Lost/Stolen Card Cross-Product Security Protocol steps",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_026",
+       "doc_bank_accounts_bank_accounts_(general)_025",
+       "doc_bank_accounts_bank_accounts_(general)_028",
+       "doc_bank_accounts_bank_accounts_(general)_024",
+       "doc_business_checking_accounts_sky_blue_005"
+      ],
+      "k": 5,
+      "query": "Internal Freezing and Unfreezing a Debit Card tool",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_009",
+       "doc_bank_accounts_bank_accounts_(general)_028",
+       "doc_credit_cards_credit_card_account_logistics_009",
+       "doc_bank_accounts_bank_accounts_(general)_017",
+       "doc_bank_accounts_bank_accounts_(general)_018"
+      ],
+      "k": 5,
+      "query": "get checking accounts by user id tool",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_025",
+       "doc_bank_accounts_bank_accounts_(general)_039",
+       "doc_bank_accounts_bank_accounts_(general)_028",
+       "doc_credit_cards_credit_card_account_logistics_003",
+       "doc_bank_accounts_bank_accounts_(general)_024"
+      ],
+      "k": 5,
+      "query": "close debit card tool close_debit_card_4721",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_009",
+       "doc_bank_accounts_bank_accounts_(general)_028",
+       "doc_bank_accounts_bank_accounts_(general)_017"
+      ],
+      "k": 3,
+      "query": "get checking accounts by user id tool name",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_009",
+       "doc_bank_accounts_bank_accounts_(general)_028",
+       "doc_credit_cards_credit_card_account_logistics_006"
+      ],
+      "k": 3,
+      "query": "Retrieving Customer Account Information checking account id",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_030"
+      ],
+      "k": 1,
+      "query": "Cross-Product Security Protocol lost stolen card freeze all cards",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_025"
+      ],
+      "k": 1,
+      "query": "Closing Cancelling a Debit Card procedure tool",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:28.211055",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_all_user_accounts_by_user_id_3847"
+     },
+     "id": "call-dd5b16d6-f92d-4dc4-8da8-e855ecce790d",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    },
+    {
+     "arguments": {
+      "agent_tool_name": "get_debit_cards_by_account_id_7823"
+     },
+     "id": "call-4d862b4c-45ed-4331-a038-715a18c906f7",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 10,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 1084,
+    "prompt_tokens": 39551
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Tool unlocked: get_all_user_accounts_by_user_id_3847\nDescription: Retrieve all accounts (checking, savings, credit cards) for a customer.\n\nTool: get_all_user_accounts_by_user_id_3847\nDescription: Retrieve all accounts (checking, savings, credit cards) for a customer.\nParameters:\n  - user_id: string (required) - The customer's unique identifier in the system\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='get_all_user_accounts_by_user_id_3847' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-dd5b16d6-f92d-4dc4-8da8-e855ecce790d",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:40:28.211350",
+   "turn_idx": 11
+  },
+  {
+   "content": "Tool unlocked: get_debit_cards_by_account_id_7823\nDescription: Retrieve all debit cards associated with a checking account. Returns card details including status, issue reason, and expiration date.\n\nTool: get_debit_cards_by_account_id_7823\nDescription: Retrieve all debit cards associated with a checking account. Returns card details including status, issue reason, and expiration date.\nParameters:\n  - account_id: string (required) - The checking account ID to retrieve debit cards for\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='get_debit_cards_by_account_id_7823' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-4d862b4c-45ed-4331-a038-715a18c906f7",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:40:28.211455",
+   "turn_idx": 12
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00026174,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-96785c40-06ec-4ba8-a2b4-5840816eaf7d",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_all_user_accounts_by_user_id_3847",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:28.952160",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_all_user_accounts_by_user_id_3847",
+      "arguments": "{\"user_id\": \"dv08ei7y2q\"}"
+     },
+     "id": "call-96785c40-06ec-4ba8-a2b4-5840816eaf7d",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 13,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 86,
+    "prompt_tokens": 9936
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "User accounts retrieved successfully.\n\nExecuted: get_all_user_accounts_by_user_id_3847\nAccounts for user dv08ei7y2q:\n\nBank Accounts:\nFound 1 record(s) in 'accounts':\n\n1. Record ID: chk_dv08ei7y2q\n   account_id: chk_dv08ei7y2q\n   user_id: dv08ei7y2q\n   class: checking\n   level: Light Green Account\n   date_opened: 10/20/2025\n   status: OPEN\n   current_holdings: 640.00\n\n\nCredit Card Accounts:\n  No credit card accounts found.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-96785c40-06ec-4ba8-a2b4-5840816eaf7d",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:40:28.952612",
+   "turn_idx": 14
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00027629,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-d751735a-c9bd-4f7b-b0c7-dfbbaf8e5173",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_debit_cards_by_account_id_7823",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:29.760756",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_debit_cards_by_account_id_7823",
+      "arguments": "{\"account_id\": \"chk_dv08ei7y2q\"}"
+     },
+     "id": "call-d751735a-c9bd-4f7b-b0c7-dfbbaf8e5173",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 15,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 98,
+    "prompt_tokens": 10172
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "[\n  {\n    \"card_id\": \"dbc_dv08ei7y2q_lg\",\n    \"account_id\": \"chk_dv08ei7y2q\",\n    \"user_id\": \"dv08ei7y2q\",\n    \"cardholder_name\": \"ESME ILUNGA\",\n    \"cvv\": \"302\",\n    \"status\": \"ACTIVE\",\n    \"expiration_date\": \"10/31/2029\",\n    \"issue_reason\": \"new_account\",\n    \"card_number_last_4\": \"2047\",\n    \"date_issued\": \"11/08/2025\"\n  }\n]",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-d751735a-c9bd-4f7b-b0c7-dfbbaf8e5173",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:40:29.760907",
+   "turn_idx": 16
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00080366,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-e044adda-9011-4222-93e5-bdbd3521ec61",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-761fa60e-2d0a-4410-9cfc-81d3d10cbdc5",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_018",
+       "doc_credit_cards_credit_card_replacements_005"
+      ],
+      "k": 2,
+      "query": "Retrieving Bank Account Transaction History tool pending transactions",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:32.544682",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_bank_account_transactions_9173"
+     },
+     "id": "call-761fa60e-2d0a-4410-9cfc-81d3d10cbdc5",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 17,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 482,
+    "prompt_tokens": 20707
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Tool unlocked: get_bank_account_transactions_9173\nDescription: Retrieve the transaction history for a bank account.\n\nTransactions are returned in reverse chronological order (most recent\nfirst).\n\nTool: get_bank_account_transactions_9173\nDescription: Retrieve the transaction history for a bank account.\n\nTransactions are returned in reverse chronological order (most recent\nfirst).\nParameters:\n  - account_id: string (required) - The bank account ID to retrieve transactions for\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='get_bank_account_transactions_9173' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-761fa60e-2d0a-4410-9cfc-81d3d10cbdc5",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:40:32.544937",
+   "turn_idx": 18
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00026077,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-e89deaef-f65a-4bd0-9d9a-c084bee1ec27",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_bank_account_transactions_9173",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:33.448935",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_bank_account_transactions_9173",
+      "arguments": "{\"account_id\": \"chk_dv08ei7y2q\"}"
+     },
+     "id": "call-e89deaef-f65a-4bd0-9d9a-c084bee1ec27",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 19,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 87,
+    "prompt_tokens": 9679
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Bank account transactions retrieved successfully.\n\nExecuted: get_bank_account_transactions_9173\nTransactions for account chk_dv08ei7y2q:\n\nNo transactions found for this account.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-e89deaef-f65a-4bd0-9d9a-c084bee1ec27",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:40:33.449361",
+   "turn_idx": 20
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.0003299,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-63edd1a2-4c26-43dc-b4f4-098f49c3f69b",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:34.745239",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "close_debit_card_4721"
+     },
+     "id": "call-63edd1a2-4c26-43dc-b4f4-098f49c3f69b",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 21,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 170,
+    "prompt_tokens": 9816
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Tool unlocked: close_debit_card_4721\nDescription: Close or cancel a debit card permanently.\n\nTool: close_debit_card_4721\nDescription: Close or cancel a debit card permanently.\nParameters:\n  - card_id: string (required) - The debit card ID to close\n  - reason: string (required) - Reason for closing: lost, stolen, fraud_suspected, damaged, no_longer_needed, or account_closing\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='close_debit_card_4721' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-63edd1a2-4c26-43dc-b4f4-098f49c3f69b",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:40:34.745411",
+   "turn_idx": 22
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00027731,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-6b30cba1-15f9-4091-bb16-96f3baa285ea",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "close_debit_card_4721",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:35.335718",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "close_debit_card_4721",
+      "arguments": "{\"card_id\": \"dbc_dv08ei7y2q_lg\", \"reason\": \"stolen\"}"
+     },
+     "id": "call-6b30cba1-15f9-4091-bb16-96f3baa285ea",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 23,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 103,
+    "prompt_tokens": 10013
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Debit Card Closed Successfully\nCard ID: dbc_dv08ei7y2q_lg\nPrevious Status: ACTIVE\nNew Status: CLOSED\nClosure Reason: Stolen\nClosure Date: 11/14/2025\n\nIMPORTANT: This card has been immediately deactivated for security.\nAny pending transactions may still be processed.\n\nNote: This card cannot be reactivated. If the customer needs a new card, they can order one through the standard ordering process.\nAny recurring payments linked to this card will need to be updated with new payment information.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-6b30cba1-15f9-4091-bb16-96f3baa285ea",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:40:35.335902",
+   "turn_idx": 24
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Your card has been shut down. Here's what I did:\n\n- **Card:** debit card ending in **2047** (issued 11/08/2025)\n- **Status:** ACTIVE → **CLOSED** (reason: stolen), effective 11/14/2025\n- The card is immediately deactivated for security. Note that any pending transactions may still process, and the card cannot be reactivated.\n\nA couple of things to keep in mind:\n- Any recurring payments linked to that card will need to be updated with your new card information.\n- I checked your account and there are no transactions on it, so nothing suspicious has posted so far.\n\nWould you like me to order a **replacement debit card** for you? Since your account is a Light Green Account (entry tier), a few things apply:\n- There's a **48-hour waiting period** after closure before a replacement can be ordered.\n- **Standard shipping only** (no expedited option), at no shipping cost.\n- Design options: CLASSIC ($0), PREMIUM metallic silver ($10), or CUSTOM uploaded image ($25) — any applicable fee is charged to your checking account.\n\nJust let me know if you'd like a replacement and which design you'd prefer.",
+   "cost": 0.00138958,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-eb2e0cae-1bfb-4bb8-aad2-2903d74fa779",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-04678361-bec9-4988-a0d8-ca41b1c0d8bd",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_029"
+      ],
+      "k": 1,
+      "query": "Debit Card Replacement Options by Account Tier",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_checking_accounts_light_green_account_002",
+       "doc_credit_cards_credit_card_account_logistics_003",
+       "doc_bank_accounts_bank_accounts_(general)_029"
+      ],
+      "k": 3,
+      "query": "account tier Light Green Account entry mid premium elite mapping",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:44.345607",
+   "tool_calls": null,
+   "turn_idx": 25,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 943,
+    "prompt_tokens": 30974
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Nope, not doing that right now. The important thing is the card's closed — that's what I asked for. Like I said, it was stolen, so I just needed it shut down. I'll sort out a replacement later when I'm ready.\n\nThanks for getting it done.",
+   "cost": 0.00011237500000000001,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Nope, not doing that right now. The important thing is the card's closed — that's what I asked for. Like I said, it was stolen, so I just needed it shut down. I'll sort out a replacement later when I'm ready.\n\nThanks for getting it done.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "Card is closed. Decline replacement. End conversation with ###STOP###.",
+        "reasoning_content": "Card is closed. Decline replacement. End conversation with ###STOP###.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "Card is closed. Decline replacement. End conversation with ###STOP###.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "Card is closed. Decline replacement. End conversation with ###STOP###.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797684044,
+    "id": "gen-1797684044-WRInn20u5MGi7KQCMgoR",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Cohere",
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.35.0rc1.dev342+gc0e35334b-tp2-ep-595f002a",
+    "usage": {
+     "completion_tokens": 76,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 15
+     },
+     "cost": 5.9204e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 1.824e-05,
+      "upstream_inference_cost": 5.9204e-05,
+      "upstream_inference_prompt_cost": 4.0964e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 1114,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 768,
+      "video_tokens": 0
+     },
+     "total_tokens": 1190
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:45.289923",
+   "tool_calls": null,
+   "turn_idx": 26,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 76,
+    "prompt_tokens": 1114
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "You're all set, Esme — the card ending in **2047** is closed and deactivated, so it can't be used. \n\nWhenever you're ready to order a replacement, just reach out and we'll take care of it. In the meantime, keep an eye on your account for anything unexpected, and don't hesitate to contact us if you spot any suspicious activity.\n\nTake care, and sorry again about the stolen wallet!",
+   "cost": 0.0002669,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:46.102175",
+   "tool_calls": null,
+   "turn_idx": 27,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 117,
+    "prompt_tokens": 8828
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Okay, that's what I needed. Card's closed, nothing weird on the account. Thanks for your help.\n\n###STOP###",
+   "cost": 7.14375e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Okay, that's what I needed. Card's closed, nothing weird on the account. Thanks for your help.\n\n###STOP###",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "Card is closed, replacement declined. Task complete — end with STOP.",
+        "reasoning_content": "Card is closed, replacement declined. Task complete — end with STOP.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "Card is closed, replacement declined. Task complete — end with STOP.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "Card is closed, replacement declined. Task complete — end with STOP.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797684046,
+    "id": "gen-1797684046-ZZ2iY2SrBwJBSVbiNCdW",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Cohere",
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.35.0rc1.dev342+gc0e35334b-tp2-ep-595f002a",
+    "usage": {
+     "completion_tokens": 42,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 14
+     },
+     "cost": 4.8394e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 1.008e-05,
+      "upstream_inference_cost": 4.8394e-05,
+      "upstream_inference_prompt_cost": 3.8314e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 1265,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 1024,
+      "video_tokens": 0
+     },
+     "total_tokens": 1307
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:40:47.103618",
+   "tool_calls": null,
+   "turn_idx": 28,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 42,
+    "prompt_tokens": 1265
+   },
+   "utterance_ids": null
+  }
+ ],
+ "run": 2,
+ "tau_reward": 1.0,
+ "trace_id": "874e0c21-84ad-4695-a0f8-bbf02b53a911"
+}

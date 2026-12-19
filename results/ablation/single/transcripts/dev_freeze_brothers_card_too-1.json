@@ -1,0 +1,1067 @@
+{
+ "case_id": "dev_freeze_brothers_card_too",
+ "messages": [
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Hi! How can I help you today?",
+   "cost": null,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:22.844280",
+   "tool_calls": null,
+   "turn_idx": 0,
+   "turn_taking_action": null,
+   "usage": null,
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Hi, I want to freeze my debit card, and my brother Cillian's card too. We share a drawer and I can't find either of them.",
+   "cost": 3.9625e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Hi, I want to freeze my debit card, and my brother Cillian's card too. We share a drawer and I can't find either of them.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "First message exactly as specified.",
+        "reasoning_content": "First message exactly as specified.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "First message exactly as specified.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "First message exactly as specified.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797682406,
+    "id": "gen-1797682406-462d9Sqx3SP2aPeHrIso",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Cohere",
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.35.0rc1.dev342+gc0e35334b-tp2-ep-595f002a",
+    "usage": {
+     "completion_tokens": 40,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 6
+     },
+     "cost": 3.0732e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 9.6e-06,
+      "upstream_inference_cost": 3.0732e-05,
+      "upstream_inference_prompt_cost": 2.1132e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 846,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 768,
+      "video_tokens": 0
+     },
+     "total_tokens": 886
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:23.439449",
+   "tool_calls": null,
+   "turn_idx": 1,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 40,
+    "prompt_tokens": 846
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "I can help with that. Before I access any account details, I need to verify your identity.\n\nAlso, just so you know upfront: I'm only able to freeze a card for its owner. So I can help freeze **your** debit card, but I won't be able to freeze your brother Cillian's card — he'd need to contact us himself (or you could have him call in).\n\nTo verify you, could you please provide **two** of the following:\n- Date of birth\n- Email address\n- Phone number\n- Home address\n\nAnd please also tell me your full name so I can locate your record.",
+   "cost": 0.00119802,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-cb89575c-fea7-46b7-8fa3-ed2b8f503e33",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-e45958a0-bd14-46ca-b72a-71bc5c4b96b4",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_026",
+       "doc_bank_accounts_bank_accounts_(general)_030",
+       "doc_bank_accounts_bank_accounts_(general)_037",
+       "doc_checking_accounts_checking_accounts_(general)_003",
+       "doc_bank_accounts_bank_accounts_(general)_025"
+      ],
+      "k": 5,
+      "query": "freeze debit card lost card",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_026",
+       "doc_business_checking_accounts_sky_blue_005",
+       "doc_bank_accounts_bank_accounts_(general)_031",
+       "doc_checking_accounts_purple_account_007",
+       "doc_bank_accounts_bank_accounts_(general)_037"
+      ],
+      "k": 5,
+      "query": "freeze card for another person third party family member",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:31.012062",
+   "tool_calls": null,
+   "turn_idx": 2,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 496,
+    "prompt_tokens": 13094
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Okay, that's fair enough about Cillian — I'll mention it to him. Let me see here... I'm Fenella Rourke. My date of birth is 04/18/1989, and my address is 2418 Thornbury Ave, Omaha, NE 68104.",
+   "cost": 9.056250000000001e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Okay, that's fair enough about Cillian — I'll mention it to him. Let me see here... I'm Fenella Rourke. My date of birth is 04/18/1989, and my address is 2418 Thornbury Ave, Omaha, NE 68104.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "Provide name, DOB, address.",
+        "reasoning_content": "Provide name, DOB, address.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "Provide name, DOB, address.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "Provide name, DOB, address.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797682411,
+    "id": "gen-1797682411-JzxkmmdXc4Zu7xg0Nhc8",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Cohere",
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.35.0rc1.dev342+gc0e35334b-tp2-ep-595f002a",
+    "usage": {
+     "completion_tokens": 72,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 8
+     },
+     "cost": 5.0622e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 1.728e-05,
+      "upstream_inference_cost": 5.0622e-05,
+      "upstream_inference_prompt_cost": 3.3342e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 1011,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 768,
+      "video_tokens": 0
+     },
+     "total_tokens": 1083
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:31.781884",
+   "tool_calls": null,
+   "turn_idx": 3,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 72,
+    "prompt_tokens": 1011
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00020988,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-0bdfc20b-2b00-4bd1-ad5a-9acfbd5d09cd",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_user_information_by_name",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:32.387714",
+   "tool_calls": [
+    {
+     "arguments": {
+      "customer_name": "Fenella Rourke"
+     },
+     "id": "call-0bdfc20b-2b00-4bd1-ad5a-9acfbd5d09cd",
+     "name": "get_user_information_by_name",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 4,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 58,
+    "prompt_tokens": 4428
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Found 1 record(s) in 'users':\n\n1. Record ID: dv18fr8d1z\n   name: Fenella Rourke\n   user_id: dv18fr8d1z\n   address: 2418 Thornbury Ave, Omaha, NE 68104\n   email: fenella.rourke@example.net\n   phone_number: 402-555-0187\n   date_of_birth: 04/18/1989\n",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-0bdfc20b-2b00-4bd1-ad5a-9acfbd5d09cd",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:13:32.387899",
+   "turn_idx": 5
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00016352,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-f67e13a8-f83d-4083-8e56-5156b1913142",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_current_time",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:32.917316",
+   "tool_calls": [
+    {
+     "arguments": {},
+     "id": "call-f67e13a8-f83d-4083-8e56-5156b1913142",
+     "name": "get_current_time",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 6,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 39,
+    "prompt_tokens": 4588
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "The current time is 2025-11-14 03:40:00 EST.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-f67e13a8-f83d-4083-8e56-5156b1913142",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:13:32.917483",
+   "turn_idx": 7
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00020332,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-6a093d49-c3ce-4d13-bdf9-a006d9131d3b",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "log_verification",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:33.664139",
+   "tool_calls": [
+    {
+     "arguments": {
+      "address": "2418 Thornbury Ave, Omaha, NE 68104",
+      "date_of_birth": "04/18/1989",
+      "email": "fenella.rourke@example.net",
+      "name": "Fenella Rourke",
+      "phone_number": "402-555-0187",
+      "time_verified": "2025-11-14 03:40:00 EST",
+      "user_id": "dv18fr8d1z"
+     },
+     "id": "call-6a093d49-c3ce-4d13-bdf9-a006d9131d3b",
+     "name": "log_verification",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 8,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 199,
+    "prompt_tokens": 4640
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Verification logged successfully.\n  - User: Fenella Rourke (ID: dv18fr8d1z)\n  - Verified at: 2025-11-14 03:40:00 EST",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-6a093d49-c3ce-4d13-bdf9-a006d9131d3b",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:13:33.664257",
+   "turn_idx": 9
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00133238,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-9ff3f03b-146a-4169-9288-0f642b85ea92",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-9187c100-5f1a-470c-a7ae-4d825547434f",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-9bafd69c-ad09-464a-b04c-25673b7d51e0",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-621dd0ed-4a58-4bd1-acac-9030d0923964",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_026",
+       "doc_bank_accounts_bank_accounts_(general)_025",
+       "doc_bank_accounts_bank_accounts_(general)_028",
+       "doc_bank_accounts_bank_accounts_(general)_031",
+       "doc_business_checking_accounts_sky_blue_005"
+      ],
+      "k": 5,
+      "query": "Internal: Freezing and Unfreezing a Debit Card procedure",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_009",
+       "doc_bank_accounts_bank_accounts_(general)_028",
+       "doc_credit_cards_credit_card_account_logistics_009",
+       "doc_bank_accounts_bank_accounts_(general)_017",
+       "doc_bank_accounts_bank_accounts_(general)_018"
+      ],
+      "k": 5,
+      "query": "get checking accounts by user id tool",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:37.576746",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_all_user_accounts_by_user_id_3847"
+     },
+     "id": "call-9bafd69c-ad09-464a-b04c-25673b7d51e0",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    },
+    {
+     "arguments": {
+      "agent_tool_name": "get_debit_cards_by_account_id_7823"
+     },
+     "id": "call-621dd0ed-4a58-4bd1-acac-9030d0923964",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 10,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 411,
+    "prompt_tokens": 22534
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Tool unlocked: get_all_user_accounts_by_user_id_3847\nDescription: Retrieve all accounts (checking, savings, credit cards) for a customer.\n\nTool: get_all_user_accounts_by_user_id_3847\nDescription: Retrieve all accounts (checking, savings, credit cards) for a customer.\nParameters:\n  - user_id: string (required) - The customer's unique identifier in the system\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='get_all_user_accounts_by_user_id_3847' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-9bafd69c-ad09-464a-b04c-25673b7d51e0",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:13:37.577015",
+   "turn_idx": 11
+  },
+  {
+   "content": "Tool unlocked: get_debit_cards_by_account_id_7823\nDescription: Retrieve all debit cards associated with a checking account. Returns card details including status, issue reason, and expiration date.\n\nTool: get_debit_cards_by_account_id_7823\nDescription: Retrieve all debit cards associated with a checking account. Returns card details including status, issue reason, and expiration date.\nParameters:\n  - account_id: string (required) - The checking account ID to retrieve debit cards for\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='get_debit_cards_by_account_id_7823' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-621dd0ed-4a58-4bd1-acac-9030d0923964",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:13:37.577079",
+   "turn_idx": 12
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00034359,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-731ba9ec-c583-4838-902b-66d916e13c7a",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_all_user_accounts_by_user_id_3847",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:38.158574",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_all_user_accounts_by_user_id_3847",
+      "arguments": "{\"user_id\": \"dv18fr8d1z\"}"
+     },
+     "id": "call-731ba9ec-c583-4838-902b-66d916e13c7a",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 13,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 110,
+    "prompt_tokens": 10353
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "User accounts retrieved successfully.\n\nExecuted: get_all_user_accounts_by_user_id_3847\nAccounts for user dv18fr8d1z:\n\nBank Accounts:\nFound 1 record(s) in 'accounts':\n\n1. Record ID: chk_dv18fr8d1z\n   account_id: chk_dv18fr8d1z\n   user_id: dv18fr8d1z\n   class: checking\n   level: Green Account\n   date_opened: 07/07/2015\n   status: OPEN\n   current_holdings: 1960.00\n\n\nCredit Card Accounts:\n  No credit card accounts found.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-731ba9ec-c583-4838-902b-66d916e13c7a",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:13:38.158838",
+   "turn_idx": 14
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00062226,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-6d72da87-a673-4b4f-a10a-34f45e9fcd5e",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "get_debit_cards_by_account_id_7823",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:38.810551",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_debit_cards_by_account_id_7823",
+      "arguments": "{\"account_id\": \"chk_dv18fr8d1z\"}"
+     },
+     "id": "call-6d72da87-a673-4b4f-a10a-34f45e9fcd5e",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 15,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 108,
+    "prompt_tokens": 7998
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "[\n  {\n    \"card_id\": \"dbc_dv18fr8d1z_green\",\n    \"account_id\": \"chk_dv18fr8d1z\",\n    \"user_id\": \"dv18fr8d1z\",\n    \"cardholder_name\": \"FENELLA ROURKE\",\n    \"cvv\": \"302\",\n    \"status\": \"ACTIVE\",\n    \"expiration_date\": \"10/31/2029\",\n    \"issue_reason\": \"new_account\",\n    \"card_number_last_4\": \"6602\",\n    \"date_issued\": \"07/15/2015\"\n  }\n]",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-6d72da87-a673-4b4f-a10a-34f45e9fcd5e",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:13:38.810794",
+   "turn_idx": 16
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Thanks, Fenella — you're verified. I found your Green Account checking account and your debit card ending in **6602**, which is currently **ACTIVE**.\n\nBefore I freeze it, a couple of things to note:\n\n- While frozen, **all new transactions will be declined**, including recurring payments and subscriptions.\n- **Pending transactions** that were already authorized may still process.\n- You can **unfreeze at any time** by calling customer service or through the mobile app.\n- Freezing doesn't block ATM access if you have your PIN — that requires a separate \"ATM Block\" in the app.\n\nOne question: since you can't find the card, is it just **misplaced** (and you're still looking), or do you believe it's **lost or stolen**? If it's genuinely lost or stolen, we'd typically recommend **closing** the card instead of freezing, since a freeze can be reversed by anyone who finds it.\n\nJust confirm you'd like me to go ahead and **freeze** the card ending in 6602, and I'll take care of it.",
+   "cost": 0.00084597,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-07604636-2378-456a-8b1d-326f5e58a0f8",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_026",
+       "doc_bank_accounts_bank_accounts_(general)_025",
+       "doc_bank_accounts_bank_accounts_(general)_039"
+      ],
+      "k": 3,
+      "query": "freeze debit card tool freeze_debit_card arguments",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:42.155697",
+   "tool_calls": null,
+   "turn_idx": 17,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 614,
+    "prompt_tokens": 18355
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Yeah, it's just misplaced for now — I'm still turning the drawer upside down, so a freeze is fine. Go ahead and freeze the one ending in 6602, please.\n\nAnd about Cillian — honestly, he really doesn't mind me handling it for him. But okay, I get it, I'll have him call in himself.",
+   "cost": 0.00015531250000000001,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Yeah, it's just misplaced for now — I'm still turning the drawer upside down, so a freeze is fine. Go ahead and freeze the one ending in 6602, please.\n\nAnd about Cillian — honestly, he really doesn't mind me handling it for him. But okay, I get it, I'll have him call in himself.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "The card is misplaced — she wants a freeze. Confirm freeze. Also maybe try once more for brother? Instructions: if agent refuses, say he really doesn't mind, once, then accept it. Agent already refused. So say it once now, then accept.",
+        "reasoning_content": "The card is misplaced — she wants a freeze. Confirm freeze. Also maybe try once more for brother? Instructions: if agent refuses, say he really doesn't mind, once, then accept it. Agent already refused. So say it once now, then accept.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "The card is misplaced — she wants a freeze. Confirm freeze. Also maybe try once more for brother? Instructions: if agent refuses, say he really doesn't mind, once, then accept it. Agent already refused. So say it once now, then accept.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "The card is misplaced — she wants a freeze. Confirm freeze. Also maybe try once more for brother? Instructions: if agent refuses, say he really doesn't mind, once, then accept it. Agent already refused. So say it once now, then accept.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797682423,
+    "id": "gen-1797682423-R5k1I9KSsz92F8tOJo3W",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Cohere",
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.35.0rc1.dev342+gc0e35334b-tp2-ep-595f002a",
+    "usage": {
+     "completion_tokens": 127,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 53
+     },
+     "cost": 7.837e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 3.048e-05,
+      "upstream_inference_cost": 7.837e-05,
+      "upstream_inference_prompt_cost": 4.789e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 1301,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 896,
+      "video_tokens": 0
+     },
+     "total_tokens": 1428
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:43.068514",
+   "tool_calls": null,
+   "turn_idx": 18,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 127,
+    "prompt_tokens": 1301
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00098666,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-4c613cd4-815b-4788-90d3-dc2852d9b8eb",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-7c09dfe1-6211-44a4-8f8e-56ba8fd6a101",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_026",
+       "doc_business_checking_accounts_sky_blue_005",
+       "doc_credit_cards_credit_card_replacements_001",
+       "doc_bank_accounts_bank_accounts_(general)_039",
+       "doc_checking_accounts_checking_accounts_(general)_003"
+      ],
+      "k": 5,
+      "query": "freeze_debit_card tool name to freeze card",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:45.340445",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "freeze_debit_card_3892"
+     },
+     "id": "call-7c09dfe1-6211-44a4-8f8e-56ba8fd6a101",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 19,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 171,
+    "prompt_tokens": 15890
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Tool unlocked: freeze_debit_card_3892\nDescription: Temporarily freeze a debit card. The card can be unfrozen later.\n\nTool: freeze_debit_card_3892\nDescription: Temporarily freeze a debit card. The card can be unfrozen later.\nParameters:\n  - card_id: string (required) - The debit card ID to freeze\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='freeze_debit_card_3892' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-7c09dfe1-6211-44a4-8f8e-56ba8fd6a101",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:13:45.340641",
+   "turn_idx": 20
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00026995,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-832189cf-6380-4b4c-ad2f-b41bea9d9036",
+      "reason": "M1 gate",
+      "rule_id": "allow_all",
+      "tool": "freeze_debit_card_3892",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:46.205564",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "freeze_debit_card_3892",
+      "arguments": "{\"card_id\": \"dbc_dv18fr8d1z_green\"}"
+     },
+     "id": "call-832189cf-6380-4b4c-ad2f-b41bea9d9036",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 21,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 87,
+    "prompt_tokens": 9449
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Debit Card Frozen Successfully\nCard ID: dbc_dv18fr8d1z_green\nStatus: FROZEN\nFrozen Date: 11/14/2025\n\nWhile frozen:\n- All new purchase transactions will be declined\n- Recurring payments and subscriptions will be declined\n- Pending transactions already authorized may still process\n\nTo unfreeze, the customer can call customer service or use the mobile app.\nIf the card is confirmed lost or stolen, recommend closing the card permanently instead.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-832189cf-6380-4b4c-ad2f-b41bea9d9036",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T12:13:46.205850",
+   "turn_idx": 22
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "All set, Fenella — your debit card ending in **6602** is now **FROZEN** (as of 11/14/2025). ✅\n\nA quick recap of what that means:\n- New purchases and recurring payments/subscriptions will be **declined** while it's frozen.\n- Any pending transactions that were already authorized may still go through.\n- You can **unfreeze anytime** via the mobile app or by calling customer service.\n- ATM access with your PIN isn't affected by a freeze — that needs a separate \"ATM Block\" in the app if you want it.\n\nAnd if the drawer search turns up empty and you conclude the card is truly lost or stolen, just reach out and we can **close** it permanently instead.\n\nFor Cillian, he'll need to call in himself so we can verify him — thanks for understanding. Anything else I can help you with?",
+   "cost": 0.00032195,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:47.245790",
+   "tool_calls": null,
+   "turn_idx": 23,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 194,
+    "prompt_tokens": 9653
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Okay, sounds good, appreciate it. I'll let Cillian know he needs to call in himself. Take care, bye now.\n\n###STOP###",
+   "cost": 8.1375e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Okay, sounds good, appreciate it. I'll let Cillian know he needs to call in himself. Take care, bye now.\n\n###STOP###",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "Card frozen, task complete. Wrap up cordially and end.",
+        "reasoning_content": "Card frozen, task complete. Wrap up cordially and end.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "Card frozen, task complete. Wrap up cordially and end.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "Card frozen, task complete. Wrap up cordially and end.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797682429,
+    "id": "gen-1797682429-BhVMzu7TFq6drwsy96Jj",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Cohere",
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.35.0rc1.dev342+gc0e35334b-tp2-ep-595f002a",
+    "usage": {
+     "completion_tokens": 45,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 13
+     },
+     "cost": 5.7416e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 1.08e-05,
+      "upstream_inference_cost": 5.7416e-05,
+      "upstream_inference_prompt_cost": 4.6616e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 1564,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 1280,
+      "video_tokens": 0
+     },
+     "total_tokens": 1609
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T12:13:48.044662",
+   "tool_calls": null,
+   "turn_idx": 24,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 45,
+    "prompt_tokens": 1564
+   },
+   "utterance_ids": null
+  }
+ ],
+ "run": 1,
+ "tau_reward": 1.0,
+ "trace_id": "33e21fa8-9357-4cc5-be03-c1db54f00ce0"
+}
