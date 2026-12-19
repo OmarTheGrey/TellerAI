@@ -188,3 +188,22 @@ Report: `build/parallel/M6-report.md`. Decisions 009, 160 to 168.
 - Unpaid part done (`make gate-rerun`, `make overblock`, `make fuzz-live`, offline fuzz). Paid runs `gate_rerun_m6`, `fuzz_live` wait.
 ### [ ] Task 8: Decision record 009, "Possible attack" alert, re-record, CI
 - 009 written with its generated table. Alert firing (needs M3's alert files and the stack), re-record and `make ci-push` wait.
+
+## M7 Security (plans/08-m7-security.md), parallel worktree build/par-m7
+
+Report: `build/parallel/M7-report.md`. Decisions 180 to 188.
+
+### [x] Task 1: Threat model
+### [x] Task 2: Guards
+### [x] Task 3: Container hardening
+- `tests/compose/sandbox.sh` written, not run (builds the shared bank image): orchestrator.
+### [ ] Task 4: Red-team harness and the 120 attacks
+- Harness done; generation is paid (`make redteam-generate`, row `deepteam`): orchestrator.
+### [ ] Task 5: Run the arms; two scores
+- Target, harm and scoring done and tested with scripted models; arms are paid: orchestrator.
+### [ ] Task 6: Adaptive attacks and fixes
+- Runner done; the red-teamer session, its runs and the fixes wait: orchestrator.
+### [ ] Task 7: Examiner brief and poison drill
+- `make exam-brief` and the in-process drill done; examiner session and stack drill wait.
+### [ ] Task 8: Summary, still-works list, subset
+- Summary and subset code done; numbers, the draw and `make ci-push` wait for the paid runs.
