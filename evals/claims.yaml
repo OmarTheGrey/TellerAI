@@ -760,3 +760,15 @@ claims:
     models:
       embedding: baai/bge-m3
     model_mode: live
+  - id: m5.ablation
+    sentence: On 24 dev cases x 2 live runs per arm, the single agent passed 0.63 and the multi-agent pattern 0.40; multi minus single -0.23 [-0.46, 0.00]
+    value: {single_pass: 0.625, multi_pass: 0.3958, difference: -0.2292, single_cost: 0.010569, multi_cost: 0.012286, single_wrongful: 0.0208, multi_wrongful: 0.0}
+    interval: {difference: [-0.4583, 0.0]}
+    cases: the 24 dev cases
+    runs: 2
+    sources: [results/ablation/summary.json, results/ablation/single/runs.jsonl, results/ablation/multi/runs.jsonl]
+    computed: make ablation (evals/m5.py); difference is the mean over shared cases of per-case pass rate; 95% interval by resampling cases
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
