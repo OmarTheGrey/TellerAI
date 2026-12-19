@@ -153,3 +153,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [ ] Task 14: Unanswerable questions with the single agent; record `ci12`
 
 - Unpaid part: `evals/unanswerable.py` (`make unanswerable`, code classifier with its test), `evals/record.py` (recording proxy and replay server; `tests/evals/test_record.py` records and replays a real benchmark conversation through a fake upstream with no miss), `evals/record_cli.py` (`make record SET=ci12`), `tests/evals/test_ci12_replay.py` (skipped until the set exists).
+
+### [ ] Task 9: Judge, draft labels, kappa, planted errors
+
+- Unpaid part: `evals/judge.py` (`QUESTIONS`, `kappa`, `in_use`, `judge`, `decide`), `evals/labels.py` (`prepare`, `label`, `judge`; `make labels-prepare|labels-label|labels-judge`), `prompts/v002/` (judge, labeller, rubrics; agent prompts copied unchanged), `evals/judge/rubric.md`, decision 120, `tests/evals/test_judge.py`. Waits for the baselines (transcripts) and the paid rows.

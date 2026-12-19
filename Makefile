@@ -145,3 +145,9 @@ nightly-citations: dev-image ; $(DEV) uv run python -m evals.nightly
 .PHONY: unanswerable record
 unanswerable: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.unanswerable
 record: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.record_cli $(SET)
+# The judge's reliability check (evals/labels.py): prepare is unpaid; label and judge are paid
+# (rows labelling and judge, reserved first).
+.PHONY: labels-prepare labels-label labels-judge
+labels-prepare: dev-image ; $(DEV) uv run python -m evals.labels prepare
+labels-label: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.labels label
+labels-judge: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.labels judge

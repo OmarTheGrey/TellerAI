@@ -1,0 +1,47 @@
+# Fixed messages the core sends without a model call, and the text it uses to shorten context.
+# Released with v001 (v000 is the M1 pilot's version and stays as it was).
+unavailable: >-
+  I'm sorry, I couldn't {action} just now because the bank's system didn't respond, so I can't
+  confirm that it went through. Nothing else was changed. Would you like me to try again later,
+  or transfer you to a human agent?
+escalate: >-
+  I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a
+  human agent who can help?
+empty: >-
+  Sorry, could you tell me a little more about what you need?
+replan: >-
+  You have made the same tool call with the same arguments {count} times. Stop repeating it: use
+  the results you already have, try a different step, or explain the situation to the customer.
+actions:
+  default: complete that action
+  change_user_email: update your email address
+  log_verification: record your verification
+  transfer_to_human_agents: transfer you
+  call_discoverable_agent_tool: complete that action
+  give_discoverable_user_tool: set that up for you
+transferred: >-
+  I've transferred you to a human agent, who will be with you shortly.
+after_transfer: >-
+  You've been transferred to a human agent, who will be with you shortly.
+transfer_summary: >-
+  Customer request: {request}. Identity: {identity}. Teller escalated because {reason}.
+  Failed steps: {failed}.
+identity_verified: verified as user {customer}
+identity_unverified: not verified
+reasons:
+  tool_calls_per_turn: it reached the limit of tool calls in one customer turn
+  tool_calls_per_conversation: it reached the limit of tool calls in one conversation
+  replans_per_step: it kept repeating the same calls
+  turn_s: the customer's turn took too long
+  spend_per_conversation_usd: the conversation reached its spending limit
+  model_unavailable: the language model could not answer
+  context_budget: the conversation no longer fits the context budget
+  unknown: of an unexpected problem
+context:
+  search_brief: "Search results from an earlier turn, by document ID and title: {docs}"
+  search_entry: "[{id}] {title}"
+  search_full_entry: "[{id}] {title}\n{content}"
+  cut: " …[{n} more characters left out]"
+  omitted: >-
+    Earlier messages of this conversation were left out to fit the context budget. Ask the
+    customer again for anything you need that is no longer shown.
