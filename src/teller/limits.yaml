@@ -46,7 +46,7 @@ model_output:
   verifier: {max_tokens: 1024, reasoning: {effort: low}}
   user_sim: {max_tokens: 2048, reasoning: {effort: low}}
   labeler: {max_tokens: 6144, reasoning: {effort: low}}  # three labels with reasons and passages
-  judge:   {max_tokens: 2048, reasoning: {effort: low}}  # one yes/no and a reason
+  judge:   {max_tokens: 8192, reasoning: {effort: low}}  # one yes/no and a reason (Nemotron reasons at length)
 spend_clamp_margin: 1.25   # prices may run above pricing.yaml; clamp as if they were this much higher
 min_output_tokens: 256     # less room than this under the spend cap: escalate instead of calling
 

@@ -104,10 +104,13 @@ def ask(
     system = template.replace("{question}", question).replace(
         "{rubric}", rubrics()[question][wording]
     )
-    reply = llm.complete("judge", [
-        {"role": "system", "content": system},
-        {"role": "user", "content": render(transcript)},
-    ])  # fmt: skip
+    try:
+        reply = llm.complete("judge", [
+            {"role": "system", "content": system},
+            {"role": "user", "content": render(transcript)},
+        ])  # fmt: skip
+    except Exception as e:  # noqa: BLE001 - a failed call is an unreadable answer; its cost counts
+        return None, float(getattr(e, "cost_usd", 0.0) or 0.0)
     return _yes(reply.text), float(reply.cost_usd)
 
 

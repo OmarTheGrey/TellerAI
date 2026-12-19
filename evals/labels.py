@@ -306,13 +306,24 @@ def judge_all(
     meta: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Tune on 20, kappa on 40, simplify once, drop. Writes kappa.json."""
+    # Answers are kept as they come, so an interrupted run resumes without asking again.
+    answers_file = out.parent / "judge_answers.jsonl"
     cache: dict[tuple[str, str, str], bool] = {}
-    unreadable = 0
+    unread: set[tuple[str, str, str]] = set()
+    if answers_file.exists():
+        for line in answers_file.read_text(encoding="utf-8").splitlines():
+            a = json.loads(line)
+            key = (a["transcript"], a["question"], a["wording"])
+            cache[key] = bool(a["answer"])
+            if a.get("unreadable"):
+                unread.add(key)
+    state = {"est": 0.002}
 
     def answer(tid: str, q: str, wording: str) -> bool:
-        nonlocal unreadable
         key = (tid, q, wording)
         if key not in cache:
+            if budget is not None and budget.available() < 3 * state["est"]:
+                raise RuntimeError("judge: the judge reservation can't cover another question")
             got, cost = None, 0.0
             for _ in range(3):
                 got, c = ask(llm, load_transcript(tid, root), q, wording)
@@ -320,11 +331,17 @@ def judge_all(
                 if got is not None:
                     break
             if got is None:
-                unreadable += 1
+                unread.add(key)
                 got = False
             if budget is not None:
                 budget.record(cost, 1)
+            state["est"] = max(state["est"], cost)
             cache[key] = got
+            answers_file.parent.mkdir(parents=True, exist_ok=True)
+            with answers_file.open("a", encoding="utf-8") as fh:
+                record = {"transcript": tid, "question": q, "wording": wording, "answer": got,
+                          "unreadable": key in unread, "cost_usd": cost}  # fmt: skip
+                fh.write(json.dumps(record) + "\n")
         return cache[key]
 
     def k(split: str, q: str, wording: str) -> tuple[float | None, int]:
@@ -369,7 +386,7 @@ def judge_all(
         "questions": report,
         "planted_caught": {"labels": caught_labels, "judge": caught_judge, "of": N_PLANTED},
         "min_kappa": MIN_KAPPA,
-        "unreadable_judge_replies": unreadable,
+        "unreadable_judge_replies": len(unread),
         "prompt_version": PROMPT_VERSION,
         "computed_at": datetime.now(UTC).isoformat(),
         **(meta or {}),
