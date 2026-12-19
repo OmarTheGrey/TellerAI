@@ -193,3 +193,7 @@ fuzz-live: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev
 # M6: regenerate the tool-by-tool table in decision record 009 from rules.yaml.
 .PHONY: rules-table
 rules-table: dev-image ; $(DEV) uv run python scripts/rules_table.py
+
+# M7: run every test the threat model names (docs/threat-model.controls.yaml).
+.PHONY: threat-check
+threat-check: dev-image ; $(DEV) uv run python scripts/threat_check.py
