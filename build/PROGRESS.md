@@ -2,6 +2,19 @@
 
 A resumed session starts here. Each task is ticked when it passes `make check` and is committed.
 
+## Final state (2026-12-19): finished as is; see build/DONE and build/BLOCKED.md
+
+- **Accepted and tagged:** M0 to M4.
+- **Untagged:** M5 to M10. Their run-count checks need 5 live runs a case, and the experiments were
+  sized to the owner's $30 ceiling (decision 196). The A17 repair was refused (decision 147).
+- **Paid experiments run at the sized counts:** ablation, model comparison, gate rerun, red team (50
+  attacks), learning on/off, three root-cause analyses, prompt search, the A/B test (80 sessions per
+  arm, `results/ab/summary.json`, claim `c11.ab`).
+- **Not run:** the held-out final (needs tag M9), examiner demo sets, further CI runs (the owner's
+  instruction).
+- Items below that are still unticked were not finished, or were finished only at the sized counts
+  above.
+
 ## M0 Foundation (plans/01-m0-foundation.md)
 
 ### [x] Task 1: The `dev` image and the Makefile
@@ -181,12 +194,12 @@ Decisions 134 (telemetry), 135 (traffic profile and sessions), 136 (secret scan 
 - [x] Task 2: redaction (`src/teller/guards/redact.py`): Presidio pattern recognizers plus exact record matches; `tests/compose/redaction.sh` found 0 planted values in Tempo, Loki and Prometheus.
 - [x] Task 3: five dashboards and six alert rules from files (`make grafana-gen`; normal and demo profiles from `rules.src.yaml`), the improve-hook contact point.
 - [x] Task 4: simulator (`simulator/`): 320 specs, faults by spec and call index, record and replay, compose service.
-- [ ] Task 5: live recording (row `sim_record_m3`): third attempt running (decision 137 explains the first two).
+- [x] Task 5: live recording (row `sim_record_m3`): 320 live sessions (decision 137 explains the first two attempts).
 - [x] Task 6: drift (`make drift-test` passes: same mix quiet, shifted mix fires).
 - [x] Task 7: failure export (`make export-failures`).
-- [ ] Task 8: replay, panels, three alerts (`docs/alerts.md`).
+- [x] Task 8: replay, panels, three alerts (`docs/alerts.md`).
 - [x] Task 9: `results/monitoring/stack.json`.
-- [ ] Task 10: CI must-haves (`musthaves` job) and `make ci-push`.
+- [x] Task 10: CI must-haves (`musthaves` job) and `make ci-push` (green on 606bc38, decision 200).
 ## M5 Multi-agent and models (plans/06-m5-multi-agent.md; built in branch build/par-m5)
 
 ### [x] Tasks 1-2: Four agents, prompts v003, the multi-agent graph
@@ -285,11 +298,11 @@ lists what is left for the orchestrator. Decisions 190 to 195.
 ### [x] Task 1: Lessons and exemplars
 - `src/teller/memory/reflexion.py` (`propose_lesson`, `activate_if_valid`, `LessonBook`, `MemoryProvider`, `exemplar_from_run`); prompts v004 released (reflexion and GEPA reflection prompts); `tests/memory/test_lessons.py`; decision 191.
 
-### [ ] Task 2: Learning on versus off (harness done; paid run left)
-- `make learning-dev` (`evals/m8.py learning`, row learning_dev); `results/learning/` not written yet.
+### [~] Task 2: Learning on versus off (run at 24 × 1 per arm, not 24 × 5; decision 196)
+- `make learning-dev` (`evals/m8.py learning`, row learning_dev) wrote `results/learning/`; claim `m8.learning.dev`.
 
-### [ ] Task 3: Three root-cause analyses (checker and harness done; analyses and paid reruns left)
-- `evals/rca_check.py`, `docs/rca/TEMPLATE.md`, `make rca-run` (row rca); the named tests skip until `docs/rca/` has analyses.
+### [~] Task 3: Three root-cause analyses (reruns at 10 × 1, not 24 × 5; decision 196)
+- `docs/rca/01-03`, `results/rca/1-3`; claims `m8.rca.1` to `m8.rca.3`.
 
 ### [x] Task 5: Prompt search, worker, promotion gate (unpaid part)
 - `gepa_adapter.py`, `promote.py`, `worker.py`, `guard.py`, `ops/sql/191_improver_role.sql`, compose service `worker`, `tests/compose/improver_writes.sh` (run once, `results/improver/writes.txt`), `make improve|promote|improver-writes|improver-db`; decision 193. The paid search (row gepa) waits; the attack-subset half of the gate fails closed until M7.
@@ -297,8 +310,8 @@ lists what is left for the orchestrator. Decisions 190 to 195.
 ### [x] Task 6: Canary
 - `src/teller/improve/canary.py`, `ops/sql/190_releases.sql`, `make canary-demo` (scripted outcomes) wrote `results/canary/events.jsonl`; decision 192.
 
-### [ ] Task 7: A/B test (plan committed; paid run left)
-- `docs/ab-plan.md` committed on its own (ce713fa); `make ab-run A= B=` (row sim_ab) records into `traffic-ab`.
+### [~] Task 7: A/B test (run at 80 sessions per arm, not 160; decision 196)
+- `docs/ab-plan.md` committed on its own (ce713fa); `make ab-run A=v003 B=v006` ran 160 sessions; `results/ab/summary.json`, claim `c11.ab`: 0.2375 each arm, difference 0.0 [-0.125, 0.1375].
 
 ### [ ] Task 8: Remaining alerts (stack demo: orchestrator)
 

@@ -31,6 +31,16 @@
 M6 to M10 weren't run through acceptance after M5 failed. Other failures may exist in them beyond
 those listed.
 
+## Submission check (`make submission-check`): 9 pass, 3 fail, 2 not done
+
+| Item | Status | Why |
+|---|---|---|
+| 1. Clean clone starts, CI on the submitted commit | fail | The last CI run was on `606bc38` (decision 200). The owner asked that no more CI runs be made |
+| 2. 60 cases with splits and hashes | fail | 24 dev case files are present. The 36 held-out files are released only by `scripts/heldout.sh final`, which needs tag M9 |
+| 8. Labels reviewed | not done | No person reviewed the judge labels. Kappa is reported against the draft labels |
+| 13. Five demo checks on two sets of examiner inputs | fail | Each set runs `make case` on a new case (5 live runs). The owner ruled out more paid runs after the A/B |
+| 14. Testing with real users | not done | No person tested the app. Usability rests on simulated persona walkthroughs |
+
 ## Resolved along the way
 
 - **M1:** the hidden-tool count was 45 in the check, 44 in the installed benchmark (decision 103,

@@ -1075,6 +1075,27 @@ claims:
       verifier: openrouter/deepseek/deepseek-v4.1-flash
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
+  - id: c11.ab
+    sentence: "A/B test, 80 simulated live sessions per arm, multi-agent: correctly resolved 0.24 on prompt v003 (A) and 0.24 on v006 (B); B minus A 0.000 [-0.125, 0.138]. No significant difference is not the same as equal."
+    value: {a_resolved: 0.2375, b_resolved: 0.2375, difference: 0.0, n_per_arm: 80}
+    interval: {difference: [-0.125, 0.1375]}
+    compute:
+      a_resolved: {fn: json, file: results/ab/summary.json, path: arms.A.resolved_rate}
+      b_resolved: {fn: json, file: results/ab/summary.json, path: arms.B.resolved_rate}
+      difference: {fn: json, file: results/ab/summary.json, path: difference}
+      n_per_arm: {fn: json, file: results/ab/summary.json, path: n_per_arm.A}
+    cases: "160 simulated sessions (results/ab/sessions.jsonl), arms balanced by scenario and fault (summary.json balance)"
+    runs: 1
+    sources: [results/ab/summary.json, results/ab/sessions.jsonl]
+    computed: "make ab-run A=v003 B=v006 (evals/m8.py), resumed until 160 sessions; interval by bootstrap of sessions within each arm, 10,000 resamples, seed 0. Sized 80 per arm, not 160 (decision 196)"
+    commit: 2f76c6b8282e7eeadff6e31906c4fec286dcca91
+    models:
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
   # --- Added in M10 for the report (plan 11 task 1): results that had no claim yet ---
   - id: m8.learning.dev
     sentence: On 24 dev cases x 1 live run, the multi-agent planner passed 0.33 with lessons and exemplars and 0.33 without; on minus off 0.00 [-0.21, 0.21]; 2 of 8 lessons tried became active, with 8 exemplars

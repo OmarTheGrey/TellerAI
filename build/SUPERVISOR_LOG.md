@@ -27,3 +27,17 @@ Kept by the session that builds Teller (`SPEC.md` A21). Every checkpoint, pick, 
 - Dec 19: M2 built by one Opus implementer (3a74412..12777ad, $2.95); reviewed (build/reviews/M2.md: 1 critical, 7 important, 12 minor); fixes 0b73e4b..ef857bf (decisions 124-131). Held-out set written by separate author and solver sessions and sealed (36 cases, decision 130); the blind-solve audit now refuses only paths that could leak answers or code (decision 132). Acceptance needed one repair: Git Bash's grep 3.0 aborts on `grep -iF` (decision 133, repair-review yes). M2 accepted 33/33, closed and tagged.
 - Dec 19: The owner asked for speed: milestones built by the orchestrator itself, reviews skipped, then up to five parallel builders. Four Opus builders run in worktrees ../wt-m4, wt-m5, wt-m6, wt-m9 on unpaid work only (decision ranges 140-179); paid runs, merges and acceptance stay with the orchestrator, in milestone order. The first four builders stopped when the Claude sign-in expired and were restarted. M5's builder finished (build/par-m5 8167870).
 - Dec 19: M3 built in the main checkout (decisions 134-137). First live traffic recording ($1.24) set aside: faults were found by thread, so it couldn't replay exactly (decision 137); re-recording all 320 on row sim_record_m3.
+- Dec 19: Closing entry. The owner chose to finish as is after the A17 reviewer refused the M5 run-count repair (decision 147).
+  - **Built:** M0 to M10 code, docs and tooling: the single and multi-agent patterns, the gate, retrieval, memory, monitoring and simulator, security guards, learning, release, the report and the submission check.
+  - **Accepted and tagged:** M0 to M4.
+  - **Untagged:** M5 to M10. Their checks need 5 live runs a case. Under the $30 ceiling the experiments were sized in `evals/sizing.yaml` (decision 196).
+  - **A/B:** finished at 80 sessions per arm. Prompt v003 and v006 each resolved 0.2375; difference 0.0 [-0.125, 0.1375] (claim `c11.ab`).
+  - **Spend:** $16.37 of $30.
+  - **Dropped or not run:**
+    - The held-out final: it needs tag M9, so the held-out cases were never unsealed.
+    - The examiner demo sets: paid `make case` runs.
+    - CI after `606bc38`: the owner's instruction.
+    - Nightly.
+  - **Still failing:** listed in `build/BLOCKED.md`. That covers the run-count checks for M5 to M10, and submission items 1, 2 and 13.
+  - **Review:** M3 to M9 got no review, at the owner's request. No person reviewed the labels and no person tested the app. Usability rests on simulated persona walkthroughs.
+  - **Report:** `docs/report.md` says plainly that no held-out run was made and marks every target "not judged".

@@ -397,6 +397,17 @@ def _redteam_block(root: Path) -> str:
 
 
 def _ab_block(root: Path, claims: dict[str, dict[str, Any]]) -> str:
+    c = claims.get("c11.ab", {})
+    if isinstance(c.get("value"), dict) and {"a_resolved", "b_resolved", "difference",
+                                             "n_per_arm"} <= set(c["value"]):  # fmt: skip
+        return (
+            f"over {claim_text(claims, 'c11.ab', 'n_per_arm', 'int')} simulated live sessions per "
+            f"arm, prompt v003 (A) correctly resolved "
+            f"{claim_text(claims, 'c11.ab', 'a_resolved', 'pct')} and v006 (B) "
+            f"{claim_text(claims, 'c11.ab', 'b_resolved', 'pct')}; B minus A "
+            f"{claim_text(claims, 'c11.ab', 'difference', 'f3')}. No significant difference is "
+            "not the same as equal: read the interval (`results/ab/summary.json`)."
+        )
     have = [cid for cid in claims if cid.startswith("c11.ab")]
     if have:
         return "\n".join(f"- `{cid}`: {_claim_line(claims, cid)}" for cid in have)

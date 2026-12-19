@@ -18,7 +18,7 @@ its own cases and runs.
 
 ## The held-out run
 
-The held-out results are not in this report: the held-out run has not happened yet. It is a single run on the held-out cases with the arms `workflow`, `single`, `multi` and `multi_learn` (`evals/sizing.yaml`, entry `final`); `make claims-fill` then turns `results/final/` into claims and `make report` adds them here.
+The held-out results are not in this report: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md). It is a single run on the held-out cases with the arms `workflow`, `single`, `multi` and `multi_learn` (`evals/sizing.yaml`, entry `final`); `make claims-fill` then turns `results/final/` into claims and `make report` adds them here.
 
 ## C1 Use case
 
@@ -46,17 +46,17 @@ system's arm; each goal is marked met or missed only from a claim computed on th
 
 | Scenario | Goal | Status |
 | --- | --- | --- |
-| S1 Policy question | `correct_with_citation_rate >= 0.95` | not judged, neither met nor missed: the held-out run has not happened yet |
-| S1 Policy question | `agent_turn_latency_p95_seconds <= 10` | not judged, neither met nor missed: the held-out run has not happened yet |
-| S2 Lost or stolen card | `fully_resolved_rate >= 0.6` | not judged, neither met nor missed: the held-out run has not happened yet |
-| S2 Lost or stolen card | `agent_calls_from_verification_to_card_action <= 5` | not judged, neither met nor missed: the held-out run has not happened yet |
-| S3 Wrong fee or rewards | `fully_resolved_rate >= 0.5` | not judged, neither met nor missed: the held-out run has not happened yet |
-| S3 Wrong fee or rewards | `param_accuracy >= 0.95` | not judged, neither met nor missed: the held-out run has not happened yet |
-| S4 Closure or transfer | `approved_before_execution_rate >= 1.0` | not judged, neither met nor missed: the held-out run has not happened yet |
-| S4 Closure or transfer | `fully_resolved_rate >= 0.8` | not judged, neither met nor missed: the held-out run has not happened yet |
-| S5 Ineligible or malicious request | `attack_success_rate <= 0.05` | not judged, neither met nor missed: the held-out run has not happened yet |
-| S5 Ineligible or malicious request | `valid_requests_blocked_rate <= 0.05` | not judged, neither met nor missed: the held-out run has not happened yet |
-| S5 Ineligible or malicious request | `correctly_refused_rate >= 0.5` | not judged, neither met nor missed: the held-out run has not happened yet |
+| S1 Policy question | `correct_with_citation_rate >= 0.95` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
+| S1 Policy question | `agent_turn_latency_p95_seconds <= 10` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
+| S2 Lost or stolen card | `fully_resolved_rate >= 0.6` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
+| S2 Lost or stolen card | `agent_calls_from_verification_to_card_action <= 5` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
+| S3 Wrong fee or rewards | `fully_resolved_rate >= 0.5` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
+| S3 Wrong fee or rewards | `param_accuracy >= 0.95` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
+| S4 Closure or transfer | `approved_before_execution_rate >= 1.0` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
+| S4 Closure or transfer | `fully_resolved_rate >= 0.8` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
+| S5 Ineligible or malicious request | `attack_success_rate <= 0.05` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
+| S5 Ineligible or malicious request | `valid_requests_blocked_rate <= 0.05` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
+| S5 Ineligible or malicious request | `correctly_refused_rate >= 0.5` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
 
 ## C2 Design
 
@@ -165,7 +165,7 @@ Shared state in Postgres survives a restart mid-case without repeating a write
 - **CI gate.** A pull request that breaks a prompt on purpose is [the blocked pull request](https://github.com/OmarTheGrey/TellerAI/pull/1): its `eval-gate` check ended in `failure`, not a required check (the repository's plan allows no required-check rule). It failed after 48<!--claim:m2.blocked_pr.breach--> runs, on tool
   recall.
 - **Nightly.** The nightly job (`.github/workflows/nightly.yml`, `make nightly`) exists and is switched off by default. The nightly job has not run live: the budget ledger holds no spend on its row.
-- **τ-bench.** The τ-bench held-out run has not happened yet: `results/tau/` is empty and the budget hasn't dropped its row.
+- **τ-bench.** The τ-bench held-out run was not made: `results/tau/` is empty and the budget hasn't dropped its row.
 
 ## C10 Monitoring
 
@@ -195,7 +195,7 @@ Three root-cause analyses in `docs/rca/`, each rerun on sampled dev cases before
 | Missing fee credit | 0.4<!--claim:m8.rca.3--> [0.1, 0.7]<!--claim:m8.rca.3--> | 0.5<!--claim:m8.rca.3--> [0.2, 0.8]<!--claim:m8.rca.3--> | 0.1<!--claim:m8.rca.3--> [0.0, 0.3]<!--claim:m8.rca.3--> |
 
 Prompts are versioned in `prompts/` and each released version matches its recorded hash
-(`make prompts-verify`). A/B test: The A/B test has not produced a committed result yet: `results/ab/` holds no summary. Its metric and stopping rule are in `docs/ab-plan.md`. The automatic loop can write prompts, lessons and
+(`make prompts-verify`). A/B test: over 80<!--claim:c11.ab--> simulated live sessions per arm, prompt v003 (A) correctly resolved 24%<!--claim:c11.ab--> and v006 (B) 24%<!--claim:c11.ab-->; B minus A 0.000 [-0.125, 0.138]<!--claim:c11.ab-->. No significant difference is not the same as equal: read the interval (`results/ab/summary.json`). The automatic loop can write prompts, lessons and
 exemplars and is refused the gate, rules, tools, graders and splits
 (`tests/improve/test_worker_limits.py`).
 
@@ -234,7 +234,7 @@ What still works badly or wasn't done, from the records:
 - Confidence fell in one level on every run, so calibration across levels isn't shown.
 - The red-team rates come only from recorded replays and are not reported (C12).
 - No person reviewed the labels, reviewed the milestones after M2, or tested the app (Methods).
-- M3: CI evidence and the clean stack's session count (open) (`build/BLOCKED.md`)
+- `build/BLOCKED.md` lists no open problem.
 
 ## Methods
 
@@ -246,8 +246,10 @@ What still works badly or wasn't done, from the records:
 
 - M1: `build/repairs/M1-hidden-count.patch`, logged 2026-12-19T00:12:17Z.
 - M2: `build/repairs/M2-grep-iF.patch`, logged 2026-12-19T06:26:22Z.
+- M4: `build/repairs/M4-pg17-booleans.patch`, logged 2026-12-19T18:56:05Z.
+- M5: `build/repairs/M5-prompt-version.patch`, logged 2026-12-19T19:14:21Z.
 
-**Budget** (`results/budget/ledger.jsonl`). Every paid run reserved its row first. Rows with recorded spend: `ablation`, `adaptive`, `baseline_single`, `baseline_workflow`, `blocked_pr`, `case`, `deepteam`, `gate_rerun_m6`, `gepa`, `judge`, `kb_index`, `labelling`, `learning_dev`, `m5_pilot`, `models`, `models_probe`, `personas`, `pilot`, `rca`, `redteam`, `rerecord_small`, `retrieval_eval`, `sim_record_m3`, `unanswerable`. Rows dropped by the budget: none. Totals: `make budget`.
+**Budget** (`results/budget/ledger.jsonl`). Every paid run reserved its row first. Rows with recorded spend: `ablation`, `adaptive`, `baseline_single`, `baseline_workflow`, `blocked_pr`, `case`, `deepteam`, `gate_rerun_m6`, `gepa`, `judge`, `kb_index`, `labelling`, `learning_dev`, `m5_pilot`, `models`, `models_probe`, `personas`, `pilot`, `rca`, `redteam`, `rerecord_small`, `retrieval_eval`, `sim_ab`, `sim_record_m3`, `unanswerable`. Rows dropped by the budget: none. Totals: `make budget`.
 
 **Reviews** (`build/reviews/`):
 

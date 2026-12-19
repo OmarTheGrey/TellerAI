@@ -85,6 +85,25 @@ def test_recorded_runs_refused(tmp_path: Path) -> None:
 # --- structure ------------------------------------------------------------------------------
 
 
+def test_ab_block_reads_as_a_sentence() -> None:
+    claims_ = {
+        "c11.ab": {
+            "value": {
+                "a_resolved": 0.2375,
+                "b_resolved": 0.25,
+                "difference": 0.0125,
+                "n_per_arm": 80,
+            },
+            "interval": {"difference": [-0.125, 0.1375]},
+        }
+    }
+    text = report._ab_block(ROOT, claims_)
+    assert not text.lstrip().startswith("-")
+    assert "80" in text and "24%" in text and "25%" in text
+    assert "[-0.125, 0.138]" in text
+    assert "not the same as equal" in text
+
+
 def test_sections_c1_to_c13_present(rendered: str) -> None:
     for c in range(1, 14):
         assert re.search(rf"^#+ .*\bC{c}\b", rendered, re.M), f"no section for C{c}"
