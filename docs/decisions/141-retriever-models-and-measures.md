@@ -1,48 +1,71 @@
-# 141: Retrieval models, passages, thresholds and how they are measured
+# 141: Retrieval models through OpenRouter, the committed index, and how retrieval is measured
 
-**Context.** WP 4.2: four retrievers behind one interface, tuned on the 15 tuning queries, models
-chosen there and baked into the image, nothing fetched at run time, no paid call in this build.
+**Context.** WP 4.2 asks for four retrievers behind one interface: BM25, dense, hybrid, and hybrid
+with a reranker. A first version of M4 ran a local embedding model and a local cross-encoder,
+baked into the images. The owner then decided that M4 uses no local models: embeddings and
+reranking go through OpenRouter, like every other model call, with their spend on the budget
+ledger. This record replaces the first version; the local models, their image stages and the bank
+server's memory increase are gone.
 
 **Decisions.**
 
-- **Runtime.** fastembed 0.10.0 on ONNX Runtime: the same multilingual models as
-  sentence-transformers without torch, so the image grows by the model files only. Loading uses
-  `local_files_only=True` with the hub offline (`teller/knowledge/models.py`).
-- **Candidates, all local and Apache-licensed:** embeddings
-  `paraphrase-multilingual-MiniLM-L12-v2` (quantized, 0.22 GB) and
-  `paraphrase-multilingual-mpnet-base-v2` (1.0 GB); rerankers `BAAI/bge-reranker-v2-m3-int8`
-  (multilingual, 0.57 GB) and `Xenova/ms-marco-MiniLM-L-12-v2` (English). Larger models
-  (multilingual-e5-large, Qwen3 embeddings, 2.2 GB and more) were left out for image size and CPU
-  latency; `jina-reranker-v2` for its non-commercial licence.
-- **Tuning** (`make retrieval-tune`, `results/retrieval/tuning.json`, 15 tuning queries only): mpnet
-  reached recall at 5 of 1.00 dense and in every hybrid, Arabic included; MiniLM 0.80 dense and 0.93
-  hybrid, missing Arabic q14. Passage length (600 or 900 characters) and fusion depth and constant
-  (20 or 50; 60 or 20) changed nothing at 5; 900 was kept (fewer passages). bge-m3 reranking 10
-  candidates matched 20 with half the latency; ms-marco missed Arabic q11. Chosen: mpnet, passages
-  up to 900 characters cut at headings then paragraphs, fusion depth 50 and constant 60, bge-m3
-  int8 over the top 10.
-- **No match** (review focus 2; `make retrieval-calibrate`, `results/retrieval/calibration.json`):
-  over the tuning queries the key document's dense cosine was at least 0.59 and its reranker logit
-  at least -0.45; over six queries nothing answers (gibberish, weather, a recipe, football, a
-  question about France in Arabic) the top cosine was at most 0.49 and the top logit at most -7.96.
-  Thresholds: cosine 0.5, logit -4.0. BM25 returns nothing when no query word is in any document.
-  The hybrid returns nothing when the dense side finds nothing above its threshold, because BM25
-  alone still matches common words such as "the".
-- **Measures** (`evals/retrieval/run.py`). A key may list near-duplicate documents; recall at k is 1
-  when any key document is in the top k, and the reciprocal rank uses the first one found.
-  Intervals: 10,000 resamples of the queries, seed 300, 2.5th and 97.5th percentiles. Latency: wall
-  time of one `search` after a warm-up. Money cost: $0 for all four, as no call is paid; compute is
-  reported as wall-clock seconds per 1,000 queries. Arabic and mixed queries are also reported on
-  their own.
-- **Ties in cost.** The first version broke a tie in dollars on measured wall time. Two runs of the
-  same code chose differently (dense, then hybrid), because their times are within noise of each
-  other. The tie now goes to the retriever that does the least work per search, an order that
-  holds by construction (each does the previous one's work and more: BM25, dense, hybrid,
-  reranked hybrid), then to measured time. Recall at 5 was identical in both runs, so the change
-  touches only the tie.
-- **Tests** never load the 1 GB model by accident: `tests/conftest.py` sets `TELLER_RETRIEVER=bm25`
-  unless a test sets it; the retriever tests use stand-in models, and one test loads the baked
-  models offline when the image has them.
+- **Embeddings:** `baai/bge-m3` on OpenRouter's embeddings endpoint (OpenAI-compatible).
+  It is multilingual, Arabic included, and costs $0.01 per million tokens. The model ID and URL
+  are in `limits.yaml` `retrieval` and reach code through `Settings.embedding_model`
+  (`teller/knowledge/embeddings.py`).
+- **The index is embedded once and committed.**
+  - `make kb-index` (paid, row `kb_index`) embeds the passages that
+    `src/teller/knowledge/index/baai_bge_m3.npz` lacks, and writes them as float16, compressed,
+    keyed by passage text.
+  - It first estimates the cost from length: 2,108 passages, 923,663 characters, about 308,000
+    tokens at 3 characters a token. That is about $0.003, or $0.006 with a margin of 2
+    (`make kb-index-estimate`).
+  - It reserves the estimate through `budget.py`, records the cost the responses report, and
+    releases the rest.
+  - A search then needs only its query's embedding. `load_index` refuses when passages are
+    missing, rather than searching part of the corpus. A document added with `make kb-add` is
+    searchable by BM25 at once, and by the dense retrievers after `make kb-index`.
+- **Rerank:** one call per query to the cheap role (`Settings.model_for("cheap")`, DeepSeek V4.1
+  Flash) through the shared `LiteLLMClient`.
+  - The call carries the instructions in `prompts/v003/rerank.md` (a new version; v002 is
+    unchanged) and the top 10 fused candidates, labelled `c1` to `c10`, each with up to 600
+    characters of its best passage.
+  - The model answers `{"ranking": [...]}` with only the candidates that help. An empty ranking
+    means no match.
+  - A reply that isn't a ranking raises `RerankFailed`; it is never replaced by another order.
+- **Recorded mode.** The replay endpoint (`teller/recorded/app.py`) and the recording proxy
+  (`evals/record.py`) serve `/v1/embeddings` the way they serve chat: keyed by the request (the
+  key now also covers `input`, `encoding_format` and `dimensions`, which chat requests never
+  carry, so existing keys are unchanged), and a miss is an error, never a live call.
+  - `make retrieval-eval` records every embedding and rerank call in
+    `simulator/recordings/retrieval.jsonl.gz`, so `make retrieval-replay` reruns it with no key.
+  - `make record SET=ci12` also records the host's query embeddings.
+- **No key.** With no key and not in recorded mode, the dense, hybrid and hybrid_rerank retrievers
+  raise `EmbeddingsUnavailable`, which names the fix (a key, recorded mode, or `bm25`); they never
+  answer with another retriever.
+  - The benchmark host turns that into a structured tool error, and so does the bank server.
+  - Nothing at start-up needs the key: the bank server warms up only BM25, and the runner's
+    pre-flight check runs only when a run starts.
+- **The bank server searches with BM25.** It sits on the back network, which has no route out, so
+  it can't reach OpenRouter for a query embedding. `docker-compose.yml` sets `TELLER_RETRIEVER=bm25`
+  for it. Hosts that answer `search_policy` themselves use the chosen retriever: the benchmark host
+  from M4, and the web host in M9.
+- **Thresholds.** `dense_min_score` is 0.35, a placeholder until `make retrieval-calibrate`
+  (paid). That run compares the key documents' cosines on the 15 tuning queries with the top
+  cosines for six queries nothing answers. The hybrid answers nothing when its dense side finds
+  nothing above the threshold, because BM25 alone matches common words such as "the".
+- **Measures** (`evals/retrieval/run.py`).
+  - Recall at k is 1 when any key document is in the top k.
+  - Intervals come from 10,000 resamples of the queries, seed 300.
+  - **Cost** is each query's embedding and rerank calls by their responses' usage: OpenRouter's
+    billed `usage.cost`, else tokens at the `pricing.yaml` price. It is reported per 1,000 queries
+    with an interval. A replay reports the same cost, because the recording keeps the responses.
+  - **Latency** is real only in a live run; the result files say which.
+  - Ties in cost go to less work per search, then to measured time. Measured time alone flipped
+    between dense and hybrid from run to run in the first version.
+- **Tests** use scripted HTTP and model fakes only (`tests/knowledge/test_model_backed.py`).
+  `tests/conftest.py` sets `TELLER_RETRIEVER=bm25` unless a test sets it.
 
-**What would change it.** A larger or paid model allowed by the budget; the checked query set
-(decision 140) disagreeing with the tuning set enough to change the models.
+**What would change it.** Calibration showing that bge-m3 can't separate the probes from the keys,
+which would make "no match" rest on the reranker alone. OpenRouter retiring the model or changing
+its price. The checked query set (decision 140).

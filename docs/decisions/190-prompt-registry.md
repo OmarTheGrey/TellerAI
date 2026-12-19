@@ -13,8 +13,10 @@ hash outside the version folders (chosen).
 - `prompts/RELEASED.json` lists every released version with the hash of its folder
   (`teller.prompts.folder_hash`: every file but the manifest, names and bytes, line endings
   normalized) and whether it has a manifest. The four entries were taken from the folders as
-  committed; git shows no change to v001, v002 or v003 since they were added, and v000's last change
-  was in M1 before v001 existed.
+  committed; git shows no change to v001 or v002 since they were added, and v000's last change
+  was in M1 before v001 existed. v003's entry is the hash in its manifest after the integration
+  branch (68d54e4) folded M4's rerank prompt into it; from this ledger on, any further change to
+  v003 fails `make check`.
 - `release()` refuses a bad name, a version already in the ledger or already holding a manifest, a
   parent that isn't released, an empty reason, a folder without `single.md`, and a folder with some
   but not all four multi-agent prompts. It writes the manifest (version, parent, reason, analysis,

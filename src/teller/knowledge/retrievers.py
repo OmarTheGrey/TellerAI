@@ -7,13 +7,15 @@ reviewed list. A query that matches nothing returns an empty list.
 - `bm25`: the benchmark's own scoring (rank_bm25's BM25Okapi over each document's content, split
   on whitespace after lower-casing), so its ranking and scores equal `KB_search`'s. Documents with
   no query term (score 0) are dropped.
-- `dense`: a local multilingual embedding model over passages; a document scores as its best
+- `dense`: the passages' embeddings (computed once by `make kb-index` and committed) against the
+  query's, embedded through OpenRouter (`knowledge/embeddings.py`); a document scores as its best
   passage; below `dense_min_score` counts as no match.
 - `hybrid`: reciprocal-rank fusion of the BM25 and dense document rankings.
-- `hybrid_rerank`: the hybrid's top candidates rescored by a local cross-encoder.
+- `hybrid_rerank`: the hybrid's top candidates ordered by one call to the cheap model role
+  (`knowledge/rerank.py`); the candidates it leaves out are dropped.
 
-Models run locally (ONNX Runtime through fastembed) from files baked into the image; nothing is
-fetched at run time (`knowledge/models.py`). Settings come from `limits.yaml` `retrieval`.
+Settings come from `limits.yaml` `retrieval` (decision 141). The three model-backed retrievers need
+a key or recorded mode and refuse without them; nothing at start-up needs either.
 """
 
 from __future__ import annotations
@@ -59,21 +61,22 @@ class Embedder(Protocol):
 class Reranker(Protocol):
     name: str
 
-    def scores(self, query: str, texts: Sequence[str]) -> list[float]: ...
+    def rank(self, query: str, candidates: Sequence[tuple[str, str]]) -> list[int]:
+        """Indexes of the (title, passage) candidates that help, best first."""
+        ...
 
 
 @dataclass(frozen=True)
 class RetrievalConfig:
     passage_chars: int = 900
     passage_min_chars: int = 200
-    dense_model: str = ""
-    rerank_model: str = ""
+    embedding_model: str = ""
+    index_dir: str = "src/teller/knowledge/index"
     dense_min_score: float = 0.0
-    rerank_min_score: float = float("-inf")
     hybrid_depth: int = 50
     rrf_k: int = 60
-    rerank_depth: int = 20
-    rerank_chars: int = 1500
+    rerank_depth: int = 10
+    rerank_chars: int = 600
     default: str = "bm25"
     extra: dict[str, Any] = field(default_factory=dict)
 
@@ -224,14 +227,15 @@ class RerankRetriever:
         cands = self.hybrid.ranked(query)[: cfg.rerank_depth]
         if not cands:
             return []
-        texts = [
-            f"{self.corpus.by_id[d].title}\n{self.corpus.by_id[d].content}"[: cfg.rerank_chars]
-            for d, _s, _p in cands
-        ]
-        scores = self.reranker.scores(query, texts)
-        rescored = sorted(zip(scores, cands, strict=True), key=lambda t: -t[0])
+        shown = []
+        for d, _s, p in cands:
+            text = p.text if p is not None else self.corpus.by_id[d].content
+            shown.append((self.corpus.by_id[d].title, text[: cfg.rerank_chars]))
+        order = self.reranker.rank(query, shown)
+        # Score: the reranker's order, best highest; candidates it left out are no match.
         return [
-            self.corpus.hit(d, s, p) for s, (d, _f, p) in rescored if s >= cfg.rerank_min_score
+            self.corpus.hit(cands[i][0], float(len(order) - n), cands[i][2])
+            for n, i in enumerate(order)
         ][:k]
 
 
@@ -274,7 +278,7 @@ def build(
 
 # --- the production retrievers ----------------------------------------------------------------
 
-_cache: dict[tuple[str, str], Retriever] = {}
+_cache: dict[tuple[str, ...], Retriever] = {}
 
 
 def _signature() -> str:
@@ -295,12 +299,19 @@ def production_corpus(cfg: RetrievalConfig | None = None) -> Corpus:
     return Corpus(all_documents(), lambda d: manifest.is_reviewed(d.id, d.hash), cfg)
 
 
-def get_retriever(name: Name) -> Retriever:
+def get_retriever(name: Name, settings: Any = None) -> Retriever:
     """The named retriever over every document (the 698 and any added), cached until a document
-    is added or reviewed. Dense vectors come from `.cache/kb/` (`knowledge/ingest.py`)."""
+    is added or reviewed, per model mode and endpoint. The dense ones read the committed index
+    (`knowledge/ingest.py`) and refuse, with the reason, when it is missing or stale, or when there
+    is no key and no recorded mode."""
     if name not in NAMES:
         raise ValueError(f"unknown retriever {name!r}; one of {', '.join(NAMES)}")
-    key = (name, _signature())
+    if settings is None and name != "bm25":
+        from teller.config import Settings
+
+        settings = Settings()
+    where = ("", "") if settings is None else (str(settings.model_mode), str(settings.recorded_url))
+    key = (name, _signature(), *where)
     found = _cache.get(key)
     if found is not None:
         return found
@@ -309,11 +320,17 @@ def get_retriever(name: Name) -> Retriever:
     if name == "bm25":
         r: Retriever = build(name, corpus)
     else:
-        from teller.knowledge import ingest, models
+        from teller.knowledge import ingest
+        from teller.knowledge.embeddings import OpenRouterEmbedder
 
-        embedder = models.embedder(cfg.dense_model)
-        reranker = models.reranker(cfg.rerank_model) if name == "hybrid_rerank" else None
-        vectors = ingest.passage_vectors(corpus, embedder)
+        embedder = OpenRouterEmbedder(settings)
+        vectors = ingest.load_index(corpus, embedder.name)
+        reranker = None
+        if name == "hybrid_rerank":
+            from teller.knowledge.rerank import LLMReranker
+            from teller.llm import LiteLLMClient
+
+            reranker = LLMReranker(LiteLLMClient(settings), settings)
         r = build(name, corpus, embedder=embedder, reranker=reranker, vectors=vectors)
     for k in [k for k in _cache if k[0] == name]:
         del _cache[k]

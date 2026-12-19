@@ -6,7 +6,7 @@
 
 **Architecture:** Four retrievers share one interface and file-based indexes, so benchmark runs need no database. Customer memory lives in Postgres under row-level security. The reviewed-document list is a manifest of content hashes that the gate will rely on in Plan 07.
 
-**Tech Stack:** `rank-bm25`, a local multilingual embedding model and a local reranker (chosen in Task 2, baked into the image), Postgres row-level security.
+**Tech Stack:** `rank-bm25`, OpenRouter embeddings (`baai/bge-m3`) and a cheap-role rerank call (owner's decision, superseding the local models first planned here; decision 141), Postgres row-level security.
 
 **Spec:** `spec/02-milestones.md` (M4), `spec/01-contracts.md` sections 5, 8, 9, `HANDOFF.md` "Memory and retrieval".
 
@@ -144,3 +144,16 @@ stack is built and tested, then left for the orchestrator.
 - [x] `docs/decisions/005-retriever.md`, `006-memory.md`, 140 to 149 as needed; PROGRESS; the
   parallel report. Re-recording `ci12`/`e2e` and `make ci-push` are paid or remote: left for the
   orchestrator.
+
+### Amendment: retrieval models through OpenRouter (owner's decision, after the first build)
+- [x] Remove the local models (fastembed, the image stages, the bank server's 3g limit); the lock
+  returns to its pre-M4 state.
+- [x] `teller/knowledge/embeddings.py` (OpenRouter `/embeddings`, model from config, refuses with no
+  key outside recorded mode), `teller/knowledge/rerank.py` (one cheap-role call, `prompts/v003/
+  rerank.md`), the committed float16 index (`make kb-index`, paid, row `kb_index`;
+  `make kb-index-estimate`).
+- [x] Recorded mode serves `/v1/embeddings` (replay app, recording proxy, key fields); tests with
+  scripted HTTP fakes (`tests/knowledge/test_model_backed.py`).
+- [x] `make retrieval-eval` (paid, row `retrieval_eval`) records through the proxy and reports cost
+  per 1,000 queries from usage; `make retrieval-replay` reruns it unpaid; tune and calibrate paid.
+- [x] Decisions 005, 141, 144 rewritten; BM25 rerun unpaid. Paid steps left to the orchestrator.
