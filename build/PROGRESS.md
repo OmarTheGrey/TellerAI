@@ -182,10 +182,10 @@ what is left for the orchestrator.
 - `evals/retrieval/queries.jsonl` (50: 15 tune, 35 test, 12 Arabic or mixed), `spares.jsonl` (6), `check/queries.jsonl` (no key), `check/BRIEF.md`, `evals/retrieval/build.py` (`make query-prepare|query-check|query-agree`); decision 140. The query-checker run, `make query-agree` and `make freeze` are left for the orchestrator.
 
 ### [x] Task 2: Four retrievers
-- `src/teller/knowledge/{corpus,retrievers,models,ingest,search}.py`; BM25 at parity with KB_search; local models via fastembed, baked by `docker/dev.Dockerfile` and `mcp_server/Dockerfile`; decisions 141, 142, 144.
+- `src/teller/knowledge/{corpus,retrievers,embeddings,rerank,ingest,search}.py`; BM25 at parity with KB_search; embeddings (`baai/bge-m3`) and reranking (cheap role) through OpenRouter per the owner's decision, which replaced a first version on local models; committed index from `make kb-index` (paid); recorded `/v1/embeddings`; decisions 141, 142, 144.
 
-### [x] Task 3: Experiment and choice (provisional until the checker agrees)
-- `evals/retrieval/run.py` (`make retrieval-eval|retrieval-tune|retrieval-calibrate`); `results/retrieval/`; decision 005: dense chosen.
+### [ ] Task 3: Experiment and choice (harness done; paid runs left)
+- `evals/retrieval/run.py` (`make retrieval-eval|retrieval-replay|retrieval-tune|retrieval-calibrate`); BM25 measured unpaid (`results/retrieval/bm25.json`); decision 005 open until `make kb-index` and `make retrieval-eval` (paid) run.
 
 ### [x] Task 4: Document intake
 - `src/teller/knowledge/manifest.{py,json}`, `make kb-add|kb-review|kb-manifest|kb-index`, `ops/sql/002_kb.sql`.

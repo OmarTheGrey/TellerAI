@@ -47,3 +47,6 @@ rows:
   labelling:         {conversations: 540,  system: labeler,  protected: true,  drop_rank: null, usd_per_unit: 0.0005, unit: label, note: "60 transcripts x 3 questions x 3 labellers"}
   reranker:          {conversations: 1000, system: reranker, protected: true,  drop_rank: null, usd_per_unit: 0.0004, unit: reranked query, note: "only if M4 picks a model reranker"}
   deepteam:          {conversations: 720,  system: deepteam, protected: true,  drop_rank: null, usd_per_unit: 0.0005, unit: attack call, note: "attack generation and grading, about 3 calls an attack"}
+  # M4 (decision 141): embeddings through OpenRouter (baai/bge-m3, $0.01 a million tokens).
+  kb_index:          {conversations: 2108, system: embedding, protected: true,  drop_rank: null, usd_per_unit: 0.000003, unit: passage embedded, note: "make kb-index: 2,108 passages, about 308,000 tokens at 3 characters a token (make kb-index-estimate), times 2"}
+  retrieval_eval:    {conversations: 200,  system: reranker,  protected: true,  drop_rank: null, usd_per_unit: 0.001, unit: query, note: "make retrieval-eval, -tune, -calibrate: per query a bge-m3 query embedding per dense retriever and one cheap-role rerank call of about 2,500 input and up to 512 output tokens"}

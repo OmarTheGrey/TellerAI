@@ -176,28 +176,27 @@ ci-release: ; bash scripts/supervisor/ci_row.sh release
 query-prepare: dev-image ; $(DEV) uv run python -m evals.retrieval.build prepare
 query-check: query-prepare ; @cat evals/retrieval/check/BRIEF.md
 query-agree: dev-image ; $(DEV) uv run python -m evals.retrieval.build agree
-# The retrievers (src/teller/knowledge): build the dense index, measure on the 35 test queries,
-# tune on the 15. models-fetch downloads candidate models into .cache/models for offline tuning
-# (decision 141); the shipped models are baked into the image by docker/dev.Dockerfile.
-.PHONY: kb-index kb-add kb-review retrieval-eval retrieval-tune models-fetch
-kb-index: dev-image ; $(DEV) uv run python -m teller.knowledge.ingest build
+# The retrievers (src/teller/knowledge). Embeddings and reranking go through OpenRouter (decision
+# 141). Paid targets use dev-env (the key) and reserve their own budget row first:
+#   kb-index         embeds the passages the committed index lacks (row kb_index)
+#   retrieval-eval   the four retrievers on the 35 test queries, recorded (row retrieval_eval)
+#   retrieval-tune   rerank depth and fusion settings on the 15 tuning queries (row retrieval_eval)
+#   retrieval-calibrate  no-match thresholds from tuning queries and probes (row retrieval_eval)
+# Unpaid: kb-index-estimate, and retrieval-replay, which reruns the experiment from its recording
+# (simulator/recordings/retrieval.jsonl.gz) with no key; NAMES=bm25 needs no recording at all.
+.PHONY: kb-index kb-index-estimate kb-add kb-review retrieval-eval retrieval-replay retrieval-tune retrieval-calibrate
+PAID_RUN = docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env
+kb-index: dev-image ; $(PAID_RUN) uv run python -m teller.knowledge.ingest index
+kb-index-estimate: dev-image ; $(DEV) uv run python -m teller.knowledge.ingest estimate
 kb-add: dev-image ; @test -n "$(FILE)" || { echo "usage: make kb-add FILE=path"; exit 2; }; $(DEV) uv run python -m teller.knowledge.ingest add "$(FILE)"
 kb-review: dev-image ; @test -n "$(DOC)" && test -n "$(ACTOR)" || { echo "usage: make kb-review DOC=id ACTOR=name"; exit 2; }; $(DEV) uv run python -m teller.knowledge.ingest review "$(DOC)" "$(ACTOR)"
-retrieval-eval: dev-image ; $(DEV) env TELLER_COMMIT=$(COMMIT) $(if $(MODEL_DIR),TELLER_MODEL_DIR=/work/$(MODEL_DIR)) uv run python -m evals.retrieval.run eval $(NAMES)
-retrieval-tune: dev-image ; $(DEV) uv run python -m evals.retrieval.run tune /work/.cache/models $(MODELS)
-models-fetch: dev-image ; $(DEV) uv run python -m teller.knowledge.models fetch --dir /work/.cache/models $(MODELS)
+retrieval-eval: dev-image ; $(PAID_RUN) uv run python -m evals.retrieval.run eval live $(NAMES)
+retrieval-replay: dev-image ; $(DEV) env TELLER_COMMIT=$(COMMIT) uv run python -m evals.retrieval.run eval replay $(NAMES)
+retrieval-tune: dev-image ; $(PAID_RUN) uv run python -m evals.retrieval.run tune
+retrieval-calibrate: dev-image ; $(PAID_RUN) uv run python -m evals.retrieval.run calibrate
 # Rewrite src/teller/knowledge/manifest.json's 698 benchmark entries (added documents are kept).
 .PHONY: kb-manifest
 kb-manifest: dev-image ; $(DEV) uv run python -m teller.knowledge.manifest init
 # The memory stores and row-level security against a throwaway Postgres (scripts/memory_test.sh).
 .PHONY: memory-test
 memory-test: dev-image ; bash scripts/memory_test.sh
-# Build the dev image under a throwaway tag and load the baked models offline, without replacing
-# the shared teller-dev image other worktrees use (decision 144).
-.PHONY: models-image-check
-models-image-check: ; bash scripts/models_image_check.sh
-# The no-match thresholds: key-document scores on the 15 tuning queries against queries nothing
-# answers (results/retrieval/calibration.json). MODEL_DIR (relative to the repo, e.g. .cache/models)
-# replaces the image's /opt/models.
-.PHONY: retrieval-calibrate
-retrieval-calibrate: dev-image ; $(DEV) env $(if $(MODEL_DIR),TELLER_MODEL_DIR=/work/$(MODEL_DIR)) uv run python -m evals.retrieval.run calibrate

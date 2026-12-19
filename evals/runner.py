@@ -299,7 +299,8 @@ def install_agents(settings: Any, retriever: str | None = None) -> None:
             limits=settings.limits,
         ),  # fmt: skip
     )
-    tau.set_retriever(retriever or str(getattr(settings, "retriever", "") or tau.KB_SEARCH))
+    tau.set_retriever(retriever or str(getattr(settings, "retriever", "") or tau.KB_SEARCH),
+                      settings)  # fmt: skip
     tau.register()
 
 
@@ -328,11 +329,11 @@ def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
     spec.retriever = retriever_from_profile(spec.retriever or str(settings.retriever))
     install_agents(settings, spec.retriever)
     if spec.retriever != "kb_search":
-        # Load the model and the dense index before any conversation starts, so building them
-        # (minutes the first time) never counts against a customer turn's time limit.
+        # Load the committed index and check the key (or recorded mode) before any conversation
+        # starts: a run that can't search refuses here, not halfway through a case.
         from teller.knowledge.retrievers import get_retriever
 
-        get_retriever(spec.retriever)  # type: ignore[arg-type]
+        get_retriever(spec.retriever, settings)  # type: ignore[arg-type]
     user_model, user_args = user_sim(settings)
     spec.models = spec.models or {"agent": agent_model, "user_sim": settings.model_for("user_sim")}
 

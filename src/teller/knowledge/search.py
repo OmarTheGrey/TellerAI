@@ -24,13 +24,26 @@ def retriever_from_profile(value: str | None) -> str:
     return _PROFILE_NAMES.get(v, v)
 
 
-def search_policy(query: str, k: int, retriever: str) -> list[dict[str, Any]]:
+def search_policy(query: str, k: int, retriever: str, settings: Any = None) -> list[dict[str, Any]]:
+    """`settings` gives the model mode and endpoint for the model-backed retrievers (default: the
+    process's Settings)."""
     from teller.knowledge.corpus import all_documents
     from teller.knowledge.retrievers import get_retriever
 
-    hits = get_retriever(retriever).search(query, k)  # type: ignore[arg-type]
+    hits = get_retriever(retriever, settings).search(query, k)  # type: ignore[arg-type]
     content = {d.id: d.content for d in all_documents()}
     return [
         {"id": h.doc_id, "title": h.title, "score": round(h.score, 4), "content": content[h.doc_id]}
         for h in hits
     ]
+
+
+def search_errors() -> tuple[type[Exception], ...]:
+    """What a model-backed search raises when it can't answer: hosts turn these into a structured
+    tool error instead of an answer from another retriever."""
+    from teller.knowledge.embeddings import EmbeddingsUnavailable
+    from teller.knowledge.ingest import IndexMissing
+    from teller.knowledge.rerank import RerankFailed
+    from teller.llm import ModelUnavailable
+
+    return (EmbeddingsUnavailable, IndexMissing, RerankFailed, ModelUnavailable)

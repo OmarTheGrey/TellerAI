@@ -260,8 +260,10 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
 
 StepsFactory = Callable[[str], Steps]
 _steps_factories: dict[str, StepsFactory] = {}
-# Which retriever answers search_policy in agents created from now on (set_retriever).
+# Which retriever answers search_policy in agents created from now on, and the settings (model mode,
+# endpoint) its model calls use (set_retriever).
 _retriever: list[str] = [KB_SEARCH]
+_search_settings: list[Any] = [None]
 
 
 def _default_k() -> int:
@@ -272,10 +274,12 @@ def _default_k() -> int:
     return int(yaml.safe_load(LIMITS_FILE.read_text(encoding="utf-8"))["search"]["default_k"])
 
 
-def set_retriever(name: str) -> None:
+def set_retriever(name: str, settings: Any = None) -> None:
     """`kb_search` (or a pre-M4 profile's `bm25 (KB_search)`): the benchmark's KB_search answers,
-    as before M4. One of the four retrievers: this host answers with it (contracts section 5)."""
+    as before M4. One of the four retrievers: this host answers with it (contracts section 5),
+    making its embedding and rerank calls with `settings` (live, or recorded at a replay's URL)."""
     _retriever[0] = retriever_from_profile(name) or KB_SEARCH
+    _search_settings[0] = settings
 
 
 def host_search() -> tuple[HostSearch | None, str]:
@@ -283,10 +287,12 @@ def host_search() -> tuple[HostSearch | None, str]:
     if name == KB_SEARCH:
         return None, name
 
+    settings = _search_settings[0]
+
     def run(query: str, k: int) -> str:
         import json
 
-        return json.dumps(search_policy(query, k, name), ensure_ascii=False)
+        return json.dumps(search_policy(query, k, name, settings), ensure_ascii=False)
 
     return run, name
 

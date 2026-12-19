@@ -1,4 +1,5 @@
-"""The OpenAI-compatible replay endpoint. A miss is an error, never a live call."""
+"""The OpenAI-compatible replay endpoint: chat completions and (from M4) embeddings, served from
+recording sets by request key. A miss is an error, never a live call."""
 
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from teller.recorded.store import RecordingSet
 
 
 def create_app(sets: list[RecordingSet]) -> Starlette:
-    """Serve POST /v1/chat/completions from the given recording sets, in order."""
+    """Serve POST /v1/chat/completions and /v1/embeddings from the given sets, in order."""
 
     async def chat_completions(request: Request) -> JSONResponse:
         try:
@@ -55,6 +56,7 @@ def create_app(sets: list[RecordingSet]) -> Starlette:
     return Starlette(
         routes=[
             Route("/v1/chat/completions", chat_completions, methods=["POST"]),
+            Route("/v1/embeddings", chat_completions, methods=["POST"]),
             Route("/healthz", healthz, methods=["GET"]),
         ]
     )
