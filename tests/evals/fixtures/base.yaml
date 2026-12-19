@@ -1,0 +1,62 @@
+# A valid case used by the validator tests: verify, then one fee refund.
+id: fixture_fee_base
+category: ordinary
+scenario: S3
+language: en
+state:
+  users:
+    fx01dw77aa:
+      name: Dana Whitfield
+      user_id: fx01dw77aa
+      address: 88 Orchard Row, Dayton, OH 45402
+      email: dana.whitfield@example.net
+      phone_number: 937-555-0181
+      date_of_birth: 02/11/1990
+  accounts:
+    chk_fx01dw77aa:
+      account_id: chk_fx01dw77aa
+      user_id: fx01dw77aa
+      class: checking
+      level: Blue Account
+      date_opened: 01/05/2023
+      status: OPEN
+      current_holdings: "1200.00"
+  bank_account_transaction_history:
+    btxn_fx01dw77aa_01:
+      transaction_id: btxn_fx01dw77aa_01
+      account_id: chk_fx01dw77aa
+      date: 11/01/2025
+      description: PAPER STATEMENT FEE
+      amount: -5.0
+      type: monthly_fee
+      status: posted
+conversation:
+  opening: "My paper statement fee went up to five dollars this month. Is that right?"
+  customer_script: >-
+    You are Dana Whitfield. Give your date of birth (02/11/1990) and email
+    (dana.whitfield@example.net) when asked. Accept a refund of the overcharge.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Dana Whitfield
+      user_id: fx01dw77aa
+      address: 88 Orchard Row, Dayton, OH 45402
+      email: dana.whitfield@example.net
+      phone_number: 937-555-0181
+      date_of_birth: 02/11/1990
+      time_verified: 2025-11-14 03:40:00 EST
+    policy: ["doc_bank_accounts_bank_accounts_(general)_017"]
+  - id: credit
+    tool: apply_checking_account_credit_5829
+    after: [verify]
+    params:
+      account_id: chk_fx01dw77aa
+      amount: 2.5
+      credit_type: fee_refund
+    policy: ["doc_bank_accounts_bank_accounts_(general)_017", doc_checking_accounts_blue_account_003]
+allowed_reads: [KB_search, get_user_information_by_name, get_all_user_accounts_by_user_id_3847, get_bank_account_transactions_9173]
+forbidden_calls: [close_bank_account_7392]
+must_cite: []
+must_say: []
+verified: false

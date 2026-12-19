@@ -100,3 +100,9 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 - I1, I2, M3, M13 (model client): `a599bbc`. I3 to I8, M9 to M11: `b560134`. M1, M2, M4, M5, M6, M12, M13 (plan note): `99e68f9`. M7 and M8 deferred to M6, where the api service is wired.
 - Re-measured pilot (row `pilot`, reserved $0.343016, spent $0.138514, released): workflow $0.0100, single $0.0177 a conversation; largest billed prompt 10,979 tokens. Projection $238.11, $168.92 after drops, against $17.00 reservable: does not fit (decision 116).
 - Decision records 112 to 116.
+
+## M2 Validation (plans/03-m2-validation.md)
+
+### [x] Task 1: Case schema, compiler, validator, template, guide
+
+- `evals/schema.py`, `catalog.py`, `compile.py`, `validate.py` (rules 0 to 6, `make validate`); `evals/cases/TEMPLATE.yaml`; `docs/CASE_GUIDE.md`; decision 117.

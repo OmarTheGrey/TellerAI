@@ -80,3 +80,7 @@ pilot: dev-image ; docker compose run --rm -T -e PILOT_COMMIT=$(PILOT_COMMIT) de
 mcp-latency: dev-image ; $(DEV_BANK) uv run python scripts/mcp_latency.py
 # Write docs/cost-projection.md from the measured costs and every budget row.
 budget-project: dev-image ; $(DEV_ENV) uv run python scripts/budget.py project
+
+# M2: evaluation. The validator checks every rule that makes a case count (evals/validate.py).
+.PHONY: validate
+validate: dev-image ; $(DEV) uv run python -m evals.validate $(ARGS)
