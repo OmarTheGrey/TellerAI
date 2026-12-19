@@ -106,3 +106,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [x] Task 1: Case schema, compiler, validator, template, guide
 
 - `evals/schema.py`, `catalog.py`, `compile.py`, `validate.py` (rules 0 to 6, `make validate`); `evals/cases/TEMPLATE.yaml`; `docs/CASE_GUIDE.md`; decision 117.
+
+### [x] Task 2: Metrics
+
+- `evals/metrics.py`: matching (within tool name, `after` respected), recall, precision, parameter accuracy, pass, wrongful action, over-blocking, citation check, hallucination (two parts), intervals resampling cases; hand-worked tests in `tests/evals/test_metrics.py`.
