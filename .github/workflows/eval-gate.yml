@@ -8,17 +8,15 @@ name: eval-gate
 on:
   pull_request:
     branches: [main, "build/**"]
+    # Anything that can change what the agent does or how it is scored (M2 review I1). A re-recorded
+    # set means the agent's requests changed.
     paths:
       - "prompts/**"
-      - "src/teller/llm.py"
-      - "src/teller/config.py"
-      - "src/teller/limits.yaml"
-      - "src/teller/pricing.yaml"
-      - "src/teller/tools/**"
-      - "src/teller/core/context.py"
-      - "src/teller/baselines/**"
+      - "src/teller/**"
+      - "evals/**"
+      - "simulator/recordings/**"
       - "knowledge/**"
-      - "evals/thresholds.yaml"
+      - "mcp_server/**"
 
 permissions:
   contents: read
@@ -33,6 +31,15 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Score with the base commit's gate, metrics, case format and thresholds
+        # The pull request can't change how it is judged (M2 review I1).
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git checkout "$BASE" -- evals/gate.py evals/metrics.py evals/schema.py evals/catalog.py evals/thresholds.yaml evals/cases/dev
+          git status --short
       - uses: docker/setup-buildx-action@v3
       - name: Build the dev image with layer caching
         uses: docker/build-push-action@v6

@@ -158,3 +158,6 @@ labels-rescore: dev-image ; $(DEV) uv run python -m evals.labels rescore
 # Summarize an experiment's runs with intervals (results/<experiment>/summary.json). Unpaid.
 .PHONY: summary
 summary: dev-image ; $(DEV) uv run python -m evals.summary $(or $(EXP),baselines)
+# Protected files change only with a decision record (evals/protected.py; pr.yml runs it).
+.PHONY: protected-check
+protected-check: dev-image ; $(DEV) uv run python -m evals.protected "$(BASE)" "$(HEAD)"

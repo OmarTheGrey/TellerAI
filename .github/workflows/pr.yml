@@ -48,6 +48,22 @@ jobs:
       - name: A planted secret is caught when staged, by the hook and by the history scan
         run: bash tests/compose/secrets.sh
 
+  # Protected files (contracts section 10): thresholds.yaml and SPLITS.sha256 change only with a new
+  # decision record in the same commit; targets.yaml never changes after its one revision.
+  protected:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Protected files change only with a decision record
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="$(git rev-parse HEAD~1)"; fi
+          python3 -m evals.protected "$BASE" "$(git rev-parse HEAD)"
+
   stack:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
