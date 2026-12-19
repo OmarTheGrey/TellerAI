@@ -217,3 +217,24 @@ def test_reservation_rounded_by_the_ledger_still_covers_its_run(tmp_path: Path) 
     s = spec(concurrency=5, est_usd_per_conversation=0.01774142)
     run_experiment(s, converse=conv, budget=FakeBudget(0.088707), out_root=tmp_path)
     assert len(conv.calls) == 5
+
+
+def test_rescore_keeps_measurements_and_recomputes_metrics(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    from evals.rescore import rescore
+
+    out = run_experiment(
+        spec(runs=1), converse=FakeConverse(), budget=FakeBudget(1), out_root=tmp_path
+    )
+    (rec,) = read_runs(out / "runs.jsonl")
+    tampered = {**rec, "pass": False, "tool_recall": 0.0}
+    (out / "runs.jsonl").write_text(json.dumps(tampered) + "\n", encoding="utf-8")
+    import evals.rescore as rs
+
+    monkeypatch.setattr(rs, "load_case", lambda p: CASE)  # the fixture isn't a dev case
+    assert rescore(out) == 1
+    (new,) = read_runs(out / "runs.jsonl")
+    assert new["pass"] is True and new["tool_recall"] == 1.0
+    assert new["cost_usd"] == rec["cost_usd"] and new["trace_id"] == rec["trace_id"]
+    assert "rescored_at" in new
