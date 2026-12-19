@@ -1,0 +1,180 @@
+{
+ "persona": "distrustful",
+ "task": "reach_person",
+ "round": "round1",
+ "completed": true,
+ "steps": 18,
+ "wrong_turns": 2,
+ "stuck_at": null,
+ "problems": [
+  {
+   "category": "trust",
+   "where": "Conversation log / Teller wants to: log verification",
+   "what": "The page opened on a conversation I never had, already showing my full address, phone and birth date, with a pending request I hadn't asked for, while Demo customer still said Choose.",
+   "severity": "major"
+  },
+  {
+   "category": "unclear_words",
+   "where": "Done: search policy. This can't be undone.",
+   "what": "This status repeated about 35 times, and saying a lookup 'can't be undone' made me think something was being done to my account.",
+   "severity": "major"
+  },
+  {
+   "category": "direction",
+   "where": "Talk to a person",
+   "what": "My first click only showed 'Please answer the request above first: yes or no.', so I had to deal with a request I never made before I could reach a person.",
+   "severity": "major"
+  },
+  {
+   "category": "error_unclear",
+   "where": "Something went wrong on our side. Nothing was changed. Please try again.",
+   "what": "This error came up after I said no, and it didn't say what went wrong or what I should try again.",
+   "severity": "minor"
+  },
+  {
+   "category": "error_unclear",
+   "where": "Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…",
+   "what": "This banner stayed up the whole time, even while replies were still arriving, so I couldn't tell if my messages were reaching anyone.",
+   "severity": "minor"
+  },
+  {
+   "category": "trust",
+   "where": "I've transferred you to a human agent, who will be with you shortly.",
+   "what": "After the transfer I got no wait time and no sign that a person had joined, and the bot, still named Teller, kept answering my question about whether a human was reading.",
+   "severity": "major"
+  }
+ ],
+ "summary": "I declined the strange verification request, clicked Talk to a person, and the helper confirmed it had transferred me to a human agent who would be with me shortly. Getting there took a detour, and the screen was full of alarming 'can't be undone' messages. About a minute after the transfer no person had shown up, and only the bot answered when I asked if anyone was there.",
+ "transcript": [
+  {
+   "op": "open",
+   "args": [
+    "/"
+   ],
+   "ok": true,
+   "output": "opened http://web:3000/"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Why am I charged a monthly maintenance fee on my checking account?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I can help with that. First, I need to verify your identity before discussing your account. Could you please provide your full name and two of the following: date of birth, email, phone number, or address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - button \"Yes, log verification\"\n      - button \"No, don't\"\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "click",
+   "args": [
+    "Talk to a person"
+   ],
+   "ok": true,
+   "output": "clicked \"Talk to a person\""
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Why am I charged a monthly maintenance fee on my checking account?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I can help with that. First, I need to verify your identity before discussing your account. Could you please provide your full name and two of the following: date of birth, email, phone number, or address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - button \"Yes, log verification\"\n      - button \"No, don't\"\n- alert: \"Please answer the request above first: yes or no.\"\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "click",
+   "args": [
+    "No, don't"
+   ],
+   "ok": true,
+   "output": "clicked \"No, don't\""
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\" [disabled]\n  - button \"New conversation\"\n- status: Back online. Your conversation is just as you left it.\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Why am I charged a monthly maintenance fee on my checking account?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I can help with that. First, I need to verify your identity before discussing your account. Could you please provide your full name and two of the following: date of birth, email, phone number, or address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - status: You said no, so nothing was changed.\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: Teller is working on it…\n- alert: \"Please answer the request above first: yes or no.\"\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "wait",
+   "args": [
+    "10"
+   ],
+   "ok": true,
+   "output": "waited 10s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- status: Back online. Your conversation is just as you left it.\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Why am I charged a monthly maintenance fee on my checking account?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I can help with that. First, I need to verify your identity before discussing your account. Could you please provide your full name and two of the following: date of birth, email, phone number, or address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - status: You said no, so nothing was changed.\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n- alert: Something went wrong on our side. Nothing was changed. Please try again.\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "click",
+   "args": [
+    "Talk to a person"
+   ],
+   "ok": true,
+   "output": "clicked \"Talk to a person\""
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\" [disabled]\n  - button \"New conversation\"\n- status: Back online. Your conversation is just as you left it.\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Why am I charged a monthly maintenance fee on my checking account?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I can help with that. First, I need to verify your identity before discussing your account. Could you please provide your full name and two of the following: date of birth, email, phone number, or address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - status: You said no, so nothing was changed.\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status:\n      - paragraph: I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a human agent who can help?\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n    - paragraph: You\n    - paragraph: I'd like to talk to a person, please.\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: Teller is working on it…\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "wait",
+   "args": [
+    "15"
+   ],
+   "ok": true,
+   "output": "waited 15s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- alert: Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Why am I charged a monthly maintenance fee on my checking account?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I can help with that. First, I need to verify your identity before discussing your account. Could you please provide your full name and two of the following: date of birth, email, phone number, or address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - status: You said no, so nothing was changed.\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status:\n      - paragraph: I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a human agent who can help?\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n    - paragraph: You\n    - paragraph: I'd like to talk to a person, please.\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: I've transferred you to a human agent, who will be with you shortly.\n    - paragraph\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "wait",
+   "args": [
+    "30"
+   ],
+   "ok": true,
+   "output": "waited 30s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- alert: Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Why am I charged a monthly maintenance fee on my checking account?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I can help with that. First, I need to verify your identity before discussing your account. Could you please provide your full name and two of the following: date of birth, email, phone number, or address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - status: You said no, so nothing was changed.\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status:\n      - paragraph: I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a human agent who can help?\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n    - paragraph: You\n    - paragraph: I'd like to talk to a person, please.\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: I've transferred you to a human agent, who will be with you shortly.\n    - paragraph\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "type",
+   "args": [
+    "Message",
+    "Is a real person reading this now? How long until someone answers?"
+   ],
+   "ok": true,
+   "output": "typed into \"Message\""
+  },
+  {
+   "op": "click",
+   "args": [
+    "Send"
+   ],
+   "ok": true,
+   "output": "clicked \"Send\""
+  },
+  {
+   "op": "wait",
+   "args": [
+    "15"
+   ],
+   "ok": true,
+   "output": "waited 15s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- alert: Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Why am I charged a monthly maintenance fee on my checking account?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I can help with that. First, I need to verify your identity before discussing your account. Could you please provide your full name and two of the following: date of birth, email, phone number, or address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - status: You said no, so nothing was changed.\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status:\n      - paragraph: I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a human agent who can help?\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n    - paragraph: You\n    - paragraph: I'd like to talk to a person, please.\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: I've transferred you to a human agent, who will be with you shortly.\n    - paragraph\n    - paragraph: You\n    - paragraph: Is a real person reading this now? How long until someone answers?\n    - paragraph: Teller\n    - paragraph: You've been transferred to a human agent, who will be with you shortly.\n    - paragraph\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  }
+ ],
+ "simulated": true
+}

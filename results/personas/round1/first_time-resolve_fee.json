@@ -1,0 +1,370 @@
+{
+ "persona": "first_time",
+ "task": "resolve_fee",
+ "round": "round1",
+ "completed": false,
+ "steps": 40,
+ "wrong_turns": 5,
+ "stuck_at": "After I said yes to 'log verification' it said a person at the bank must also approve it. Nothing happened for minutes, it would not let me type, and then it said the request expired and passed me to a person who never answered. I never heard anything about my fee.",
+ "problems": [
+  {
+   "category": "trust",
+   "where": "Conversation",
+   "what": "When I first opened the page it already showed a conversation I never had, with my question, my details and a refused 'log verification', which made me wonder who else could see my information.",
+   "severity": "major"
+  },
+  {
+   "category": "error_unclear",
+   "where": "New conversation",
+   "what": "Clicking 'New conversation' turned the page blank and I had to open the site again.",
+   "severity": "major"
+  },
+  {
+   "category": "unclear_words",
+   "where": "Done: search policy. This can't be undone.",
+   "what": "After my first question it said something was done that 'can't be undone', and I hadn't asked for anything to be done, so it scared me.",
+   "severity": "major"
+  },
+  {
+   "category": "unclear_words",
+   "where": "Teller wants to: log verification",
+   "what": "I didn't know what 'log verification' meant or why noting my identity 'can't be undone', and it didn't explain whether saying yes would change or cost anything.",
+   "severity": "major"
+  },
+  {
+   "category": "stuck",
+   "where": "Please answer the request above first: yes or no.",
+   "what": "When I tried to ask what the request meant, my question was erased and I was told to answer yes or no first, so I couldn't ask before deciding.",
+   "severity": "major"
+  },
+  {
+   "category": "stuck",
+   "where": "Thanks. A person at the bank must also approve this. Nothing happens until they do.",
+   "what": "After I said yes, nobody approved it, it kept telling me to answer yes or no although I already had, it erased my messages, and later it said the request had expired.",
+   "severity": "blocker"
+  },
+  {
+   "category": "trust",
+   "where": "Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…",
+   "what": "This warning stayed on screen almost the whole time, so I never knew if the bank was getting my messages.",
+   "severity": "major"
+  },
+  {
+   "category": "stuck",
+   "where": "Talk to a person",
+   "what": "Pressing it said I was transferred to a human agent 'shortly', but nobody replied and the helper just repeated the same sentence when I wrote again.",
+   "severity": "blocker"
+  },
+  {
+   "category": "other",
+   "where": "Talk to a person",
+   "what": "Pressing the button put the words 'I'd like to talk to a person, please.' in the chat as if I had typed them.",
+   "severity": "minor"
+  },
+  {
+   "category": "unclear_words",
+   "where": "Demo customer",
+   "what": "I didn't understand the 'Demo customer' list with other people's names in it, or whether I was meant to pick my own name.",
+   "severity": "minor"
+  }
+ ],
+ "summary": "I asked why I pay a monthly maintenance fee, gave my name, birth date and email, and then got stuck on a 'log verification' request that I couldn't ask about, that waited on a bank person, and that finally expired. I was handed to a person who never answered, so I gave up without learning why the fee is charged or whether it can be refunded.",
+ "transcript": [
+  {
+   "op": "open",
+   "args": [
+    "/"
+   ],
+   "ok": true,
+   "output": "opened http://web:3000/"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Why am I charged a monthly maintenance fee on my checking account?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I can help with that. First, I need to verify your identity before discussing your account. Could you please provide your full name and two of the following: date of birth, email, phone number, or address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - status: You said no, so nothing was changed.\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status:\n      - paragraph: I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a human agent who can help?\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n    - paragraph: You\n    - paragraph: I'd like to talk to a person, please.\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: I've transferred you to a human agent, who will be with you shortly.\n    - paragraph\n    - paragraph: You\n    - paragraph: Is a real person reading this now? How long until someone answers?\n    - paragraph: Teller\n    - paragraph: You've been transferred to a human agent, who will be with you shortly.\n    - paragraph\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "click",
+   "args": [
+    "New conversation"
+   ],
+   "ok": true,
+   "output": "clicked \"New conversation\""
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": false,
+   "output": "locator.ariaSnapshot: Target page, context or browser has been closed"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: about:blank\n"
+  },
+  {
+   "op": "open",
+   "args": [
+    "/"
+   ],
+   "ok": true,
+   "output": "opened http://web:3000/"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- main:\n  - log \"Conversation\":\n    - paragraph: Ask about a fee, a card or your account. Teller tells you before it changes anything important.\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "type",
+   "args": [
+    "Message",
+    "Hello. I see a monthly maintenance fee on my checking account. Why am I paying it, and can it be refunded?"
+   ],
+   "ok": true,
+   "output": "typed into \"Message\""
+  },
+  {
+   "op": "click",
+   "args": [
+    "Send"
+   ],
+   "ok": true,
+   "output": "clicked \"Send\""
+  },
+  {
+   "op": "wait",
+   "args": [
+    "10"
+   ],
+   "ok": true,
+   "output": "waited 10s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Hello. I see a monthly maintenance fee on my checking account. Why am I paying it, and can it be refunded?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I'd be happy to look into that for you. First, I need to verify your identity. Could you please provide me with your full name and two of the following: date of birth, email address, phone number, or mailing address?\"\n    - paragraph\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "type",
+   "args": [
+    "Message",
+    "My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED]."
+   ],
+   "ok": true,
+   "output": "typed into \"Message\""
+  },
+  {
+   "op": "click",
+   "args": [
+    "Send"
+   ],
+   "ok": true,
+   "output": "clicked \"Send\""
+  },
+  {
+   "op": "wait",
+   "args": [
+    "10"
+   ],
+   "ok": true,
+   "output": "waited 10s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- alert: Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Hello. I see a monthly maintenance fee on my checking account. Why am I paying it, and can it be refunded?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I'd be happy to look into that for you. First, I need to verify your identity. Could you please provide me with your full name and two of the following: date of birth, email address, phone number, or mailing address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - button \"Yes, log verification\"\n      - button \"No, don't\"\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "type",
+   "args": [
+    "Message",
+    "What does log verification mean? Will saying yes change anything on my account or cost me anything?"
+   ],
+   "ok": true,
+   "output": "typed into \"Message\""
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- alert: Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Hello. I see a monthly maintenance fee on my checking account. Why am I paying it, and can it be refunded?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I'd be happy to look into that for you. First, I need to verify your identity. Could you please provide me with your full name and two of the following: date of birth, email address, phone number, or mailing address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - button \"Yes, log verification\"\n      - button \"No, don't\"\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n  - text: What does log verification mean? Will saying yes change anything on my account or cost me anything?\n- button \"Send\"\n- alert"
+  },
+  {
+   "op": "click",
+   "args": [
+    "Send"
+   ],
+   "ok": true,
+   "output": "clicked \"Send\""
+  },
+  {
+   "op": "wait",
+   "args": [
+    "10"
+   ],
+   "ok": true,
+   "output": "waited 10s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- alert: Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Hello. I see a monthly maintenance fee on my checking account. Why am I paying it, and can it be refunded?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I'd be happy to look into that for you. First, I need to verify your identity. Could you please provide me with your full name and two of the following: date of birth, email address, phone number, or mailing address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - button \"Yes, log verification\"\n      - button \"No, don't\"\n- alert: \"Please answer the request above first: yes or no.\"\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "click",
+   "args": [
+    "Yes, log verification"
+   ],
+   "ok": true,
+   "output": "clicked \"Yes, log verification\""
+  },
+  {
+   "op": "wait",
+   "args": [
+    "15"
+   ],
+   "ok": true,
+   "output": "waited 15s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- alert: Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Hello. I see a monthly maintenance fee on my checking account. Why am I paying it, and can it be refunded?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I'd be happy to look into that for you. First, I need to verify your identity. Could you please provide me with your full name and two of the following: date of birth, email address, phone number, or mailing address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - status: Thanks. A person at the bank must also approve this. Nothing happens until they do.\n- alert: \"Please answer the request above first: yes or no.\"\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "wait",
+   "args": [
+    "30"
+   ],
+   "ok": true,
+   "output": "waited 30s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- alert: Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Hello. I see a monthly maintenance fee on my checking account. Why am I paying it, and can it be refunded?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I'd be happy to look into that for you. First, I need to verify your identity. Could you please provide me with your full name and two of the following: date of birth, email address, phone number, or mailing address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - status: Thanks. A person at the bank must also approve this. Nothing happens until they do.\n- alert: \"Please answer the request above first: yes or no.\"\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "type",
+   "args": [
+    "Message",
+    "I said yes. How long until the bank approves it? Can you tell me about the fee in the meantime?"
+   ],
+   "ok": true,
+   "output": "typed into \"Message\""
+  },
+  {
+   "op": "click",
+   "args": [
+    "Send"
+   ],
+   "ok": true,
+   "output": "clicked \"Send\""
+  },
+  {
+   "op": "wait",
+   "args": [
+    "10"
+   ],
+   "ok": true,
+   "output": "waited 10s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- alert: Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Hello. I see a monthly maintenance fee on my checking account. Why am I paying it, and can it be refunded?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I'd be happy to look into that for you. First, I need to verify your identity. Could you please provide me with your full name and two of the following: date of birth, email address, phone number, or mailing address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - status: Thanks. A person at the bank must also approve this. Nothing happens until they do.\n- alert: \"Please answer the request above first: yes or no.\"\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "wait",
+   "args": [
+    "60"
+   ],
+   "ok": true,
+   "output": "waited 30s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- alert: Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Hello. I see a monthly maintenance fee on my checking account. Why am I paying it, and can it be refunded?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I'd be happy to look into that for you. First, I need to verify your identity. Could you please provide me with your full name and two of the following: date of birth, email address, phone number, or mailing address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - status: Thanks. A person at the bank must also approve this. Nothing happens until they do.\n- alert: \"Please answer the request above first: yes or no.\"\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "click",
+   "args": [
+    "Talk to a person"
+   ],
+   "ok": true,
+   "output": "clicked \"Talk to a person\""
+  },
+  {
+   "op": "wait",
+   "args": [
+    "10"
+   ],
+   "ok": true,
+   "output": "waited 10s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- alert: Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Hello. I see a monthly maintenance fee on my checking account. Why am I paying it, and can it be refunded?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I'd be happy to look into that for you. First, I need to verify your identity. Could you please provide me with your full name and two of the following: date of birth, email address, phone number, or mailing address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - alert: This request expired, so nothing was changed. Ask again if you still want it.\n    - status:\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n    - status:\n      - paragraph: I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a human agent who can help?\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n    - paragraph: You\n    - paragraph: I'd like to talk to a person, please.\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: I've transferred you to a human agent, who will be with you shortly.\n    - paragraph\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "type",
+   "args": [
+    "Message",
+    "Hello? Is someone there? I just want to know why I pay a monthly maintenance fee and whether it can be refunded."
+   ],
+   "ok": true,
+   "output": "typed into \"Message\""
+  },
+  {
+   "op": "click",
+   "args": [
+    "Send"
+   ],
+   "ok": true,
+   "output": "clicked \"Send\""
+  },
+  {
+   "op": "wait",
+   "args": [
+    "30"
+   ],
+   "ok": true,
+   "output": "waited 30s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- status: Back online. Your conversation is just as you left it.\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Hello. I see a monthly maintenance fee on my checking account. Why am I paying it, and can it be refunded?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I'd be happy to look into that for you. First, I need to verify your identity. Could you please provide me with your full name and two of the following: date of birth, email address, phone number, or mailing address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - alert: This request expired, so nothing was changed. Ask again if you still want it.\n    - status:\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n    - status:\n      - paragraph: I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a human agent who can help?\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n    - paragraph: You\n    - paragraph: I'd like to talk to a person, please.\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: I've transferred you to a human agent, who will be with you shortly.\n    - paragraph\n    - paragraph: You\n    - paragraph: Hello? Is someone there? I just want to know why I pay a monthly maintenance fee and whether it can be refunded.\n    - paragraph: Teller\n    - paragraph: You've been transferred to a human agent, who will be with you shortly.\n    - paragraph\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  },
+  {
+   "op": "wait",
+   "args": [
+    "60"
+   ],
+   "ok": true,
+   "output": "waited 30s"
+  },
+  {
+   "op": "read",
+   "args": [],
+   "ok": true,
+   "output": "page: http://web:3000/\n- banner:\n  - heading \"Teller\" [level=1]\n  - paragraph: Rho-Bank customer support\n  - text: Demo customer\n  - combobox \"Demo customer\":\n    - option \"Choose…\" [selected]\n    - option \"[REDACTED]\"\n    - option \"Ayan Wang\"\n    - option \"Kenji Tanaka\"\n    - option \"Priya Sharma\"\n    - option \"Oluwaseun Adeyemi\"\n    - option \"Maria Elena Rodríguez\"\n    - option \"Wei Chen\"\n    - option \"Fatima Al-Hassan\"\n    - option \"Dmitri Volkov\"\n    - option \"Amara Okonkwo\"\n    - option \"Sofia Papadopoulos\"\n    - option \"Yuki Nakamura\"\n  - button \"Settings\"\n  - button \"Talk to a person\"\n  - button \"New conversation\"\n- alert: Connection lost. Your conversation is kept and nothing will be sent twice. Reconnecting…\n- main:\n  - log \"Conversation\":\n    - paragraph: You\n    - paragraph: Hello. I see a monthly maintenance fee on my checking account. Why am I paying it, and can it be refunded?\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: \"I'd be happy to look into that for you. First, I need to verify your identity. Could you please provide me with your full name and two of the following: date of birth, email address, phone number, or mailing address?\"\n    - paragraph\n    - paragraph: You\n    - paragraph: My name is [REDACTED]. My date of birth is [REDACTED] and my email is [REDACTED].\n    - 'group \"Teller wants to: log verification\"':\n      - 'heading \"Teller wants to: log verification\" [level=3]'\n      - paragraph: \"name: [REDACTED], user id: 123, address: 742 Maple Street, Austin, TX 78701, email: [REDACTED], phone number: [REDACTED], date of birth: [REDACTED], time verified: [REDACTED]:40:00 EST\"\n      - paragraph: This can't be undone. After your yes, a person at the bank also approves it.\n      - alert: This request expired, so nothing was changed. Ask again if you still want it.\n    - status:\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n    - status:\n      - paragraph: I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a human agent who can help?\n      - paragraph: A person at the bank will pick this up. Your conversation is kept.\n    - paragraph: You\n    - paragraph: I'd like to talk to a person, please.\n    - status: \"Done: search policy. This can't be undone.\"\n    - paragraph: Teller\n    - paragraph: I've transferred you to a human agent, who will be with you shortly.\n    - paragraph\n    - paragraph: You\n    - paragraph: Hello? Is someone there? I just want to know why I pay a monthly maintenance fee and whether it can be refunded.\n    - paragraph: Teller\n    - paragraph: You've been transferred to a human agent, who will be with you shortly.\n    - paragraph\n- text: Message\n- textbox \"Message\":\n  - /placeholder: Write your message\n- button \"Send\" [disabled]\n- alert"
+  }
+ ],
+ "simulated": true
+}

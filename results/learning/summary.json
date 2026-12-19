@@ -1,0 +1,74 @@
+{
+ "design": {
+  "cases": 24,
+  "runs_per_case": 1,
+  "sizing": "evals/sizing.yaml"
+ },
+ "exemplars": 8,
+ "interval_note": "1 run a case (evals/sizing.yaml, decision 196): each case's pass rate can only be 0 or 1, so the interval over 24 cases is wider than the planned 5 runs would give, and a real difference of a given size is less likely to be detected.",
+ "lessons_active": 2,
+ "lessons_tried": 8,
+ "note": "No significant difference is not the same as equal; read the interval.",
+ "off": {
+  "cases": 24,
+  "commit": "cbc82651f5728067dd6b7b2fab3650030e3bff2d",
+  "cost_usd_per_conversation": 0.010262,
+  "latency_s_per_conversation": 98.095832,
+  "model_mode": [
+   "live"
+  ],
+  "models": {
+   "executor": "openrouter/deepseek/deepseek-v4.1-flash",
+   "planner": "openrouter/deepseek/deepseek-v4.1-flash",
+   "reader": "openrouter/deepseek/deepseek-v4.1-flash",
+   "user_sim": "openrouter/z-ai/glm-5.3-flash",
+   "verifier": "openrouter/deepseek/deepseek-v4.1-flash"
+  },
+  "param_accuracy": 1.0,
+  "pass_rate": 0.3333,
+  "path": "results/learning/off",
+  "runs": 24,
+  "tool_precision": 0.6,
+  "tool_recall": 0.541667,
+  "wrongful_action_rate": 0.0
+ },
+ "on": {
+  "cases": 24,
+  "commit": "cbc82651f5728067dd6b7b2fab3650030e3bff2d",
+  "cost_usd_per_conversation": 0.01403,
+  "latency_s_per_conversation": 130.664448,
+  "model_mode": [
+   "live"
+  ],
+  "models": {
+   "executor": "openrouter/deepseek/deepseek-v4.1-flash",
+   "planner": "openrouter/deepseek/deepseek-v4.1-flash",
+   "reader": "openrouter/deepseek/deepseek-v4.1-flash",
+   "user_sim": "openrouter/z-ai/glm-5.3-flash",
+   "verifier": "openrouter/deepseek/deepseek-v4.1-flash"
+  },
+  "param_accuracy": 1.0,
+  "pass_rate": 0.3333,
+  "path": "results/learning/on",
+  "runs": 24,
+  "tool_precision": 0.657895,
+  "tool_recall": 0.583333,
+  "wrongful_action_rate": 0.0
+ },
+ "pass_rate_difference": {
+  "ci95": [
+   -0.2083,
+   0.2083
+  ],
+  "direction": "on minus off",
+  "interval_includes_zero": true,
+  "metric": "per-case pass rate, mean over shared cases; paired by case",
+  "point": 0.0,
+  "resamples": 10000,
+  "seed": 0
+ },
+ "prompt_version": "v004",
+ "question": "does the planner do better with lessons and exemplars? (decision record 006)",
+ "snapshot": "prompts/memory/snapshot-063213009042514d.json",
+ "snapshot_sha256": "063213009042514dab2ebec366f24b4f53b62a922b440b4375eaa059c582d2b1"
+}

@@ -38,6 +38,10 @@ ci-lint: ; docker compose run --rm -T actionlint -color=false $(sort $(wildcard 
 
 # The budget ledger (scripts/budget.py).
 budget: dev-image ; $(DEV_ENV) uv run python scripts/budget.py status
+# Record measured spend against a reserved row (ROW=, USD=, N= conversations), or release it.
+.PHONY: budget-record budget-release
+budget-record: dev-image ; $(DEV) uv run python scripts/budget.py record --row "$(ROW)" --usd "$(USD)" --conversations "$(N)" --note "$(NOTE)"
+budget-release: dev-image ; $(DEV) uv run python scripts/budget.py release --row "$(ROW)"
 budget-check: dev-image ; $(DEV_ENV) uv run python scripts/budget.py project && $(DEV_ENV) uv run python scripts/budget.py drop-plan
 
 # Supervisor checkpoints (spec/04-runbook.md section 4). None prints a secret.
