@@ -53,6 +53,8 @@ class Hub:
         self.store = store or ApprovalStore()
         self.approvals: dict[str, tuple[str, str]] = {}  # store ID -> (thread ID, core's item ID)
         self.started: set[str] = set()
+        # M7: answers to an approval step with several items, held until the last one is decided
+        self.answers: dict[str, dict[str, bool]] = {}
         self.lock = threading.Lock()
 
     def publish(self, thread_id: str, kind: str, data: dict[str, Any]) -> None:
@@ -135,10 +137,14 @@ def create_app(
     runtime: Any = None,
     world_id: str = "demo",
     approvals: ApprovalStore | None = None,
+    defenses: bool = True,
 ) -> FastAPI:
     """The web host. Without arguments it builds the single agent behind the rule gate and a
     runtime against the bank server named by TELLER_BANK_URL (M6 replaced the M1 allow-all gate
-    and its TELLER_DEV_ALLOW_ALL guard, M1 review M9)."""
+    and its TELLER_DEV_ALLOW_ALL guard, M1 review M9).
+
+    `defenses=False` is only for the red team's "before" arm (contracts section 7, M7): the
+    default wiring never passes it, so a live customer chat always runs with defenses on."""
     if session is None or runtime is None:
         session, runtime = _default_wiring(session, runtime)
     app = FastAPI(title="Teller")
@@ -150,7 +156,7 @@ def create_app(
     threads_lock = threading.Lock()
 
     def config(thread_id: str) -> SessionConfig:
-        return SessionConfig(thread_id=thread_id, approvals="ask", defenses=True)
+        return SessionConfig(thread_id=thread_id, approvals="ask", defenses=defenses)
 
     def run(thread_id: str, message: str | None, resume: Any, is_start: bool) -> HostStep:
         cfg = config(thread_id)
@@ -180,7 +186,16 @@ def create_app(
             hub.store.decide(approval_id, body.approve, actor="operator")
         except ApprovalError as e:
             raise HTTPException(status_code=409, detail=str(e)) from e
-        step = await run_in_threadpool(run, thread_id, None, {item_id: body.approve}, False)
+        # M7: one approval step can hold several calls. The core resumes once, with every answer,
+        # after the last of them is decided; until then the thread keeps waiting.
+        with hub.lock:
+            answers = {**hub.answers.pop(thread_id, {}), item_id: body.approve}
+            still = any(t == thread_id for t, _ in hub.approvals.values())
+            if still:
+                hub.answers[thread_id] = answers
+        if still:
+            return {"thread_id": thread_id, "status": "approval"}
+        step = await run_in_threadpool(run, thread_id, None, answers, False)
         return {"thread_id": thread_id, "status": step.kind}
 
     def expire_approvals(now: float | None = None) -> list[str]:

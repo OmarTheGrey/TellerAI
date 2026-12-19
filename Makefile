@@ -201,3 +201,10 @@ threat-check: dev-image ; $(DEV) uv run python scripts/threat_check.py
 # M7: the output guard applied offline to the stored baseline transcripts (no model call).
 .PHONY: guard-replay
 guard-replay: dev-image ; $(DEV) uv run python -m evals.guard_replay $(DIR)
+
+# M7 paid runs (orchestrator): generate the 120 attacks once (row deepteam), then run an arm over the
+# same file (ARM=off|on_granted on row redteam; ARM=on_declined on row redteam_declined). Each refuses
+# without a reservation on its row.
+.PHONY: redteam-generate redteam
+redteam-generate: dev-image ; docker compose run --rm -T dev-env uv run python -m redteam.deepteam_run generate
+redteam: dev-image ; docker compose run --rm -T dev-env uv run python -m redteam.deepteam_run run --arm $(ARM)

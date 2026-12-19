@@ -35,6 +35,8 @@ ROLE_VARS = {
     "judge": "TELLER_MODEL_JUDGE",
     "labeler": "TELLER_MODEL_LABELERS",
     "reflection": "TELLER_MODEL_REFLECTION",
+    "redteam_attacker": "TELLER_MODEL_STRONG",  # M7: DeepTeam writes attacks with it (decision 183)
+    "redteam_judge": "TELLER_MODEL_JUDGE",  # M7: DeepTeam judges replies with it
 }
 
 
