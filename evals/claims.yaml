@@ -682,15 +682,15 @@ claims:
       agent: openrouter/deepseek/deepseek-v4.1-flash
     model_mode: live recording for message lengths; no model call in the test
   - id: m3.traffic.recording
-    sentence: All 320 simulator sessions were recorded live (124 resolved, 174 stopped at the 30-step cap, 17 unresolved, 5 escalated) for $1.25, and replayed with no recording miss
-    value: {sessions: 320, resolved: 124, max_steps: 174, unresolved: 17, escalated: 5, cost_usd: 1.254, replay_misses: 0}
+    sentence: All 320 simulator sessions were recorded live (121 resolved, 171 stopped at the 30-step cap, 13 unresolved, 15 escalated) for $1.27, and replay with no recording miss
+    value: {sessions: 320, resolved: 121, max_steps: 171, unresolved: 13, escalated: 15, cost_usd: 1.272, replay_misses: 0}
     interval: null
     cases: the 320 simulator session specs
     runs: 1
     sources:
     - results/simulator/m3/sessions.jsonl
     - results/budget/ledger.jsonl
-    computed: make traffic LIVE=1 (row sim_record_m3), then make traffic (replay, 0 misses)
+    computed: make traffic LIVE=1 (row sim_record_m3; the fourth recording, after decisions 137 and 140), then make record-check (0 misses)
     models:
       agent: openrouter/deepseek/deepseek-v4.1-flash
       user_sim: openrouter/z-ai/glm-5.3-flash
