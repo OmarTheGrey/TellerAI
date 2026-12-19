@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -65,7 +66,8 @@ def test_markdown_document_gets_an_id_from_its_name(kb: tuple[Path, Path]) -> No
 
 def test_duplicate_id_refused(kb: tuple[Path, Path]) -> None:
     mpath, added = kb
-    bench = benchmark_documents()[0]
+    # A benchmark ID that passes the ID rule, so the clash, not the format, is what's refused.
+    bench = next(d for d in benchmark_documents() if re.fullmatch(r"doc_[A-Za-z0-9_-]+", d.id))
     clash = _write(added.parent / "a.json", {"id": bench.id, "title": "x", "content": "other"})
     with pytest.raises(ManifestError, match="never replaced"):
         ingest.add_document(clash, manifest_path=mpath, added_dir=added, index=False)
