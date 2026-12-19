@@ -177,3 +177,8 @@ test-db: dev-image
 # M6: one scripted conversation into an escalation; prints the operator packet (no model call).
 .PHONY: escalate
 escalate: dev-image ; $(DEV) uv run python scripts/escalate.py "$(REASON)"
+
+# M6: recompute the audit chain and report the first edited row or missing sequence number.
+# FILE=path for a benchmark run's chain (default results/audit/audit.jsonl); TELLER_AUDIT_DSN for Postgres.
+.PHONY: audit-verify
+audit-verify: dev-image ; docker compose run --rm -T -e TELLER_AUDIT_DSN dev uv run python -m teller.gate.audit verify $(if $(FILE),--file "$(FILE)",)

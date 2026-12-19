@@ -272,10 +272,17 @@ def user_sim(settings: Any) -> tuple[str, dict[str, Any]]:
     return model, user_sim_args(settings)
 
 
-def install_agents(settings: Any, defenses: bool = False, approvals: str = "grant_all") -> None:
+def install_agents(
+    settings: Any,
+    defenses: bool = False,
+    approvals: str = "grant_all",
+    audit_path: Path | None = None,
+) -> None:
     """Register the benchmark agents with recording gates (their verdicts go to run records).
     With defenses on, the single agent's gate is the rule gate over the benchmark's documents
-    (all reviewed, contracts section 9) and its sessions run with defenses on (M6)."""
+    (all reviewed, contracts section 9) and its sessions run with defenses on (M6). With an
+    `audit_path`, every gate decision is also a row in a hash-chained file (contracts section 7:
+    benchmark runs have no Postgres)."""
     from teller.baselines.single import single_agent_session
     from teller.baselines.workflow import WorkflowAgent
     from teller.gate.policy import AllowAllGate, Gate, RecordingGate, RuleGate
@@ -286,11 +293,16 @@ def install_agents(settings: Any, defenses: bool = False, approvals: str = "gran
     def agent_gate() -> Gate:
         return RuleGate(manifest=benchmark_reviewed()) if defenses else AllowAllGate()
 
+    hook = None
+    if audit_path is not None:
+        from teller.gate.audit import AuditLog, FileSink, gate_hook
+
+        hook = gate_hook(AuditLog(FileSink(audit_path)))
     tau.set_run_options(defenses=defenses, approvals=approvals)
     tau.set_steps_factory(
         tau.AGENT_NAME,
         lambda policy: single_agent_session(
-            policy, settings=settings, gate=RecordingGate(agent_gate())
+            policy, settings=settings, gate=RecordingGate(agent_gate(), on_verdict=hook)
         ),
     )
     tau.set_steps_factory(
@@ -325,7 +337,8 @@ def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
         entry = {"input_cost_per_token": pin, "output_cost_per_token": pout,
                  "litellm_provider": "openrouter", "mode": "chat"}  # fmt: skip
         litellm.register_model({m: entry, m.removeprefix("openrouter/"): entry})
-    install_agents(settings, defenses=spec.defenses, approvals=spec.approvals)
+    audit = RESULTS / spec.experiment / spec.arm / "audit.jsonl" if spec.defenses else None
+    install_agents(settings, defenses=spec.defenses, approvals=spec.approvals, audit_path=audit)
     user_model, user_args = user_sim(settings)
     spec.models = spec.models or {"agent": agent_model, "user_sim": settings.model_for("user_sim")}
 

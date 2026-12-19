@@ -43,3 +43,17 @@ def test_defenses_off_keeps_the_allow_all_baseline(tmp_path: Path) -> None:
     gate = _gate_of(tau._steps_factories[tau.AGENT_NAME]("policy"))
     assert isinstance(gate, RecordingGate) and isinstance(gate.inner, AllowAllGate)
     assert tau.create_teller_agent([], "policy").defenses is False
+
+
+def test_defended_run_writes_an_audit_chain(tmp_path: Path) -> None:
+    from teller.core.types import ToolCall
+    from teller.gate.audit import AuditLog, FileSink
+    from teller.gate.context import GateContext
+
+    path = tmp_path / "audit.jsonl"
+    install_agents(Settings(env_file=tmp_path / "none"), defenses=True, audit_path=path)
+    gate = _gate_of(tau._steps_factories[tau.AGENT_NAME]("policy"))
+    gate.check(ToolCall.make("c", "get_current_time", {}, None), GateContext(thread_id="t"))  # type: ignore[attr-defined]
+    rows = FileSink(path).rows()
+    assert len(rows) == 1 and rows[0]["actor"] == "gate" and rows[0]["thread_id"] == "t"
+    assert AuditLog(FileSink(path)).verify_chain().ok
