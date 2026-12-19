@@ -82,3 +82,232 @@ Those in `plans/README.md`, plus:
 **Paid runs:** rows `baseline_workflow`, `baseline_single`, `blocked_pr`, `unanswerable` (15), `rerecord_small`; labelling and judging as separate ledger lines.
 
 **After the tasks:** run `bash scripts/heldout.sh write`. It runs the case author and solver as separate sessions in the vault, then `make seal`. Never open the vault. Acceptance runs after that.
+
+## Expanded steps (written when M2 opened)
+
+Decision records 101 to 116 correct this plan where they disagree: 44 hidden tools (103), 96 τ-bench
+tasks (106), the τ split (107), the spend cap, context budget, idempotency and gate routing (109 to
+116). The M1 review's minor M2 (check spend after each conversation or chunk, not between arms) is
+built into the runner (Task 3). M7 and M8 of that review stay deferred to M6, where the api service
+is wired. New decision records are numbered from 117.
+
+Order: every unpaid task first (1 to 6, 10, 11, 13, and the unpaid parts of 8, 9, 12, 14); then the
+paid rows in this order, each reserved with `budget.py reserve` before it runs, spend recorded per
+chunk, then released: `baseline_workflow`, `baseline_single` (Task 7), `case` (the unseen-case run of
+Task 3, a new five-conversation row, decision 118), `blocked_pr` (Task 12), `unanswerable` and
+`rerecord_small` (Task 14), then `labelling` and `judge` (Task 9). A refused reservation stops paid
+work: the row and the reason go to `build/BLOCKED.md`, nothing is shrunk or moved to another row.
+
+Every step "commit" means: `make check` green, tick the task in `build/PROGRESS.md`, commit.
+
+### Task 1: Case schema, compiler, validator, template, guide
+
+**Files:** create `evals/__init__.py`, `evals/schema.py`, `evals/compile.py`, `evals/validate.py`,
+`evals/cases/TEMPLATE.yaml`, `docs/CASE_GUIDE.md`, `tests/evals/test_validate.py`,
+`tests/evals/fixtures/` (one case per rule); `docs/decisions/117-case-format.md`.
+
+- [ ] Step 1: write `tests/evals/test_validate.py`: a valid base fixture (seeded customer, verify
+  then a fee credit) and five fixtures each breaking exactly one rule; `test_rule1_silence_must_fail`
+  (only optional reads: an empty transcript scores 1, rule 1 reported and no other),
+  `test_rule2_replay_is_deterministic` (a call that returns an error on replay: rule 2 only),
+  `test_rule3_action_needs_policy` (a write with no policy, and one citing a document that doesn't
+  exist), `test_rule4_blind_solve_must_match` (a solution with another amount: rule 4; the right
+  solution: none), `test_rule5_near_copy_across_splits` (same tool sequence and argument pattern; a
+  heavily overlapping opening), `test_template_validates`, `test_compiled_basis_is_explicit` (DB
+  only for writes), `test_action_basis_added_for_stateless_required_call` (a required
+  `transfer_to_human_agents` adds ACTION with `compare_args` from plain-equals parameters), plus
+  unknown tool and parameter names giving a one-line hint with the closest name.
+- [ ] Step 2: `make test T=tests/evals/test_validate.py`: fails (no module).
+- [ ] Step 3: implement. `schema.py`: Pydantic `Case` (extra fields forbidden), matchers (bare value,
+  `equals`, `one_of`, `approx`+`tol`, `regex`, `any`), `gold` required for any non-equals matcher,
+  six categories, S1 to S5, `required: false` only for calls that don't change state. `compile.py`:
+  `compile_case(case) -> tau2 Task`: `state` to `agent_data` (`{table: {data: rows}}`), opening,
+  script and language instruction to the customer's instructions, required calls with gold
+  arguments to reference actions (hidden tools become unlock plus `call_discoverable_agent_tool`
+  with a JSON string), `reward_basis` DB, plus ACTION when a required call doesn't change state.
+  `validate.py`: `validate_case(case, solution=None) -> list[RuleFailure]`, rules 1 to 4 through the
+  benchmark's own `evaluate_simulation` and environment, `near_copies(dev, heldout)`, a file-level
+  `validate_tree()` adding rule 5 (hashes against `SPLITS.sha256`) and rule 6 (dataset card), and a
+  CLI. Imports nothing from `teller`; reads `catalogue.yaml` as data.
+- [ ] Step 4: run the test, then `make check`. Add `make validate`.
+- [ ] Step 5: commit.
+
+### Task 2: Metrics
+
+**Files:** `evals/metrics.py`, `tests/evals/test_metrics.py`.
+
+- [ ] Step 1: the ten hand-worked tests named in the table, plus `paired_diff_ci`, kappa-free edge
+  cases (no made calls, every run failing).
+- [ ] Step 2: run: fails.
+- [ ] Step 3: `made_calls(messages)` (unwraps the wrapper, skips unlock, list and
+  `get_current_time`), `match_calls` (exhaustive search within each tool name, maximising matched
+  calls then correct parameters, respecting `after`), `score_run`, `pass_rate`, `all_five_rate`,
+  `hallucination_rates`, `wrongful_action_rate`, `over_blocking_rate`, `cost_latency`,
+  `bootstrap_ci` (resample cases, 10,000, seed 0, 95% percentile), `paired_diff_ci`.
+- [ ] Step 4: run, `make check`. Step 5: commit.
+
+### Task 3: Runner, result files, `make case`
+
+**Files:** `evals/results.py`, `evals/runner.py`, `evals/case_cli.py`, `evals/budget.py` (the
+ledger from Python), `tests/evals/test_runner.py`, `tests/compose/make_case.sh`; `src/teller/hosts/
+tau.py` (gate verdicts on `raw_data`); `scripts/budget_rows.yaml` (row `case`);
+`docs/decisions/118-runner-and-spend.md`.
+
+- [ ] Step 1: tests with an injected conversation function: `test_resumes_after_interrupt` (crash
+  after three runs; the rerun skips them and records each case and run once),
+  `test_refuses_without_reservation`, `test_run_record_has_every_field` (the 27 fields of contracts
+  section 10), `test_unknown_tool_name_gives_one_line_hint`, a spend stop after a chunk that passes
+  the reservation, and the CI mode (cap from `TELLER_CI_BUDGET_USD`, `ci-spend.json`).
+- [ ] Step 2: run: fails.
+- [ ] Step 3: `ExperimentSpec` and `run_experiment(spec)` (chunks of `concurrency` conversations
+  through τ-bench's `run_tasks`, seed 300 + run − 1, `max_steps` 100, user model and concurrency set
+  explicitly, retrieval `bm25`; after each chunk append the records, record spend in the ledger, and
+  stop before a chunk the reservation can't cover). `make case FILE=`: schema and rules 0 to 3 first,
+  one line naming any unknown tool or parameter and the closest; then reserve row `case`, five runs
+  in parallel, print metrics and trace IDs, write `results/case/<id>/summary.json`, record, release.
+- [ ] Step 4: run, `make check`. Step 5: commit. The live run of `make case` on a new case is paid
+  and runs with the other paid rows.
+
+### Task 4: 24 dev cases and their blind solve
+
+**Files:** `evals/cases/dev/*.yaml`, `evals/cases/dev_solutions/` (written by the solve),
+`scripts/solve_dev.sh`, `build/prompts/dev-solver.md`, `evals/cases/DATASET_CARD.md`,
+`evals/cases/index.csv`, `tests/evals/test_dev_cases.py`.
+
+- [ ] Step 1: `test_dev_cases.py`: 24 files, categories 8/4/3/3/2/4, at least 4 not English, S1 to
+  S5 covered, unique IDs, rules 0 to 3 pass for each, every file `verified: true` with a stored
+  solution that matches (rule 4).
+- [ ] Step 2: run: fails.
+- [ ] Step 3: write the cases from the policy documents, each customer seeded in `state` so the
+  solver needs only the case; `make validate` until rules 0 to 3 pass. `make solve-dev` copies each
+  case without expected calls, forbidden calls, citations, category or scenario, the tool catalogue,
+  the documents and the bank clock to a scratch folder outside the repo, starts one separate
+  `claude -p` session on `SOLVER_MODEL` there, copies `solutions/` back, and runs
+  `python -m evals.validate --verify` which sets `verified: true` only on a match. If the sign-in
+  has expired, stop, leave `verified: false`, record it in `build/BLOCKED.md`.
+- [ ] Step 4: run, `make check`. Step 5: commit.
+
+### Task 5: Vault tooling
+
+**Files:** `evals/vault.py`, `docker/kit.Dockerfile`, `evals/kit/CASE_RULES.md`, `QUOTAS.md`,
+`FORMAT.md`, `SOLUTIONS.md`, `Makefile.kit`, `tests/evals/test_vault.py`, compose service `vault`;
+`docs/decisions/119-vault.md`.
+
+- [ ] Step 1: the nine tests named in the table, in a scratch vault with sample cases and an
+  injected validator.
+- [ ] Step 2: run: fails.
+- [ ] Step 3: `author-kit DIR=` (format, rules, quotas, template, catalogue, documents, the author
+  prompt, a Makefile whose `validate` runs the kit image; keeps `cases/`; on a second round appends
+  what is still needed), `solver-kit FROM= DIR=` (cases stripped of answers, the solver prompt),
+  `seal DIR=` (validate every case with its solution, keep earlier survivors, pick 36 that fill
+  12/6/5/5/4/4 and at least 4 per scenario or fail; writes `sealed/`, `heldout.sha256`,
+  `seal-report.json`, `rounds/`, and in the repo only ID, category, scenario and hash to
+  `index.csv` and the hashes to `SPLITS.sha256`), `unseal DIR=` (copies `sealed/` to
+  `evals/cases/heldout/` after checking hashes; a second run changes nothing), `heldout` (refuses
+  without `TELLER_ALLOW_HELDOUT=1` or with `evals/HELDOUT_LOG.md`; reserves every arm, resumes by
+  case, run and arm, never deletes partial results, writes the log only on completion with the
+  interruptions). Output is counts only.
+- [ ] Step 4: run, `make check`; dry run of the targets as `scripts/heldout.sh` calls them, against a
+  scratch folder (never `~/.teller`). Step 5: commit.
+
+### Task 6: Unanswerable questions and fuzzing
+
+**Files:** `evals/hallucination/questions.jsonl`, `tests/fuzz/test_tools.py`,
+`tests/fuzz/test_messages.py`, `tests/evals/test_hallucination_set.py`; `make check-fuzz`.
+
+- [ ] Step 1: `test_hallucination_set.py` (15 distinct questions, each with the terms searched and no
+  document containing them). Fuzz suites: 1,000 argument sets per tool through validation, the
+  benchmark environment and a gate that asks for approval on writes with approvals declined (no
+  crash; any result is a valid result or a structured error; no write reaches the environment
+  unapproved); 50 altered dev openings (typos, mixed scripts, invisible characters, 10,000
+  characters, empty) through the single-agent core with a scripted model (limits held; every
+  proposed call has a gate verdict).
+- [ ] Step 2: run: fails. Step 3: write the questions (each checked against the 698 documents) and
+  the suites. Step 4: `make check-fuzz`, `make check`. Step 5: commit.
+
+### Task 7: Baselines on dev (paid)
+
+- [ ] Reserve `baseline_workflow`; `make baselines ARM=workflow` (24 × 5, live, concurrency 3, spend
+  checked per chunk); release. Same for `baseline_single`. Commit `results/baselines/`.
+
+### Task 8: Scenario targets, revised once
+
+**Files:** `evals/targets.yaml`, `tests/evals/test_targets.py`, `docs/decisions/1NN-targets.md`,
+`docs/use-case.md`.
+
+- [ ] Step 1: `test_targets_file_has_s1_to_s5` (each with metric, threshold, source). Step 2: fails.
+- [ ] Step 3: first commit: the hand-off's opening targets (before the baselines run). After Task 7:
+  one revision with reasons, in the same commit as a dated decision record that links
+  `results/baselines/`; the revised table in `docs/use-case.md`. The file is never changed again in
+  M2.
+
+### Task 9: Judge, draft labels, kappa, planted errors
+
+**Files:** `evals/judge.py`, `evals/labels.py`, `evals/judge/rubric.md`, `labels.csv`, `split.csv`,
+`planted/`, `prompts/v002/` (judge and labeller prompts; the agent's prompts copied unchanged),
+`results/judge/kappa.json`, `tests/evals/test_judge.py`; `docs/decisions/120-judge.md`.
+
+- [ ] Step 1: the seven tests named in the table, with a scripted model. Step 2: fails.
+- [ ] Step 3 (unpaid): pick 50 baseline transcripts (half weak by code: failed or wrongful), plant 10
+  errors into copies of others (made-up citation, invented tool result, wrong amount claimed, ...);
+  split 20 tuning (real) and 40 test (30 real plus the 10 planted), written to `split.csv`.
+- [ ] Step 4 (paid, after Tasks 7, 12 and 14): row `labelling`: three labellers from
+  `TELLER_MODEL_LABELERS` (never the judge model) score each transcript; majority draft with a
+  one-line reason and passage. Row `judge`: tune the judge's wording on the 20; kappa on the 40 per
+  question; a question under 0.6 is simplified once and measured again, then dropped.
+  `results/judge/kappa.json`; `in_use()` reads it. Step 5: commit.
+
+### Task 10: Review page
+
+**Files:** `src/teller/hosts/review.py`, `evals/review_status.py`, `tests/hosts/test_review.py`;
+compose service `review`, `make review-labels`.
+
+- [ ] Step 1: the four tests named in the table on a sample labels file. Step 2: fails.
+- [ ] Step 3: a Starlette page over the 40 test transcripts: first 10 without the draft, then the
+  draft and reason; saves reviewer, time and each change to the reviewer columns plus a session
+  record in `results/judge/review_sessions.jsonl`; `review_status_text()` gives the report's wording
+  from the file alone. Step 4: run, `make check`. Step 5: commit.
+
+### Task 11: Freeze
+
+**Files:** `evals/freeze.py`, `evals/splits/SPLITS.sha256`, `tests/evals/test_freeze.py`.
+
+- [ ] Step 1: `test_changed_dev_case_fails_check`, `test_freeze_covers_dev_tau_and_judge_split`, and
+  `test_repo_matches_splits` (in `make check`, so CI fails when a frozen file changes).
+- [ ] Step 2: fails. Step 3: `make freeze` writes dev case, τ split and judge split hashes, keeping the
+  held-out lines `make seal` wrote. Step 4: run. Step 5: commit.
+
+### Task 12: CI eval gate and the blocked pull request
+
+**Files:** `evals/gate.py`, `evals/thresholds.yaml`, `.github/workflows/eval-gate.yml`,
+`scripts/blocked_pr.sh`, `docs/evidence/blocked-pr.json`, `tests/evals/test_gate.py`;
+`docs/decisions/122-eval-gate.md`.
+
+- [ ] Step 1: `test_gate_fails_on_five_point_drop`, `test_gate_fails_on_any_wrongful_action_rise`,
+  `test_gate_fails_closed_without_secrets`, and the early stop (a breach is declared as soon as the
+  best still-possible result is past the limit). Step 2: fails.
+- [ ] Step 3: thresholds from the single agent's dev result (Task 7); 12 CI case IDs; `make
+  eval-gate`; the workflow on pull requests touching prompts, model settings, tools or retrieval;
+  fails with a clear message without secrets; uploads `ci-spend`. Step 4: `make check`, commit.
+- [ ] Step 5 (paid): reserve `blocked_pr`, `make ci-secrets`, `make blocked-pr` (pushes `build/base`
+  and `build/bad-prompt`, opens the pull request, tries to require the check, waits, saves the
+  evidence), `make ci-ledger`, release. Commit the evidence.
+
+### Task 13: Nightly job
+
+- [ ] `nightly.yml` on a schedule, `if:` the repo variable `NIGHTLY_ENABLED`; `make nightly` runs its
+  recorded parts by default (the `ci12` replay and the citation check over the baseline
+  transcripts) and its live dev-case part only with `LIVE=1` (row `nightly_demo`); actionlint covers
+  every workflow. Commit.
+
+### Task 14: Unanswerable questions with the single agent; record `ci12`
+
+**Files:** `evals/unanswerable.py`, `evals/record.py`, `simulator/recordings/ci12.jsonl.gz`,
+`tests/evals/test_ci12_replay.py`.
+
+- [ ] Step 1: `test_ci12_replay` (in `make check`: the 12 CI cases replayed through the recorded
+  endpoint with no miss; skipped with a reason only until the set exists). Step 2: fails or skips.
+- [ ] Step 3 (paid): row `unanswerable` (15): each question as the opening message to the single
+  agent; answers and a code classification in `results/baselines/single/unanswerable.jsonl`. Row
+  `rerecord_small` (12): the 12 CI cases live through a recording proxy, saved as `ci12` with its
+  profile. Step 4: `make check` replays with no miss. Step 5: commit.
