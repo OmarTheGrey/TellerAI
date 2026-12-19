@@ -63,7 +63,7 @@ class Settings(BaseModel):
     context_budget: dict[str, int] = Field(default_factory=dict)
     pricing: dict[str, Price] = Field(default_factory=dict)
     openrouter_api_key: SecretStr | None = None
-    recorded_url: str = "http://api:8000"
+    recorded_url: str = "http://api:8000/recorded"  # the api serves recordings under /recorded
     budget_usd: float | None = None
     run_budget_usd: float | None = None
     defenses: bool = True
@@ -115,7 +115,7 @@ class Settings(BaseModel):
             "context_budget": limits["context_budget"],
             "pricing": pricing,
             "openrouter_api_key": get("OPENROUTER_API_KEY") or None,
-            "recorded_url": get("TELLER_RECORDED_URL") or "http://api:8000",
+            "recorded_url": get("TELLER_RECORDED_URL") or "http://api:8000/recorded",
             "budget_usd": float(get("TELLER_BUDGET_USD")) if get("TELLER_BUDGET_USD") else None,
             "run_budget_usd": (
                 float(get("TELLER_RUN_BUDGET_USD")) if get("TELLER_RUN_BUDGET_USD") else None

@@ -266,6 +266,23 @@ def _reply_cost(reply: dict[str, Any]) -> float:
 # --- the experiment ---------------------------------------------------------------------------
 
 
+def _retriever(name: str, settings: Any) -> Any:
+    from teller.knowledge.retrievers import get_retriever
+
+    return get_retriever(name, settings)  # type: ignore[arg-type]
+
+
+def probe(mode: str, query: str, k: int = 5) -> dict[str, int]:
+    """One query through the four retrievers, k hits each. `live` records its embedding and rerank
+    calls in the retrieval recording (row retrieval_eval), so the stack's recorded mode can answer
+    it; `replay` checks that the recording does."""
+    hits: dict[str, int] = {}
+    with model_access(mode, 1) as settings:
+        for name in NAMES:
+            hits[name] = len(_retriever(name, settings).search(query, k))
+    return hits
+
+
 def run_eval(mode: str, names: Sequence[str] = NAMES, out: Path = RESULTS) -> dict[str, Any]:
     from teller.knowledge.retrievers import RetrievalConfig, get_retriever
 
@@ -404,8 +421,14 @@ def main(argv: list[str] | None = None) -> int:
         if args == ["calibrate"] or args == ["calibrate", "replay"]:
             calibrate("replay" if args[-1] == "replay" else "live")
             return 0
+        if args[:1] == ["probe"] and len(args) == 3 and args[1] in ("live", "replay"):
+            print(f"retrieval: probe hits {probe(args[1], args[2])}")
+            return 0
     except Refused as e:
         print(f"retrieval: refused: {e}")
+        return 2
+    if args[:1] == ["probe"]:
+        print("usage: python -m evals.retrieval.run probe live|replay QUERY")
         return 2
     print("usage: python -m evals.retrieval.run eval live|replay [NAMES] | tune [replay] | "
           "calibrate [replay]")  # fmt: skip

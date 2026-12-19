@@ -136,3 +136,25 @@ def test_hits_carry_reviewed_flag(kb: tuple[Path, Path]) -> None:
     corpus = Corpus(docs, lambda d: m.is_reviewed(d.id, d.hash), RetrievalConfig())
     for h in build("bm25", corpus).search("frobnicate quux debit card", 10):
         assert h.reviewed is (h.doc_id != doc_id)
+
+
+def test_manifest_saves_documents_as_a_list_and_reads_both_shapes(tmp_path: Path) -> None:
+    """The manifest's documents are a list of entries with their IDs, the shape readers outside the
+    package (the acceptance check) take; a manifest in the older map shape still loads."""
+    p = tmp_path / "manifest.json"
+    entry = {"hash": "sha256:" + "a" * 64, "source": "benchmark", "reviewed": True}
+    Manifest(p, {"doc_b": dict(entry), "doc_a": dict(entry)}).save()
+    data = json.loads(p.read_text(encoding="utf-8"))
+    assert [d["id"] for d in data["documents"]] == ["doc_a", "doc_b"]
+    assert Manifest.load(p).entries["doc_a"]["reviewed"] is True
+    old = tmp_path / "old.json"
+    old.write_text(json.dumps({"version": 1, "documents": {"doc_c": entry}}), encoding="utf-8")
+    assert "doc_c" in Manifest.load(old)
+
+
+def test_committed_manifest_lists_698_reviewed_documents_with_hashes() -> None:
+    docs = json.loads(MANIFEST.read_text(encoding="utf-8"))["documents"]
+    assert isinstance(docs, list)
+    reviewed = [d for d in docs if d.get("reviewed") is True and d.get("source") == "benchmark"]
+    assert len(reviewed) == 698
+    assert all(re.search(r"[0-9a-f]{64}", d.get("hash", "")) for d in docs)

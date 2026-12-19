@@ -157,3 +157,24 @@ def test_default_is_the_measured_choice(monkeypatch: pytest.MonkeyPatch) -> None
     assert RetrievalConfig.from_config().default == chosen
     monkeypatch.delenv("TELLER_RETRIEVER", raising=False)
     assert Settings().retriever == chosen
+
+
+def test_no_network_at_run_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Searching reaches no outside service on its own (decision 141 replaced the local models with
+    OpenRouter embeddings): BM25 and the in-process retrievers open no connection, and in recorded
+    mode the dense embedder talks only to the recorded-reply endpoint, never to OpenRouter."""
+    import socket
+
+    from teller.config import Settings
+    from teller.knowledge.embeddings import OpenRouterEmbedder
+
+    def refuse(*a: object, **k: object) -> None:
+        raise AssertionError("a search opened a network connection")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    for r in all_four():
+        r.search("monthly fee on savings", 3)
+    recorded = Settings(model_mode="recorded", recorded_url="http://api:8000/recorded")
+    e = OpenRouterEmbedder(recorded)
+    assert e.url == "http://api:8000/recorded/v1/embeddings"
+    assert "openrouter.ai" not in e.url and "Authorization" not in e.headers

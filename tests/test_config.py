@@ -118,6 +118,6 @@ def test_recorded_mode_goes_to_the_replay_endpoint(tmp_path: Path) -> None:
         return _resp()
 
     LiteLLMClient(s, completion=capture).complete("single", [{"role": "user", "content": "hi"}])
-    assert seen["api_base"] == "http://api:8000/v1" and seen["model"].startswith("openai/")
+    assert seen["api_base"] == "http://api:8000/recorded/v1" and seen["model"].startswith("openai/")
     assert seen["api_key"] == "recorded"
     assert set(seen["extra_body"]) == {"reasoning"}, "no usage accounting or routing to the replay"

@@ -296,6 +296,9 @@ retrieval-eval: dev-image ; $(PAID_RUN) uv run python -m evals.retrieval.run eva
 retrieval-replay: dev-image ; $(DEV) env TELLER_COMMIT=$(COMMIT) uv run python -m evals.retrieval.run eval replay $(NAMES)
 retrieval-tune: dev-image ; $(PAID_RUN) uv run python -m evals.retrieval.run tune
 retrieval-calibrate: dev-image ; $(PAID_RUN) uv run python -m evals.retrieval.run calibrate
+# One query through the four retrievers (paid live: records its embedding and rerank calls; row retrieval_eval).
+.PHONY: retrieval-probe
+retrieval-probe: dev-image ; @test -n "$(Q)" || { echo "usage: make retrieval-probe Q=\"query\""; exit 2; }; $(PAID_RUN) uv run python -m evals.retrieval.run probe live "$(Q)"
 # Rewrite src/teller/knowledge/manifest.json's 698 benchmark entries (added documents are kept).
 .PHONY: kb-manifest
 kb-manifest: dev-image ; $(DEV) uv run python -m teller.knowledge.manifest init

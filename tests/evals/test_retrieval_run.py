@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -74,3 +75,36 @@ def test_equal_cost_tie_goes_to_less_work_not_to_timing_noise() -> None:
     c = run.choose({"dense": s(0.91, 50.2), "hybrid": s(0.83, 49.1),
                     "hybrid_rerank": s(0.91, 1934.0)})  # fmt: skip
     assert c["within"] == ["dense", "hybrid", "hybrid_rerank"] and c["choice"] == "dense"
+
+
+def test_probe_needs_a_query(capsys: Any) -> None:
+    """make retrieval-probe records one query's model calls for the four retrievers."""
+    from evals.retrieval import run
+
+    assert run.main(["probe", "live"]) == 2
+    assert "probe live|replay QUERY" in capsys.readouterr().out
+
+
+def test_probe_replay_runs_every_retriever(monkeypatch: Any) -> None:
+    from contextlib import contextmanager
+
+    from evals.retrieval import run
+
+    seen: list[str] = []
+
+    class R:
+        def __init__(self, n: str) -> None:
+            self.n = n
+
+        def search(self, q: str, k: int) -> list[Any]:
+            seen.append(self.n)
+            return []
+
+    @contextmanager
+    def access(mode: str, units: int, needed: bool = True) -> Any:
+        yield None
+
+    monkeypatch.setattr(run, "model_access", access)
+    monkeypatch.setattr(run, "_retriever", lambda name, settings: R(name))
+    assert run.main(["probe", "replay", "annual fee?"]) == 0
+    assert sorted(seen) == sorted(run.NAMES)

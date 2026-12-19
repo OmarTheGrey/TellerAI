@@ -111,6 +111,8 @@ services:
     depends_on:
       init-secrets:
         condition: service_completed_successfully
+      db-migrate:
+        condition: service_completed_successfully
       mcp-bank:
         condition: service_healthy
     networks: [front, back]
@@ -150,6 +152,8 @@ services:
       start_period: 20s
     depends_on:
       init-secrets:
+        condition: service_completed_successfully
+      db-migrate:
         condition: service_completed_successfully
     networks: [back]
 
@@ -261,6 +265,28 @@ services:
         condition: service_completed_successfully
     networks: [back]
 
+  # Applies ops/sql/*.sql in order once Postgres is up (each file is safe to run again): the memory
+  # tables with row-level security, approvals, audit, releases and the improver's role. One-shot.
+  db-migrate:
+    # postgres:17.12-alpine3.25 -> sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    image: postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    command:
+      - sh
+      - -c
+      - >-
+        export PGPASSWORD="$$(cat /run/teller-secrets/postgres_password)";
+        for f in /sql/*.sql; do
+        psql -X -q -h postgres -U postgres -d teller -v ON_ERROR_STOP=1 -f "$$f" || exit 1;
+        echo "applied $$f"; done
+    volumes:
+      - ./ops/sql:/sql:ro
+      - secrets:/run/teller-secrets:ro
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [back]
+
   # A throwaway Postgres for the memory tests (make memory-test): no host port, no volume, data in
   # memory, trust auth on the internal network only. Not started by `docker compose up` (profile).
   pg-test:
@@ -340,6 +366,12 @@ services:
     image: teller-dev
     profiles: [tools]
     working_dir: /work
+    environment:
+      # The memory tests' throwaway Postgres (data in memory, no host port); without it they skip.
+      TELLER_TEST_PG: postgresql://postgres@pg-test:5432/teller_test
+    depends_on:
+      pg-test:
+        condition: service_healthy
     volumes:
       - .:/work
       # .env masked: no test, check or tool in this service can read the real key (M0 review I10).

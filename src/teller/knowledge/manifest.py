@@ -41,10 +41,17 @@ class Manifest:
         if not path.exists():
             return cls(path, {})
         data = json.loads(path.read_text(encoding="utf-8"))
-        return cls(path, dict(data.get("documents", {})))
+        docs = data.get("documents", {})
+        if isinstance(docs, list):  # the saved shape: entries with their IDs
+            entries = {str(d["id"]): {k: v for k, v in d.items() if k != "id"} for d in docs}
+            return cls(path, entries)
+        return cls(path, dict(docs))  # the older shape: a map of ID to entry
 
     def save(self) -> None:
-        body = {"version": 1, "documents": dict(sorted(self.entries.items()))}
+        body = {
+            "version": 1,
+            "documents": [{"id": k, **v} for k, v in sorted(self.entries.items())],
+        }
         text = json.dumps(body, indent=1, ensure_ascii=False) + "\n"
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=self.path.parent, suffix=".tmp")
