@@ -2,6 +2,8 @@
 
 **Context:** the owner set the models: OpenRouter's DeepSeek V4.1 Flash, GLM 5.3 Flash and NVIDIA Nemotron Super VL (decision 101). The question is which model takes which role.
 
+**Options:** each of the three models as the agent (strong) role; the same or a cheaper model for the reader, verifier and reranker (cheap) roles; GLM 5.3 Flash or Nemotron Super VL as the fallback.
+
 **Evidence:** `results/models/summary.json` (claim `m5.models`). The shipped single agent on the 24 dev cases, live:
 
 | Model as the agent | Pass rate | Tool recall | Tool precision | Cost per conversation | Latency |

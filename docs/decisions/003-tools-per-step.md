@@ -2,6 +2,8 @@
 
 **Context:** the multi-agent executor can be shown every visible tool, or only the tools its plan step needs (`multi_agent.tool_selection: step`).
 
+**Options:** show the executor every visible tool (`tool_selection: all`); or show only the tools its plan step names (`tool_selection: step`).
+
 **Evidence:**
 - **Accuracy:** `results/orchestration/summary.json` (claim `m5.tools_per_step`), multi-agent pattern, 24 dev cases × 1 live run per arm:
   - selected tools: pass 0.33, precision 0.58, recall 0.52, $0.0118 and 95 s a conversation

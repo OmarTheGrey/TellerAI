@@ -2,6 +2,8 @@
 
 **Context:** the agent's tools could run in-process (as τ-bench runs them) or behind a server.
 
+**Options:** run the bank tools in-process, as τ-bench does; or put them behind an MCP server the agent reaches over the network.
+
 **Evidence:**
 - **Isolation:** the bank server is non-root, has a read-only disk, no added privileges, memory and CPU limits, and no route out. `tests/compose/sandbox.sh` passed: uid 10001, no DNS, no outbound connection, writes refused, no capabilities, 1 GiB and 1 CPU.
 - **Signed calls:** it accepts a write only with a gate token the host signed after the gate allowed it. `tests/compose/direct_call.sh` passed: direct calls refused, signed call accepted.

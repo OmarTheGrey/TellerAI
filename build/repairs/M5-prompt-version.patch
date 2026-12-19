@@ -1,0 +1,25 @@
+--- a/build/accept/M5.sh	2026-12-19 21:13:39.965836000 +0200
++++ b/build/accept/M5.sh	2026-12-19 21:13:40.208718500 +0200
+@@ -19,13 +19,19 @@
+ pt_suite "multi-agent graph; the single agent stays selectable" \
+   tests/core/test_graph_multi.py::test_verifier_replan_then_escalate_after_two tests/core/test_graph_multi.py::test_single_still_selectable
+ prompts_v001() {
+-  local f e=0
++  # Released prompt versions never change (CLAUDE.md: "Never ... edit a released version"), and v001
++  # was released at M1, before the multi-agent prompts existed. So the five prompts are checked in
++  # the version the multi-agent pattern is configured to use, which must itself be released.
++  local f e=0 v
++  v="$(py <<< 'import yaml; print(yaml.safe_load(open("src/teller/limits.yaml", encoding="utf-8"))["multi_agent"]["prompt_version"])' | tail -1 | tr -d '\r')"
++  [[ "$v" =~ ^v[0-9]{3}$ ]] || { why "src/teller/limits.yaml multi_agent.prompt_version is '$v', not a version name"; return 1; }
++  jq -e --arg v "$v" 'has($v)' < prompts/RELEASED.json > /dev/null || { why "$v is not a released prompt version (prompts/RELEASED.json)"; e=1; }
+   for f in planner reader executor verifier single; do
+-    [ -s "prompts/v001/$f.md" ] || { why "missing prompts/v001/$f.md"; e=1; }
++    [ -s "prompts/$v/$f.md" ] || { why "missing prompts/$v/$f.md"; e=1; }
+   done
+   return "$e"
+ }
+-chk "prompts/v001 holds planner, reader, executor, verifier and single prompts" prompts_v001
++chk "the multi-agent pattern's released prompt version holds planner, reader, executor, verifier and single prompts" prompts_v001
+ 
+ section "C5.b, C5.d: context budget and tool selection"
+ pt_suite "no model call over 16,000 tokens; no section over its share; the test fails when one is" \

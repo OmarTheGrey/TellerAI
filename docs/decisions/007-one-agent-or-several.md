@@ -2,6 +2,8 @@
 
 **Context:** M5 built the multi-agent pattern: a planner, a reader that alone sees raw documents and free text, an executor and a verifier. The rule was fixed before the run: multi ships only if the pass-rate difference interval lies above zero.
 
+**Options:** ship the single agent (one ReAct loop); or ship the multi-agent pattern (planner, reader, executor, verifier).
+
 **Evidence:** `results/ablation/summary.json` (claim `m5.ablation`): 24 dev cases × 2 live runs per arm, the same seeds.
 - Single: pass 0.63, recall 0.72, precision 0.83, wrongful 0.02, $0.0106 and 81 s a conversation.
 - Multi: pass 0.40, recall 0.55, precision 0.65, wrongful 0.00, $0.0123 and 97 s a conversation.

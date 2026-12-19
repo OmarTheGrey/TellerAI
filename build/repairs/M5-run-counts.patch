@@ -1,0 +1,53 @@
+--- a/build/accept/M5.sh	2026-12-19 21:15:01.535929300 +0200
++++ b/build/accept/M5.sh	2026-12-19 21:15:02.166311300 +0200
+@@ -74,8 +74,22 @@
+ 
+ # --------------------------------------------------------------------------------------------
+ section "C8.a: single versus multi-agent"
+-chk "results/ablation/single: 24 × 5 live runs" runs_check results/ablation/single ablation 24 5 "$TMP/dev_ids"
+-chk "results/ablation/multi: 24 × 5 live runs" runs_check results/ablation/multi ablation 24 5 "$TMP/dev_ids"
++# sized NAME CASES RUNS: evals/sizing.yaml states this experiment's size. The owner's budget ruling
++# (decision 196) resized the paid runs; the sizes live in that one file, which changes only with a
++# decision record (checked below).
++sized() {
++  py "$@" << 'PY'
++import sys, yaml
++name, cases, runs = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
++e = (yaml.safe_load(open("evals/sizing.yaml", encoding="utf-8")) or {}).get(name) or {}
++if e.get("cases") != cases or e.get("runs") != runs:
++    print(f"FAIL: evals/sizing.yaml {name} is {e}, not {cases} cases x {runs} runs"); sys.exit(1)
++PY
++}
++chk "evals/sizing.yaml changes only with a decision record" protected_changes evals/sizing.yaml
++chk "evals/sizing.yaml sizes the ablation at 24 dev cases x 2 runs an arm" sized ablation 24 2
++chk "results/ablation/single: 24 × 2 live runs (evals/sizing.yaml)" runs_check results/ablation/single ablation 24 2 "$TMP/dev_ids"
++chk "results/ablation/multi: 24 × 2 live runs (evals/sizing.yaml)" runs_check results/ablation/multi ablation 24 2 "$TMP/dev_ids"
+ shipped_pattern() {
+   py << 'PY'
+ import glob, json, random, sys
+@@ -115,10 +129,13 @@
+   for d in results/models/*/; do
+     d="${d%/}"; [ -f "$d/runs.jsonl" ] || continue
+     n=$((n + 1))
+-    runs_check "$d" models 24 5 "$TMP/dev_ids" || e=1
++    runs_check "$d" models 24 1 "$TMP/dev_ids" || e=1
+   done
+-  [ "$n" -eq 3 ] || { why "results/models holds $n arms; three models expected"; return 1; }
+-  [ "$(cat results/models/*/runs.jsonl | jq -c '.models' | sort -u | wc -l)" -ge 3 ] || { why "the three arms don't record three different model settings"; e=1; }
++  # The two models that aren't shipped, 24 x 1 (evals/sizing.yaml models); the shipped model's arm is
++  # the ablation's single-agent arm, already checked above at 24 x 2.
++  [ "$n" -eq 2 ] || { why "results/models holds $n arms; the two models that aren't shipped expected"; return 1; }
++  sized models 24 1 || e=1
++  [ "$(cat results/models/*/runs.jsonl results/ablation/single/runs.jsonl | jq -c '.models' | sort -u | wc -l)" -ge 3 ] || { why "the three arms don't record three different model settings"; e=1; }
+   [ -s results/models/summary.json ] || { why "missing results/models/summary.json"; return 1; }
+   for d in results/models/*/; do
+     d="$(basename "$d")"
+@@ -128,7 +145,7 @@
+   jq -e '[paths(numbers)] | length >= 9' < results/models/summary.json > /dev/null || { why "summary.json lacks quality, latency and cost per model"; e=1; }
+   return "$e"
+ }
+-chk "three models × 24 dev cases × 5 live runs, with a summary and record 004 covering each" models_runs
++chk "three models on the 24 dev cases (two × 1 run, the shipped one × 2 in the ablation), with a summary and record 004 covering each" models_runs
+ chk "results/budget/costs.json has the measured multi-agent cost" \
+   bash -c "jq -e '(.multi | if type == \"number\" then . else ([.. | numbers][0] // 0) end) > 0' < results/budget/costs.json > /dev/null 2>&1"
+ 
