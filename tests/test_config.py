@@ -121,3 +121,14 @@ def test_recorded_mode_goes_to_the_replay_endpoint(tmp_path: Path) -> None:
     assert seen["api_base"] == "http://api:8000/recorded/v1" and seen["model"].startswith("openai/")
     assert seen["api_key"] == "recorded"
     assert set(seen["extra_body"]) == {"reasoning"}, "no usage accounting or routing to the replay"
+
+
+def test_recorded_mode_fills_missing_models_from_the_recordings(tmp_path: Path) -> None:
+    """With no model names in .env (a keyless checkout), recorded mode uses the models the committed
+    recordings were made with (limits.yaml recorded_models); live mode never does."""
+    s = Settings(env_file=_env(tmp_path, "MODEL_MODE=recorded\n"))
+    assert s.model_for("cheap") == "openrouter/deepseek/deepseek-v4.1-flash"
+    assert s.model_for("user_sim") == "openrouter/z-ai/glm-5.3-flash"
+    assert s.fallback_model == "openrouter/z-ai/glm-5.3-flash"
+    live = Settings(env_file=_env(tmp_path, "MODEL_MODE=live\n"))
+    assert live.model_for("cheap") == "" and not live.fallback_model

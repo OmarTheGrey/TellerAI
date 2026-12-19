@@ -133,6 +133,15 @@ class Settings(BaseModel):
             or str((limits.get("retrieval") or {}).get("default") or "bm25"),
             "embedding_model": str((limits.get("retrieval") or {}).get("embedding_model") or ""),
         }
+        if defaults["model_mode"] == "recorded":
+            # A role .env leaves empty takes the model the recordings were made with (decision 203).
+            rec = limits.get("recorded_models") or {}
+            for role, var in ROLE_VARS.items():
+                kind = var.removeprefix("TELLER_MODEL_").lower()
+                if not models.get(role) and rec.get(kind):
+                    models[role] = str(rec[kind])
+            if not defaults["fallback_model"] and rec.get("fallback"):
+                defaults["fallback_model"] = str(rec["fallback"])
         defaults.update(data)
         return defaults
 

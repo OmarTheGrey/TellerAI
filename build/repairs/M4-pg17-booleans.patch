@@ -1,0 +1,26 @@
+--- a/build/accept/M4.sh	2026-12-19 20:55:17.838782800 +0200
++++ b/build/accept/M4.sh	2026-12-19 20:55:17.897248700 +0200
+@@ -18,10 +18,11 @@
+ SELECT 'expires=' || count(*) FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'customer_memory' AND column_name = 'expires_at';
+ SQL
+ )" || { why "cannot read the catalog for app.customer_memory (does it exist?)"; return 1; }
+-  grep -q '^rls=t,' <<< "$out" || { why "row-level security is not enabled on app.customer_memory"; return 1; }
+-  grep -q '^role=f,f$' <<< "$out" || { why "teller_app is missing, a superuser, or can bypass row-level security"; return 1; }
++  # PostgreSQL 17 writes a boolean concatenated to text as true/false, older versions as t/f.
++  grep -qE '^rls=(t|true),' <<< "$out" || { why "row-level security is not enabled on app.customer_memory"; return 1; }
++  grep -qE '^role=(f|false),(f|false)$' <<< "$out" || { why "teller_app is missing, a superuser, or can bypass row-level security"; return 1; }
+   owner="$(sed -n 's/^owner=//p' <<< "$out")"
+-  [ "$owner" != teller_app ] || grep -q '^rls=t,t$' <<< "$out" || { why "teller_app owns app.customer_memory and RLS isn't forced, so it bypasses it"; return 1; }
++  [ "$owner" != teller_app ] || grep -qE '^rls=(t|true),(t|true)$' <<< "$out" || { why "teller_app owns app.customer_memory and RLS isn't forced, so it bypasses it"; return 1; }
+   grep -qE "^policy=.*current_setting\(" <<< "$out" || { why "no policy keyed to a per-transaction setting"; return 1; }
+   grep -q '^expires=1$' <<< "$out" || { why "app.customer_memory has no expires_at column"; return 1; }
+ }
+@@ -44,7 +45,7 @@
+     IF r.column_name = '$ccol' THEN
+       cols := cols || quote_ident(r.column_name); vals := vals || format('%L::%s', cust, r.udt_name);
+     ELSIF r.column_name = 'expires_at' THEN
+-      cols := cols || quote_ident(r.column_name); vals := vals || 'now() + interval ''30 days''';
++      cols := cols || quote_ident(r.column_name); vals := vals || 'now() + interval ''30 days'''::text;  -- a typed literal: an untyped one is read as an array
+     ELSIF r.is_nullable = 'NO' AND r.column_default IS NULL AND r.is_identity = 'NO' THEN
+       cols := cols || quote_ident(r.column_name);
+       vals := vals || CASE

@@ -157,3 +157,12 @@ canary:
   max_failure_rise: 0.10   # candidate failure rate above the current version's by more than this rolls back
   max_escalation_rise: 0.10
   max_cost_ratio: 1.25     # candidate's mean cost per session over the current version's
+
+# The models the committed recordings (simulator/recordings/*.jsonl.gz) were made with. Used only in
+# recorded mode, and only for a role .env leaves empty, so a keyless checkout replays them; live mode
+# never reads this (decision 203).
+recorded_models:
+  strong: openrouter/deepseek/deepseek-v4.1-flash
+  cheap: openrouter/deepseek/deepseek-v4.1-flash
+  user_sim: openrouter/z-ai/glm-5.3-flash
+  fallback: openrouter/z-ai/glm-5.3-flash
