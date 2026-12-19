@@ -172,3 +172,18 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 - Unanswerable: 15 of 15 not "I don't know + help" by the pre-set classifier (13 escalation notices, 2 answers with claims).
 - ci12 recorded; `make check` replays it with no miss (`make check` now runs pytest with `-n 3`, about 90 s). No `e2e` set exists until M9.
 - After M2's tasks: `bash scripts/heldout.sh write` (run by the session, not the implementer), then acceptance.
+
+## M3 Monitoring and traffic (plans/04-m3-monitoring.md; built in the main checkout)
+
+Decisions 134 (telemetry), 135 (traffic profile and sessions), 136 (secret scan in worktrees), 137 (exact replay).
+
+- [x] Task 1: tracing and metrics (`src/teller/telemetry/`): a turn root span per customer turn; node, model, gate and tool spans; the hand-off's twelve metrics with the five common labels; redacted logs to Loki.
+- [x] Task 2: redaction (`src/teller/guards/redact.py`): Presidio pattern recognizers plus exact record matches; `tests/compose/redaction.sh` found 0 planted values in Tempo, Loki and Prometheus.
+- [x] Task 3: five dashboards and six alert rules from files (`make grafana-gen`; normal and demo profiles from `rules.src.yaml`), the improve-hook contact point.
+- [x] Task 4: simulator (`simulator/`): 320 specs, faults by spec and call index, record and replay, compose service.
+- [ ] Task 5: live recording (row `sim_record_m3`): third attempt running (decision 137 explains the first two).
+- [x] Task 6: drift (`make drift-test` passes: same mix quiet, shifted mix fires).
+- [x] Task 7: failure export (`make export-failures`).
+- [ ] Task 8: replay, panels, three alerts (`docs/alerts.md`).
+- [x] Task 9: `results/monitoring/stack.json`.
+- [ ] Task 10: CI must-haves (`musthaves` job) and `make ci-push`.
