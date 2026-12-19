@@ -55,7 +55,7 @@ class Bank:
 
     def meta(self, name: str, args: dict[str, Any], **extra: Any) -> dict[str, Any]:
         token = sign_token(KEY, name, args, USER, WORLD, NOW)
-        return {"teller/world": WORLD, "teller/gate_token": token, **extra}
+        return {"teller/world": WORLD, "teller/gate_token": token, "teller/customer": USER, **extra}
 
     def run(self, fn: Callable[[Client], Awaitable[Any]], server: Any = None) -> Any:
         async def main() -> Any:
@@ -256,3 +256,39 @@ def test_search_policy_and_resource() -> None:
 def test_search_policy_validates(bad: dict[str, Any]) -> None:
     r = Bank().call("search_policy", bad, {})
     assert r.is_error and ToolError.from_json(_text(r)).code is ErrorCode.INVALID_ARGS
+
+
+def test_token_is_bound_to_its_customer() -> None:
+    """M1 review I5: a token minted for one customer can't be used under another's session."""
+    bank = Bank()
+    args = {"user_id": USER}
+    token = sign_token(KEY, "get_user_information_by_id", args, USER, WORLD, NOW)
+    for customer in ("someone-else", None):
+        meta = {"teller/world": WORLD, "teller/gate_token": token}
+        if customer:
+            meta["teller/customer"] = customer
+        r = bank.call("get_user_information_by_id", args, meta)
+        assert r.is_error and "different customer" in ToolError.from_json(_text(r)).message
+    ok = bank.call("get_user_information_by_id", args, {**meta, "teller/customer": USER})
+    assert not ok.is_error
+
+
+def test_a_replayed_write_says_so() -> None:
+    """M1 review I3: a write answered from its idempotency record is marked as a replay."""
+    bank = Bank()
+    args = {"user_id": USER, "new_email": "replay@example.com"}
+    meta = {**bank.meta("change_user_email", args), "teller/idempotency_key": "k-replay"}
+    first = json.loads(_text(bank.call("change_user_email", args, meta)))
+    again = json.loads(_text(bank.call("change_user_email", args, meta)))
+    assert first["replayed"] is False and again["replayed"] is True
+    assert again["result"] == first["result"]
+
+
+def test_token_lifetime_comes_from_config() -> None:
+    import yaml
+
+    from teller.config import LIMITS_FILE
+    from teller.gate import token
+
+    limits = yaml.safe_load(LIMITS_FILE.read_text(encoding="utf-8"))
+    assert token.TOKEN_TTL_S == limits["tool_runtime"]["gate_token_ttl_s"]

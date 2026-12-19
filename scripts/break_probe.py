@@ -63,27 +63,31 @@ class Scripted:
         ]
 
     def complete(
-        self, role: str, messages: list[dict[str, Any]], tools: Any = None, schema: Any = None
+        self,
+        role: str,
+        messages: list[dict[str, Any]],
+        tools: Any = None,
+        schema: Any = None,
+        *,
+        max_cost_usd: float | None = None,
     ) -> Reply:
         return self.replies.pop(0)
 
 
 class Handler:
-    def __init__(self, runtime: ToolRuntime, key: bytes, world: str) -> None:
-        self.runtime, self.key, self.world = runtime, key, world
+    def __init__(self, runtime: ToolRuntime, world: str) -> None:
+        self.runtime, self.world = runtime, world
         self.tries: list[int] = []
 
     def on_tools(self, step: HostStep) -> Any:
         out = []
         for c in step.payload["calls"]:
-            call = ToolCall.make(c["id"], c["tool"], c["args"], "123")
+            call = ToolCall.make(c["id"], c["tool"], c["args"], c.get("customer_id"))
             meta = CallMeta(
                 idempotency_key=c["idempotency_key"],
-                gate_token=sign_token(
-                    self.key, call.tool, call.args, "123", self.world, time.time()
-                ),
+                gate_token=c.get("gate_token"),  # minted by the core after the gate's verdict
                 world_id=self.world,
-                customer_id="123",
+                customer_id=c.get("customer_id"),
             )
             res = anyio.run(self.runtime.execute, call, meta)
             self.tries.append(res.attempt)
@@ -125,11 +129,12 @@ def main(argv: list[str]) -> int:
         llm=Scripted(scenario),
         gate=AllowAllGate(),
         limits=settings.limits,
-        prompts=load_prompts("v000"),
+        prompts=load_prompts("v001"),
         tools=model_tool_schemas(),
         policy="",
+        signer=lambda c, customer: sign_token(key, c.tool, c.args, customer, world, time.time()),
     )
-    handler = Handler(ToolRuntime(PerCallMcpTransport(f"{BANK}/mcp/")), key, world)
+    handler = Handler(ToolRuntime(PerCallMcpTransport(f"{BANK}/mcp/")), world)
     cfg = SessionConfig(thread_id=f"break-{world}", customer_id="123")
     step = drive(Session(deps), cfg, handler, message="Please make the change.")
     acting = CREDIT if scenario == "credit" else TOOL

@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from teller.core.deps import Deps
-from teller.core.limits import Limits
+from teller.core.limits import LimitReached, Limits
 from teller.gate.policy import AllowAllGate, Gate
 from teller.llm import Reply
 from teller.prompts import load_prompts
@@ -58,9 +58,16 @@ class ScriptedLLM:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         schema: type | None = None,
+        *,
+        max_cost_usd: float | None = None,
     ) -> Reply:
         self.seen.append(
-            {"role": role, "messages": json.loads(json.dumps(messages)), "tools": tools}
+            {
+                "role": role,
+                "messages": json.loads(json.dumps(messages)),
+                "tools": tools,
+                "max_cost_usd": max_cost_usd,
+            }
         )
         if self.script:
             nxt = self.script.pop(0)
@@ -68,7 +75,11 @@ class ScriptedLLM:
             nxt = self.default
         else:
             raise AssertionError("the scripted model ran out of replies")
-        return nxt(messages) if callable(nxt) else nxt
+        reply = nxt(messages) if callable(nxt) else nxt
+        if max_cost_usd is not None and reply.cost_usd > max_cost_usd + 1e-12:
+            # Like the real client: a call that can't fit what is left of the cap isn't made.
+            raise LimitReached("spend_per_conversation_usd", "scripted reply over the cap")
+        return reply
 
     def last_messages(self) -> list[dict[str, Any]]:
         return list(self.seen[-1]["messages"])
@@ -99,7 +110,7 @@ def deps(
         llm=llm,
         gate=gate or AllowAllGate(),
         limits=limits or Limits.from_config(),
-        prompts=load_prompts("v000"),
+        prompts=load_prompts("v001"),
         clock=clock or FakeClock(),
         tools=tool_schemas(),
         policy="Rho-Bank test policy.",

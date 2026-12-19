@@ -63,25 +63,40 @@ def test_40_calls_per_turn_escalates() -> None:
     assert step.payload["message"]
 
 
+def until_transfer(s: Session, step: Any, thread: str = "t") -> Any:
+    """Answer tool steps until the core proposes the escalation transfer (or stops)."""
+    for _ in range(500):
+        if step.kind != "tools" or any(
+            c["tool"] == "transfer_to_human_agents" for c in step.payload["calls"]
+        ):
+            return step
+        step = s.resume(thread, results(step.payload))
+    raise AssertionError("never stopped")
+
+
 def test_80_calls_per_conversation_escalates() -> None:
     llm = ScriptedLLM(default=counter_call())
     s = Session(deps(llm, limits=Limits.from_config(spend_per_conversation_usd=10)))
     step = drive_tools(s, s.start("help", cfg()))
     assert step.payload["reason"] == "tool_calls_per_turn"
-    step = drive_tools(s, s.resume("t", "please keep going"))
-    assert step.kind == "escalate" and step.payload["reason"] == "tool_calls_per_conversation"
+    step = until_transfer(s, s.resume("t", "please keep going"))
+    # The customer was offered a transfer at the first escalation, so the second proposes it.
+    assert s.state("t")["last_escalation"] == "tool_calls_per_conversation"
     assert s.state("t")["usage"]["conv_calls"] == 80
+    assert step.kind == "tools" and step.payload["calls"][0]["tool"] == "transfer_to_human_agents"
 
 
 def test_transfer_is_exempt_after_the_conversation_limit() -> None:
     llm = ScriptedLLM(default=counter_call())
     s = Session(deps(llm, limits=Limits.from_config(spend_per_conversation_usd=10)))
     drive_tools(s, s.start("help", cfg()))
-    step = drive_tools(s, s.resume("t", "go on"))
-    assert step.payload["reason"] == "tool_calls_per_conversation"
-    llm.default = call(("transfer_to_human_agents", {"summary": "s", "reason": "other"}))
-    step = s.resume("t", "yes, transfer me")
-    assert step.kind == "tools" and step.payload["calls"][0]["tool"] == "transfer_to_human_agents"
+    step = until_transfer(s, s.resume("t", "go on"))
+    assert s.state("t")["usage"]["conv_calls"] == 80
+    assert [c["tool"] for c in step.payload["calls"]] == ["transfer_to_human_agents"], (
+        "the transfer passes check although the conversation is at its limit"
+    )
+    step = s.resume("t", results(step.payload))
+    assert step.kind == "reply" and "transferred" in step.payload["text"]
 
 
 def test_third_identical_call_forces_replan() -> None:
@@ -171,7 +186,8 @@ def test_spend_cap_escalates() -> None:
     )
     step = drive_tools(s, s.start("help", cfg()))
     assert step.kind == "escalate" and step.payload["reason"] == "spend_per_conversation_usd"
-    assert len(llm.seen) == 3 and s.state("t")["usage"]["cost_usd"] == pytest.approx(0.06)
+    assert len(llm.seen) == 3, "the third call was refused: it would pass the cap"
+    assert s.state("t")["usage"]["cost_usd"] <= 0.05, "the cap is an upper bound (M1 review I2)"
 
 
 def test_limit_reached_carries_its_kind() -> None:

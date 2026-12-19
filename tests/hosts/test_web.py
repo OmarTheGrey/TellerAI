@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from teller.core.session import Session
@@ -40,15 +41,10 @@ def test_chat_then_events_stream() -> None:
         call(("get_current_time", {})), say("It is 3:40 in the morning."), say("Bye.")
     )
     rt = FakeRuntime()
-    signed: list[str] = []
-
-    def signer(c: ToolCall, customer: str | None, world: str) -> str:
-        signed.append(c.tool)
-        return f"token-for-{c.tool}"
-
-    client = TestClient(
-        create_app(session=Session(deps(llm)), runtime=rt, world_id="w1", signer=signer)
-    )
+    d = deps(llm)
+    # The core mints the token after the gate's verdict; the host only forwards it (I5).
+    d.signer = lambda c, customer: f"token-for-{c.tool}-{customer}"
+    client = TestClient(create_app(session=Session(d), runtime=rt, world_id="w1"))
     r = client.post("/chat", json={"message": "what time is it?"}).json()
     assert r["status"] == "reply"
     kinds = events(client, r["thread_id"])
@@ -56,10 +52,18 @@ def test_chat_then_events_stream() -> None:
     assert "3:40" in kinds[-1][1]
     c, meta = rt.calls[0]
     assert c.tool == "get_current_time" and meta.world_id == "w1"
-    assert meta.gate_token == "token-for-get_current_time" and meta.idempotency_key
+    assert meta.gate_token == "token-for-get_current_time-None" and meta.idempotency_key
     assert "bank says ok" in [m for m in llm.last_messages() if m["role"] == "tool"][0]["content"]
     r2 = client.post("/chat", json={"message": "thanks", "thread_id": r["thread_id"]}).json()
     assert r2["status"] == "reply"
+
+
+def test_default_wiring_refuses_the_allow_all_gate_without_the_dev_flag(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("TELLER_DEV_ALLOW_ALL", raising=False)
+    with pytest.raises(RuntimeError, match="TELLER_DEV_ALLOW_ALL"):
+        create_app()
 
 
 def test_approval_endpoint_continues_the_conversation() -> None:
@@ -72,9 +76,7 @@ def test_approval_endpoint_continues_the_conversation() -> None:
         say("Updated."),
     )
     rt = FakeRuntime()
-    client = TestClient(
-        create_app(session=Session(deps(llm, gate=Approve())), runtime=rt, signer=None)
-    )
+    client = TestClient(create_app(session=Session(deps(llm, gate=Approve())), runtime=rt))
     r = client.post("/chat", json={"message": "change my email"}).json()
     assert r["status"] == "approval"
     approval: Any = [d for k, d in events(client, r["thread_id"]) if k == "approval"][0]

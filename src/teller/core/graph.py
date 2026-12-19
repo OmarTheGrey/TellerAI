@@ -5,9 +5,15 @@ Single agent: decide -> check -> [approve] -> act -> decide, or decide -> reply,
 Rules: each node has at most one `interrupt()`, as LangGraph re-runs a node from the top when it
 resumes; the model call lives alone in `decide`, so it never repeats. The core never executes a
 tool: `act` hands the allowed calls to the host and resumes with their results. Every call gets a
-gate verdict in `check`, and `act` refuses a call without one. Arguments are validated in `check`;
-an invalid call never reaches a host, and its structured error goes back to the model. A call to a
-hidden tool that this conversation hasn't unlocked gets the unlock inserted before it.
+gate verdict in `check`, and `act` refuses a call without one; that includes the transfer an
+escalation proposes. Arguments are validated in `check`; an invalid call never reaches a host, and
+its structured error goes back to the model. A call to a hidden tool that this conversation hasn't
+unlocked gets the unlock inserted before it.
+
+Each allowed call carries an idempotency key that stays the same until the call's outcome is known
+(decision 113), and a gate token minted by `deps.signer` only after the gate allowed it. The prompt
+is built within the context budget (`core/context.py`). After a transfer the conversation is over:
+the core answers without calling the model and never transfers again.
 
 The clock is used only to time a customer turn; it never enters a prompt.
 """
@@ -20,8 +26,9 @@ from typing import Annotated, Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
+from teller.core.context import Budget, ContextOverflow, build_messages
 from teller.core.deps import Deps
-from teller.core.limits import LimitReached
+from teller.core.limits import LimitReached, ModelFailure
 from teller.core.types import GateVerdict, SessionConfig, ToolCall
 from teller.gate.context import GateContext, VerifiedCustomer
 from teller.tools.catalogue import UNLOCK, WRAPPER, load_catalogue
@@ -30,6 +37,7 @@ from teller.tools.runtime import idempotency_key
 from teller.tools.schemas import validate_args
 
 TRANSFER = "transfer_to_human_agents"
+KEY_SCOPE = "conversation"
 
 
 class MissingVerdict(RuntimeError):
@@ -43,12 +51,15 @@ class State(TypedDict, total=False):
     verdicts: list[dict[str, Any]]
     blocked: dict[str, str]  # call ID -> the error the model sees instead of a result
     usage: dict[str, Any]
-    counts: dict[str, int]  # call hash -> times proposed (identical-call limit)
+    counts: dict[str, int]  # call hash -> times proposed this customer turn (identical-call limit)
+    confirmed: dict[str, int]  # call hash -> calls whose outcome is known (idempotency keys)
     replans: int
     unlocked: list[str]
     customer_id: str | None
     escalation: dict[str, Any] | None
     escalations: int
+    last_escalation: str | None
+    transferred: bool
     notice: str | None
     turn_started: float
     step: int
@@ -68,13 +79,17 @@ def initial_state(config: SessionConfig, message: str | None, now: float) -> Sta
             "prompt_tokens": 0,
             "completion_tokens": 0,
             "cost_usd": 0.0,
+            "max_prompt_estimate": 0,
         },
         "counts": {},
+        "confirmed": {},
         "replans": 0,
         "unlocked": [],
         "customer_id": config.customer_id,
         "escalation": None,
         "escalations": 0,
+        "last_escalation": None,
+        "transferred": False,
         "notice": None,
         "turn_started": now,
         "step": 0,
@@ -102,23 +117,73 @@ def _ok(content: str, error: bool) -> bool:
     return not error and not content.lstrip().startswith(("Error", '{"code"'))
 
 
+def transfer_summary(s: State, reason: str, notices: dict[str, Any]) -> str:
+    """What a human agent needs, from typed state: the request, identity, why, what failed."""
+    users = [m["content"] for m in s["log"] if m["role"] == "user" and m.get("content")]
+    customer = s.get("customer_id")
+    identity = (
+        notices["identity_verified"].format(customer=customer)
+        if customer
+        else notices["identity_unverified"]
+    )
+    names = {
+        tc["id"]: tc["function"]["name"] for m in s["log"] for tc in (m.get("tool_calls") or [])
+    }
+    failed = sorted(
+        {
+            names.get(m.get("tool_call_id", ""), "?")
+            for m in s["log"]
+            if m["role"] == "tool" and not _ok(str(m.get("content", "")), False)
+        }
+    )
+    reasons = notices["reasons"]
+    return (
+        str(notices["transfer_summary"])
+        .format(
+            request=(users[0] if users else "")[:300],
+            identity=identity,
+            reason=reasons.get(reason, reasons["unknown"]),
+            failed=", ".join(failed) or "none",
+        )
+        .strip()[:500]
+    )
+
+
 def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
     """The uncompiled graph; `Session` compiles it with a checkpointer."""
     if pattern == "multi":
         raise NotImplementedError("the multi-agent pattern arrives in M5 (plan 06)")
     catalogue = load_catalogue()
     notices: dict[str, Any] = deps.prompts["notices"]
+    budget = deps.budget or Budget.from_config()
 
     def decide(s: State) -> State:
         usage = dict(s["usage"])
+        if s.get("transferred"):  # the conversation is with a human agent now
+            return {"move": {"text": notices["after_transfer"].strip()}, "escalation": None}
         try:
             deps.limits.check_spend(usage["cost_usd"])
             deps.limits.check_turn_time(deps.clock() - s["turn_started"])
         except LimitReached as e:
             return {"move": {}, "escalation": {"reason": e.kind, "detail": e.detail}}
         system = deps.prompts["single"].replace("{policy}", deps.policy)
-        messages = [{"role": "system", "content": system}, *s["log"]]
-        reply = deps.llm.complete("single", messages, tools=deps.tools or None)
+        try:
+            messages = build_messages(system, s["log"], deps.tools, budget, notices)
+        except ContextOverflow as e:
+            return {"move": {}, "escalation": {"reason": "context_budget", "detail": str(e)}}
+        estimate = sum(len(str(m.get("content") or "")) for m in messages)
+        usage["max_prompt_estimate"] = max(usage.get("max_prompt_estimate", 0), estimate // 3)
+        left = deps.limits.spend_per_conversation_usd - usage["cost_usd"]
+        try:
+            reply = deps.llm.complete(
+                "single", messages, tools=deps.tools or None, max_cost_usd=left
+            )
+        except LimitReached as e:
+            return {"move": {}, "escalation": {"reason": e.kind, "detail": e.detail}}
+        except ModelFailure as e:
+            usage["cost_usd"] = round(usage["cost_usd"] + e.cost_usd, 8)
+            esc = {"reason": "model_unavailable", "detail": str(e)[:300]}
+            return {"move": {}, "usage": usage, "escalation": esc}
         usage["model_calls"] += 1
         usage["prompt_tokens"] += int(reply.usage.get("prompt_tokens", 0))
         usage["completion_tokens"] += int(reply.usage.get("completion_tokens", 0))
@@ -279,15 +344,20 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
                 blocked[c.id] = ToolError(
                     ErrorCode.POLICY_BLOCKED, f"{c.tool}: {why}", retryable=False
                 ).to_json()
+        customer = s.get("customer_id")
+        confirmed = dict(s.get("confirmed", {}))
         payload = [
             {
                 "id": c.id,
                 "tool": c.tool,
                 "args": c.args,
                 "call_hash": c.call_hash,
+                # Stable until this call's outcome is known: a re-proposal after a timeout replays.
                 "idempotency_key": idempotency_key(
-                    cfg.thread_id, f"s{s['step']}", c.call_hash, s["counts"].get(c.call_hash, 1)
+                    cfg.thread_id, KEY_SCOPE, c.call_hash, confirmed.get(c.call_hash, 0)
                 ),
+                "gate_token": deps.signer(c, customer) if deps.signer else None,
+                "customer_id": customer,
                 "inner": c.inner.model_dump() if c.inner else None,
             }
             for c in allowed
@@ -296,9 +366,9 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         got = {r["call_id"]: r for r in results or []}
         usage = dict(s["usage"])
         unlocked = list(s["unlocked"])
-        customer = s.get("customer_id")
         log: list[dict[str, Any]] = [_assistant_calls(calls)]
         unavailable = []
+        transferred = bool(s.get("transferred"))
         for c in calls:
             if c in allowed:
                 r = got.get(c.id)
@@ -306,15 +376,20 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
                     content = ToolError(
                         ErrorCode.UPSTREAM, f"{c.tool}: no result came back"
                     ).to_json()
-                    error = True
+                    error, unknown = True, True
                 else:
                     content, error = str(r.get("content", "")), bool(r.get("error"))
-                    unavailable.append(bool(r.get("unavailable")))
+                    unknown = bool(r.get("unavailable"))
+                    unavailable.append(unknown)
+                if not unknown:
+                    confirmed[c.call_hash] = confirmed.get(c.call_hash, 0) + 1
                 if _ok(content, error):
                     if c.tool == UNLOCK and c.args.get("agent_tool_name") not in unlocked:
                         unlocked.append(str(c.args["agent_tool_name"]))
                     if c.tool == "log_verification":
                         customer = str(c.args.get("user_id"))
+                    if c.tool == TRANSFER:
+                        transferred = True
             else:
                 content = blocked[c.id]
             log.append({"role": "tool", "tool_call_id": c.id, "content": content})
@@ -322,7 +397,9 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         usage["turn_calls"] += len(counted)
         usage["conv_calls"] += len(counted)
         notice = None
-        if allowed and unavailable and all(unavailable) and len(unavailable) == len(allowed):
+        if transferred and not s.get("transferred"):
+            notice = notices["transferred"].strip()
+        elif allowed and unavailable and all(unavailable) and len(unavailable) == len(allowed):
             actions = notices["actions"]
             action = actions.get(allowed[0].tool, actions["default"])
             notice = notices["unavailable"].format(action=action).strip()
@@ -331,6 +408,8 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             "usage": usage,
             "unlocked": unlocked,
             "customer_id": customer,
+            "confirmed": confirmed,
+            "transferred": transferred,
             "notice": notice,
         }
         if notice:
@@ -357,14 +436,32 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             "usage": usage,
             "turn_started": deps.clock(),
             "replans": 0,
+            "counts": {},
             "notice": None,
         }
 
     def escalate(s: State) -> State:
         esc = s.get("escalation") or {"reason": "unknown", "detail": ""}
-        asked = s.get("escalations", 0) > 0
+        cfg = SessionConfig(**s["config"])
+        n = s.get("escalations", 0)
+        summary = transfer_summary(s, esc["reason"], notices)
+        base: State = {
+            "escalation": None,
+            "escalations": n + 1,
+            "last_escalation": esc["reason"],
+            "replans": 0,
+        }
+        if n > 0:
+            # The customer was offered a transfer before (policy: ask first). Propose it as a call,
+            # so check, the gate and act judge it like any other.
+            call = ToolCall.make(
+                f"{cfg.thread_id}-transfer-{n + 1}",
+                TRANSFER,
+                {"summary": summary, "reason": "other"},
+                s.get("customer_id"),
+            )
+            return {**base, "move": {"calls": [call.model_dump()]}}
         message = notices["escalate"].strip()
-        users = [m["content"] for m in s["log"] if m["role"] == "user"]
         failed = [
             m["content"][:300]
             for m in s["log"]
@@ -376,46 +473,25 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
                 "reason": esc["reason"],
                 "detail": esc.get("detail", ""),
                 "message": message,
-                "asked_before": asked,
-                "summary": (users[-1] if users else "")[:500],
+                "summary": summary,
                 "verification": {"customer_id": s.get("customer_id")},
                 "plan": {"steps": []},
                 "evidence": [],
                 "failed_attempts": failed[-5:],
                 "suggested_next_action": "transfer to a human agent",
-                "trace_id": SessionConfig(**s["config"]).thread_id,
+                "trace_id": cfg.thread_id,
             }
         )
-        base: State = {"escalation": None, "escalations": s.get("escalations", 0) + 1, "replans": 0}
-        if isinstance(value, dict) and "transfer" in value:
-            t = value["transfer"]
-            call = ToolCall.make(
-                str(t.get("id", "transfer")),
-                TRANSFER,
-                dict(t.get("args", {})),
-                s.get("customer_id"),
-            )
-            return {
-                **base,
-                "log": [
-                    _assistant_calls([call]),
-                    {"role": "tool", "tool_call_id": call.id, "content": str(t.get("content", ""))},
-                ],
-                "move": {
-                    "text": notices.get(
-                        "transferred", "You are being transferred to a human agent now."
-                    ).strip()
-                },
-                "notice": "transferred",
-            }
         return {
             **base,
             "log": [
                 {"role": "assistant", "content": message},
                 {"role": "user", "content": str(value or "")},
             ],
+            "move": {},
             "usage": {**s["usage"], "turn_calls": 0},
             "turn_started": deps.clock(),
+            "counts": {},
         }
 
     def after_decide(s: State) -> str:
@@ -436,7 +512,7 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         return "reply" if s.get("notice") else "decide"
 
     def after_escalate(s: State) -> str:
-        return "reply" if s.get("notice") == "transferred" else "decide"
+        return "check" if s.get("move", {}).get("calls") and not s.get("escalation") else "decide"
 
     g = StateGraph(State)
     for name, fn in (
@@ -464,7 +540,7 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
     g.add_edge("approve", "act")
     g.add_conditional_edges("act", after_act, ["decide", "reply"])
     g.add_edge("reply", "decide")
-    g.add_conditional_edges("escalate", after_escalate, ["decide", "reply"])
+    g.add_conditional_edges("escalate", after_escalate, ["decide", "check"])
     _ = END
     return g
 

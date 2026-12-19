@@ -15,7 +15,7 @@ from teller.gate.policy import AllowAllGate
 from teller.prompts import load_prompts
 from teller.tools.schemas import model_tool_schemas
 
-PROMPT_VERSION = "v000"
+PROMPT_VERSION = "v001"
 
 
 def single_agent_session(
@@ -24,6 +24,7 @@ def single_agent_session(
     settings: Settings | None = None,
     llm: Any = None,
     gate: Any = None,
+    signer: Any = None,
 ) -> Session:
     settings = settings or Settings()
     if llm is None:
@@ -37,5 +38,6 @@ def single_agent_session(
         prompts=load_prompts(PROMPT_VERSION),
         tools=model_tool_schemas(),
         policy=policy,
+        signer=signer,
     )
     return Session(deps)

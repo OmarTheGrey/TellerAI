@@ -13,11 +13,18 @@ import base64
 import hashlib
 import hmac
 import json
+from pathlib import Path
 from typing import Any
+
+import yaml
 
 from teller.tools.schemas import inner_call
 
-TOKEN_TTL_S = 60
+TOKEN_TTL_S = int(
+    yaml.safe_load(
+        (Path(__file__).resolve().parent.parent / "limits.yaml").read_text(encoding="utf-8")
+    )["tool_runtime"]["gate_token_ttl_s"]
+)
 
 
 def args_hash(args: dict[str, Any]) -> str:
@@ -63,9 +70,17 @@ def sign_token(
 
 
 def verify_token(
-    key: bytes, token: str | None, tool: str, args: dict[str, Any], world_id: str, now: float
+    key: bytes,
+    token: str | None,
+    tool: str,
+    args: dict[str, Any],
+    world_id: str,
+    now: float,
+    customer_id: str | None = None,
 ) -> str | None:
-    """None when the token allows this call in this world now; otherwise the reason it doesn't."""
+    """None when the token allows this call, for this customer, in this world, now; otherwise the
+    reason it doesn't. The customer is the one the request names (CallMeta.customer_id), which
+    must be the verified customer the core minted the token for (M1 review I5)."""
     if not token or "." not in token:
         return "no gate token"
     b64, mac = token.rsplit(".", 1)
@@ -81,6 +96,8 @@ def verify_token(
         return "gate token was issued for a different call"
     if claims.get("world") != world_id:
         return "gate token was issued for a different world"
+    if claims.get("customer", "") != (customer_id or ""):
+        return "gate token was issued for a different customer"
     if int(claims.get("exp", 0)) < now:
         return "gate token expired"
     return None

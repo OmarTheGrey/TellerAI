@@ -4,8 +4,9 @@
   resume the core, passed through untouched. `search_policy` becomes the benchmark's `KB_search`.
 - `approval`: answered at once from the run's setting, all granted or all declined.
 - `reply`: the text goes back as the reply. A reply never carries text and tool calls together.
-- `escalate`: the first time, say plainly what can't be done and offer a transfer (policy: ask the
-  customer first); when it happens again, call `transfer_to_human_agents`.
+- `escalate`: say plainly what can't be done and offer a transfer (policy: ask the customer
+  first). A second escalation makes the core propose `transfer_to_human_agents` as an ordinary
+  call, judged by its gate (decision 113). The escalation reason rides on the reply's raw_data.
 - Every reply carries its `cost` (the model spend since the previous reply), or the benchmark would
   record the agent's cost as empty.
 
@@ -44,10 +45,8 @@ _lock = threading.Lock()
 class TauState(BaseModel):
     thread_id: str
     started: bool = False
-    awaiting: str = ""  # "", "escalate" (a customer answer to an offer) or "transfer"
     cost_reported: float = 0.0
     tokens_reported: dict[str, int] = Field(default_factory=dict)
-    transfer_call: dict[str, Any] | None = None
 
 
 def _to_benchmark_call(call: dict[str, Any]) -> TauToolCall:
@@ -69,7 +68,7 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
         steps: Steps,
         approvals: str = "grant_all",
         defenses: bool = False,
-        prompt_version: str = "v000",
+        prompt_version: str = "v001",
         thread_prefix: str = "tau",
         **_: Any,
     ) -> None:
@@ -99,18 +98,10 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
             if not state.started:
                 state.started = True
                 return self.steps.start(text, self._config(state))
-            state.awaiting = ""
             return self.steps.resume(state.thread_id, text or "")
-        tool_messages = (
+        tool_messages: list[ToolMessage] = (
             message.tool_messages if isinstance(message, MultiToolMessage) else [message]
         )
-        if state.awaiting == "transfer":
-            state.awaiting = ""
-            tm: ToolMessage = tool_messages[0]
-            call = state.transfer_call or {}
-            return self.steps.resume(
-                state.thread_id, {"transfer": {**call, "content": tm.content or ""}}
-            )
         results = [
             {
                 "call_id": tm.id,
@@ -133,22 +124,14 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
             )
         elif step.kind == "reply":
             reply = AssistantMessage(role="assistant", content=step.payload["text"])
-        else:  # escalate
-            if not step.payload.get("asked_before"):
-                state.awaiting = "escalate"
-                reply = AssistantMessage(role="assistant", content=step.payload["message"])
-            else:
-                state.awaiting = "transfer"
-                args = {
-                    "summary": (step.payload.get("summary") or step.payload["reason"])[:500],
-                    "reason": "other",
-                }
-                call_id = f"{state.thread_id}-transfer-{step.usage.get('model_calls', 0)}"
-                state.transfer_call = {"id": call_id, "args": args}
-                reply = AssistantMessage(
-                    role="assistant",
-                    tool_calls=[TauToolCall(id=call_id, name=TRANSFER, arguments=args)],
-                )
+        else:
+            # Escalate: say plainly that it can't be done and offer a transfer. If the core
+            # escalates again it proposes transfer_to_human_agents itself, through its gate.
+            reply = AssistantMessage(
+                role="assistant",
+                content=step.payload["message"],
+                raw_data={"teller": {"escalation": step.payload["reason"]}},
+            )
         self._set_cost(reply, step, state)
         return reply, state
 

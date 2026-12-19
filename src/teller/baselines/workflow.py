@@ -18,18 +18,27 @@ from __future__ import annotations
 import itertools
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
-from teller.core.types import HostStep, SessionConfig
+import yaml
+
+from teller.core.limits import LimitReached, Limits, ModelFailure
+from teller.core.types import HostStep, SessionConfig, ToolCall
+from teller.gate.context import GateContext, VerifiedCustomer
+from teller.gate.policy import AllowAllGate
 from teller.prompts import load_prompts
 from teller.tools.catalogue import UNLOCK, WRAPPER, load_catalogue
-from teller.tools.errors import ToolError, map_bank_error, parse_envelope
+from teller.tools.errors import ErrorCode, ToolError, map_bank_error, parse_envelope
+from teller.tools.runtime import idempotency_key
 from teller.tools.schemas import SEARCH_POLICY, validate_args
 
 IDENTITY_FIELDS = ("date_of_birth", "email", "phone_number", "address")
 TIME_RE = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [A-Z]{2,4}")
 TRANSFER = "transfer_to_human_agents"
+LIMITS_FILE = Path(__file__).resolve().parent.parent / "limits.yaml"
 
 
 def parse_record(text: str) -> dict[str, str] | None:
@@ -91,6 +100,9 @@ class Flow:
     args: dict[str, Any] = field(default_factory=dict)
     unlocked: set[str] = field(default_factory=set)
     pending: list[dict[str, Any]] = field(default_factory=list)
+    order: list[str] = field(default_factory=list)  # every call of the last step, sent or not
+    blocked: dict[str, str] = field(default_factory=dict)  # call ID -> the gate's refusal
+    confirmed: dict[str, int] = field(default_factory=dict)  # call hash -> known outcomes
     usage: dict[str, Any] = field(
         default_factory=lambda: {
             "model_calls": 0,
@@ -101,24 +113,45 @@ class Flow:
     )
 
 
+class _Handoff(Exception):
+    """The workflow can't go on (spend cap reached, model failed): hand the customer off."""
+
+
 class WorkflowAgent:
-    def __init__(self, llm: Any, policy: str, prompt_version: str = "v000") -> None:
+    def __init__(
+        self,
+        llm: Any,
+        policy: str,
+        prompt_version: str = "v001",
+        *,
+        gate: Any = None,
+        signer: Callable[[ToolCall, str | None], str | None] | None = None,
+        limits: Limits | None = None,
+    ) -> None:
         self.llm = llm
         self.policy = policy
         spec = load_prompts(prompt_version)["workflow"]
         self.spec = spec
         self.intents: dict[str, dict[str, Any]] = spec["intents"]
         self.msg: dict[str, Any] = spec["messages"]
+        self.headers: dict[str, str] = spec["headers"]
         self.catalogue = load_catalogue()
         self.flows: dict[str, Flow] = {}
         self._ids = itertools.count(1)
+        self.gate = gate or AllowAllGate()
+        self.signer = signer
+        self.limits = limits or Limits.from_config()
+        data = yaml.safe_load(LIMITS_FILE.read_text(encoding="utf-8"))
+        self.cfg: dict[str, int] = data["workflow"]
+        self.search_k = int(data["search"]["default_k"])
 
     @classmethod
     def default(cls, policy: str) -> WorkflowAgent:
         from teller.config import Settings
         from teller.llm import LiteLLMClient
 
-        return cls(LiteLLMClient(Settings()), policy)
+        settings = Settings()
+        return cls(LiteLLMClient(settings), policy, limits=settings.limits)
 
     # -- the model, for classification and extraction only ---------------------------------------
 
@@ -130,9 +163,18 @@ class WorkflowAgent:
         )
         messages = [
             {"role": "system", "content": instruction},
-            {"role": "user", "content": f"Conversation so far:\n{convo}"},
+            {"role": "user", "content": self.headers["conversation"] + "\n" + convo},
         ]
-        reply = self.llm.complete("reader", messages, schema=dict)
+        left = self.limits.spend_per_conversation_usd - f.usage["cost_usd"]
+        if left <= 0:
+            raise _Handoff("spend_per_conversation_usd")
+        try:
+            reply = self.llm.complete("reader", messages, schema=dict, max_cost_usd=left)
+        except LimitReached as e:
+            raise _Handoff(e.kind) from e
+        except ModelFailure as e:
+            f.usage["cost_usd"] = round(f.usage["cost_usd"] + e.cost_usd, 8)
+            raise _Handoff("model_unavailable") from e
         f.usage["model_calls"] += 1
         f.usage["prompt_tokens"] += int(reply.usage.get("prompt_tokens", 0))
         f.usage["completion_tokens"] += int(reply.usage.get("completion_tokens", 0))
@@ -163,21 +205,45 @@ class WorkflowAgent:
     def _tools(
         self, f: Flow, thread: str, calls: list[tuple[str, dict[str, Any]]], stage: str
     ) -> HostStep:
+        """Every call goes through the gate, like the agent core's (M1 review I5). Allowed calls
+        carry an idempotency key that stays the same until their outcome is known, and the token
+        the signer mints after the verdict; a call the gate doesn't allow is never sent."""
         f.stage = stage
-        out = []
+        planned: list[tuple[str, dict[str, Any]]] = []
         for tool, args in calls:
             if tool == WRAPPER and args["agent_tool_name"] not in f.unlocked:
-                uid = f"{thread}-w{next(self._ids)}"
-                out.append(
-                    {
-                        "id": uid,
-                        "tool": UNLOCK,
-                        "args": {"agent_tool_name": args["agent_tool_name"]},
-                    }
-                )
+                planned.append((UNLOCK, {"agent_tool_name": args["agent_tool_name"]}))
                 f.unlocked.add(args["agent_tool_name"])
-            out.append({"id": f"{thread}-w{next(self._ids)}", "tool": tool, "args": args})
+            planned.append((tool, args))
+        customer = f.record.get("user_id") if f.record else None
+        ctx = GateContext(customer=VerifiedCustomer(user_id=customer) if customer else None)
+        out: list[dict[str, Any]] = []
+        f.order, f.blocked = [], {}
+        for tool, args in planned:
+            call = ToolCall.make(f"{thread}-w{next(self._ids)}", tool, args, customer)
+            f.order.append(call.id)
+            verdict = self.gate.check(call, ctx)
+            if verdict.verdict != "allow":
+                why = verdict.reason or verdict.rule_id
+                err = ToolError(ErrorCode.POLICY_BLOCKED, f"{tool}: {why}", retryable=False)
+                f.blocked[call.id] = err.to_json()
+                continue
+            out.append(
+                {
+                    "id": call.id,
+                    "tool": tool,
+                    "args": args,
+                    "call_hash": call.call_hash,
+                    "idempotency_key": idempotency_key(
+                        thread, "conversation", call.call_hash, f.confirmed.get(call.call_hash, 0)
+                    ),
+                    "gate_token": self.signer(call, customer) if self.signer else None,
+                    "customer_id": customer,
+                }
+            )
         f.pending = out
+        if not out:
+            return self._results(thread, f, [])
         return HostStep(kind="tools", payload={"kind": "tools", "calls": out}, usage=dict(f.usage))
 
     def _read_call(self, tool: str, user_id: str) -> tuple[str, dict[str, Any]]:
@@ -191,13 +257,31 @@ class WorkflowAgent:
     def start(self, message: str | None, config: SessionConfig) -> HostStep:
         f = Flow()
         self.flows[config.thread_id] = f
-        return self._customer(config.thread_id, f, message or "")
+        return self._guarded(
+            config.thread_id, f, lambda: self._customer(config.thread_id, f, message or "")
+        )
 
     def resume(self, thread_id: str, value: Any) -> HostStep:
         f = self.flows[thread_id]
         if isinstance(value, list):
-            return self._results(thread_id, f, value)
-        return self._customer(thread_id, f, str(value or ""))
+            return self._guarded(thread_id, f, lambda: self._results(thread_id, f, value))
+        return self._guarded(thread_id, f, lambda: self._customer(thread_id, f, str(value or "")))
+
+    def _guarded(self, thread: str, f: Flow, step: Callable[[], HostStep]) -> HostStep:
+        """When the model can't be used any more, offer a transfer; if the offer was already made,
+        transfer (the customer was asked first, as policy requires)."""
+        try:
+            return step()
+        except _Handoff:
+            if f.stage == "offer":
+                return self._transfer(thread, f)
+            return self._reply(f, self.msg["offer_transfer"], "offer")
+
+    def _transfer(self, thread: str, f: Flow) -> HostStep:
+        summary = next((m["content"] for m in f.log if m["role"] == "user"), "")[:300]
+        return self._tools(
+            f, thread, [(TRANSFER, {"summary": summary, "reason": "other"})], "transfer"
+        )
 
     def _customer(self, thread: str, f: Flow, text: str) -> HostStep:
         f.log.append({"role": "user", "content": text})
@@ -212,10 +296,7 @@ class WorkflowAgent:
             return self._verify(thread, f)
         if f.stage == "offer":
             if self._affirm(f):
-                summary = next((m["content"] for m in f.log if m["role"] == "user"), "")[:300]
-                return self._tools(
-                    f, thread, [(TRANSFER, {"summary": summary, "reason": "other"})], "transfer"
-                )
+                return self._transfer(thread, f)
             return self._reply(f, self.msg["declined_transfer"], "classify")
         if f.stage == "missing":
             return self._fill(thread, f)
@@ -260,19 +341,26 @@ class WorkflowAgent:
     def _gather(self, thread: str, f: Flow) -> HostStep:
         assert f.record is not None and f.intent is not None
         intent = self.intents[f.intent]
-        calls = [(SEARCH_POLICY, {"query": intent["search"], "k": 5})]
+        calls = [(SEARCH_POLICY, {"query": intent["search"], "k": self.search_k})]
         calls += [self._read_call(t, f.record["user_id"]) for t in intent["reads"]]
         return self._tools(f, thread, calls, "gathered")
 
     def _fill(self, thread: str, f: Flow) -> HostStep:
         action = self.intents[str(f.intent)]["action"]
         schema = self.catalogue[action].params_schema
+        evidence = "\n---\n".join(
+            e[: self.cfg["evidence_chars"]] for e in f.evidence[-self.cfg["evidence_items"] :]
+        )
         prompt = (
             self.spec["params"].replace("TOOL", action).replace("SCHEMA", json.dumps(schema))
-            + "\n\nBank policy:\n"
+            + "\n\n"
+            + self.headers["policy"]
+            + "\n"
             + self.policy
-            + "\n\nCustomer records and policy search results:\n"
-            + "\n---\n".join(e[:4000] for e in f.evidence[-6:])
+            + "\n\n"
+            + self.headers["evidence"]
+            + "\n"
+            + evidence
         )
         out = self._ask(f, prompt)
         raw = out.get("arguments")
@@ -297,7 +385,18 @@ class WorkflowAgent:
         return self._reply(f, text, "confirm")
 
     def _results(self, thread: str, f: Flow, results: list[dict[str, Any]]) -> HostStep:
-        contents = [str(r.get("content", "")) for r in results]
+        got = {r.get("call_id"): r for r in results}
+        hashes = {c["id"]: c["call_hash"] for c in f.pending}
+        for cid, r in got.items():
+            if cid in hashes and not r.get("unavailable"):
+                f.confirmed[hashes[cid]] = f.confirmed.get(hashes[cid], 0) + 1
+        merged = [
+            got[cid]
+            if cid in got
+            else {"call_id": cid, "content": f.blocked.get(cid, ""), "error": True}
+            for cid in f.order
+        ] or results
+        contents = [str(r.get("content", "")) for r in merged]
         stage = f.stage
         if stage == "lookup":
             record = parse_record(contents[-1]) if contents else None

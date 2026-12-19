@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 import anyio
+import yaml
 from mcp.server import MCPServer
 from mcp.server.mcpserver.context import Context
 from mcp.server.mcpserver.exceptions import ResourceNotFoundError
@@ -51,6 +52,10 @@ META_WORLD = "teller/world"
 META_IDEM = "teller/idempotency_key"
 META_TOKEN = "teller/gate_token"
 META_SESSION = "teller/customer_session"
+META_CUSTOMER = "teller/customer"
+_LIMITS_FILE = Path(__file__).resolve().parent.parent / "src" / "teller" / "limits.yaml"
+_LIMITS = yaml.safe_load(_LIMITS_FILE.read_text(encoding="utf-8"))
+SEARCH = _LIMITS["search"]
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_SQL = ROOT / "ops" / "sql" / "001_bank.sql"
 
@@ -80,10 +85,10 @@ def _policy_index() -> Any:
     from tau2.domains.banking_knowledge.environment import get_knowledge_base
     from tau2.domains.banking_knowledge.retrieval import create_bm25_retrieval_pipeline
 
-    return create_bm25_retrieval_pipeline(get_knowledge_base(), top_k=10)
+    return create_bm25_retrieval_pipeline(get_knowledge_base(), top_k=int(SEARCH["max_k"]))
 
 
-def search_policy(query: str, k: int = 5) -> list[dict[str, Any]]:
+def search_policy(query: str, k: int = int(SEARCH["default_k"])) -> list[dict[str, Any]]:
     """The best-matching documents: ID, title, score and content. Deterministic: no timing."""
     pipeline = _policy_index()
     found = pipeline.retrieve(query, top_k=k)
@@ -153,7 +158,9 @@ class BankServer(MCPServer[Any]):
             _raise(e)
         if name == SEARCH_POLICY:
             found = await anyio.to_thread.run_sync(
-                lambda: search_policy(arguments["query"], int(arguments.get("k") or 5))
+                lambda: search_policy(
+                    arguments["query"], int(arguments.get("k") or SEARCH["default_k"])
+                )
             )
             return _ok(json.dumps(found, ensure_ascii=False))
         self._authorize(name, arguments, world, meta)
@@ -189,7 +196,8 @@ class BankServer(MCPServer[Any]):
             err = ToolError(ErrorCode.UPSTREAM, out.text, retryable=False)
         if err is not None:
             _raise(err)
-        return _ok(json.dumps({"result": out.text}, ensure_ascii=False))
+        body = {"result": out.text, "replayed": out.replayed}
+        return _ok(json.dumps(body, ensure_ascii=False))
 
     def _authorize(self, name: str, args: dict[str, Any], world: str, meta: dict[str, Any]) -> None:
         if self.key is None:
@@ -206,7 +214,15 @@ class BankServer(MCPServer[Any]):
             return
         if not self.require_tokens:
             return
-        why = verify_token(self.key, meta.get(META_TOKEN), name, args, world, self.clock())
+        why = verify_token(
+            self.key,
+            meta.get(META_TOKEN),
+            name,
+            args,
+            world,
+            self.clock(),
+            customer_id=meta.get(META_CUSTOMER),
+        )
         if why is not None:
             _raise(ToolError(ErrorCode.POLICY_BLOCKED, f"call refused: {why}", retryable=False))
 

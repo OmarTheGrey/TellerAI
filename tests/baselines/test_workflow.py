@@ -158,3 +158,50 @@ def test_record_parsing_and_matching() -> None:
         "phone_number",
     ]
     assert parse_record("No results found") is None
+
+
+class RecordingGate:
+    def __init__(self, block: str | None = None) -> None:
+        self.seen: list[str] = []
+        self.block = block
+
+    def check(self, c: Any, ctx: Any) -> Any:
+        from teller.core.types import GateVerdict
+
+        self.seen.append(c.tool)
+        verdict = "block" if c.tool == self.block else "allow"
+        return GateVerdict(call_id=c.id, rule_id="test", verdict=verdict, reason="test rule")
+
+
+def test_workflow_calls_pass_the_gate_with_keys_and_tokens() -> None:
+    """M1 review I5: every workflow call gets a gate verdict, an idempotency key and the token the
+    signer mints after the verdict."""
+    gate = RecordingGate()
+    llm = ScriptedLLM(j({"intent": "open_bank_account"}), j(IDENTITY))
+    wf = WorkflowAgent(llm, "policy", gate=gate, signer=lambda c, customer: f"tok-{c.tool}")
+    step = wf.start("open an account", SessionConfig(thread_id="g"))
+    c = step.payload["calls"][0]
+    assert gate.seen == ["get_user_information_by_id"]
+    assert c["idempotency_key"] and c["gate_token"] == "tok-get_user_information_by_id"
+
+
+def test_workflow_blocked_call_is_not_sent() -> None:
+    gate = RecordingGate(block="get_user_information_by_id")
+    llm = ScriptedLLM(j({"intent": "open_bank_account"}), j(IDENTITY))
+    wf = WorkflowAgent(llm, "policy", gate=gate)
+    step = wf.start("open an account", SessionConfig(thread_id="b"))
+    assert step.kind == "reply" and "couldn't verify" in step.payload["text"]
+
+
+def test_workflow_stops_at_its_spend_cap() -> None:
+    """M1 review I2: the workflow's reader calls have the same cap; at the cap it hands off."""
+    from teller.core.limits import LimitReached
+
+    def spent(_: Any) -> Any:
+        raise LimitReached("spend_per_conversation_usd", "nothing left")
+
+    llm = ScriptedLLM(default=spent)
+    wf = WorkflowAgent(llm, "policy")
+    step = wf.start("open an account", SessionConfig(thread_id="s"))
+    assert step.kind == "reply" and "transfer" in step.payload["text"]
+    assert llm.seen[0]["max_cost_usd"] is not None

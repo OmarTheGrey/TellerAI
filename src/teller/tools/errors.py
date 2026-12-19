@@ -87,6 +87,7 @@ class ToolResult(BaseModel):
     tool_version: str = ""
     attempt: int = 1
     truncated: bool = False
+    replayed: bool = False  # answered from the bank's idempotency record, not run again
 
     @model_validator(mode="after")
     def _one_of(self) -> ToolResult:

@@ -19,8 +19,10 @@ from __future__ import annotations
 import json
 import math
 from functools import cache
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 from pydantic.functional_validators import BeforeValidator
 
@@ -47,6 +49,10 @@ POSITIVE = frozenset(
     }
 )
 
+_SEARCH: dict[str, int] = yaml.safe_load(
+    (Path(__file__).resolve().parent.parent / "limits.yaml").read_text(encoding="utf-8")
+)["search"]
+
 # Teller's own tool, served by the bank server and mapped to KB_search in the benchmark host.
 SEARCH_POLICY = "search_policy"
 SEARCH_POLICY_SCHEMA: dict[str, Any] = {
@@ -62,8 +68,8 @@ SEARCH_POLICY_SCHEMA: dict[str, Any] = {
                 "query": {"type": "string", "description": "What to look for."},
                 "k": {
                     "type": "integer",
-                    "description": "How many documents to return (1 to 10).",
-                    "default": 5,
+                    "description": f"How many documents to return (1 to {_SEARCH['max_k']}).",
+                    "default": _SEARCH["default_k"],
                 },
             },
             "required": ["query"],
@@ -204,8 +210,8 @@ def validate_args(tool: str, args: dict[str, Any]) -> dict[str, Any]:
     if tool == SEARCH_POLICY:
         _check(_search_model(), tool, args)
         k = args.get("k")
-        if k is not None and not 1 <= k <= 10:
-            raise _invalid("search_policy: k must be between 1 and 10")
+        if k is not None and not 1 <= k <= _SEARCH["max_k"]:
+            raise _invalid(f"search_policy: k must be between 1 and {_SEARCH['max_k']}")
         return dict(args)
     models = _models()
     if tool not in models:

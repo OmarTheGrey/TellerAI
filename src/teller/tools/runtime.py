@@ -69,6 +69,8 @@ class CallMeta:
             meta["teller/idempotency_key"] = self.idempotency_key
         if self.gate_token:
             meta["teller/gate_token"] = self.gate_token
+        if self.customer_id:
+            meta["teller/customer"] = self.customer_id
         if self.customer_session:
             meta["teller/customer_session"] = self.customer_session
         return meta
@@ -216,7 +218,7 @@ class ToolRuntime:
             return text, False
         return text[:n] + f" …[truncated {len(text) - n} characters]", True
 
-    def _parse(self, call: ToolCall, raw: RawResult) -> tuple[Any, bool] | ToolError:
+    def _parse(self, call: ToolCall, raw: RawResult) -> tuple[Any, bool, bool] | ToolError:
         if raw.is_error:
             text = raw.text
             start = text.find("{")
@@ -234,10 +236,11 @@ class ToolRuntime:
             return ToolError(ErrorCode.UPSTREAM, "malformed reply from the bank", retryable=False)
         if call.tool == SEARCH_POLICY and isinstance(body, list):
             text, cut = self._cap(json.dumps(body, ensure_ascii=False))
-            return (body if not cut else text), cut
+            return (body if not cut else text), cut, False
         if not isinstance(body, dict) or not isinstance(body.get("result"), str):
             return ToolError(ErrorCode.UPSTREAM, "malformed reply from the bank", retryable=False)
-        return self._cap(body["result"])
+        data, cut = self._cap(body["result"])
+        return data, cut, bool(body.get("replayed", False))
 
     # -- the call -------------------------------------------------------------------------------
 
@@ -276,7 +279,7 @@ class ToolRuntime:
                 parsed = ToolError(ErrorCode.UPSTREAM, f"could not reach the bank server: {e}")
             if not isinstance(parsed, ToolError):
                 self._succeeded(subject)
-                data, truncated = parsed
+                data, truncated, replayed = parsed
                 return ToolResult(
                     ok=True,
                     data=data,
@@ -284,6 +287,7 @@ class ToolRuntime:
                     tool_version=version,
                     attempt=attempt,
                     truncated=truncated,
+                    replayed=replayed,
                 )
             last = parsed
             if parsed.code in (ErrorCode.TIMEOUT, ErrorCode.UPSTREAM):

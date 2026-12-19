@@ -117,9 +117,17 @@ def test_tool_results_pass_through_unchanged() -> None:
     assert [tc.name for tc in msg.tool_calls] == ["get_user_information_by_id", "KB_search"]
     assert msg.tool_calls[1].arguments == {"query": "lost debit card"}
     results = [env.get_response(tc) for tc in msg.tool_calls]
+    session = agent.steps
     agent.generate_next_message(MultiToolMessage(role="tool", tool_messages=results), state)
+    logged = [m["content"] for m in session.state(state.thread_id)["log"] if m["role"] == "tool"]
+    assert logged == [r.content for r in results], "the host hands the core the results untouched"
     seen = [m["content"] for m in llm.last_messages() if m["role"] == "tool"]
-    assert seen == [r.content for r in results]
+    assert seen[0] == results[0].content, "a record reaches the model as the benchmark wrote it"
+    # A search result is shaped by the core's context budget (decision 114): the top 5 documents
+    # the model asked for by default, without the benchmark's run-to-run timing line.
+    assert "[Timing:" in results[1].content and "[Timing:" not in seen[1]
+    shown = seen[1].count("[doc_")
+    assert results[1].content.count("ID: doc_") == 10 and 1 <= shown <= 5
 
 
 def test_second_escalation_transfers() -> None:
@@ -129,6 +137,9 @@ def test_second_escalation_transfers() -> None:
     agent = TellerTauAgent(env.get_tools(), env.get_policy(), steps=Session(deps(llm)))
     msgs, state = converse(agent, env, "look me up")
     assert "transfer you to a human" in (msgs[-1].content or "")
+    assert msgs[-1].raw_data == {"teller": {"escalation": "replans_per_step"}}, (
+        "why, for runs.jsonl"
+    )
     msg, state = agent.generate_next_message(UserMessage(role="user", content="yes please"), state)
     while msg.is_tool_call() and msg.tool_calls[0].name != "transfer_to_human_agents":
         results = [env.get_response(tc) for tc in msg.tool_calls]

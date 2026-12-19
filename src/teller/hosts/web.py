@@ -16,7 +16,6 @@ import itertools
 import json
 import threading
 import time
-from collections.abc import Callable
 from typing import Any
 
 import anyio
@@ -63,29 +62,22 @@ class Hub:
 
 
 class WebHandler:
-    def __init__(
-        self,
-        hub: Hub,
-        config: SessionConfig,
-        runtime: Any,
-        world_id: str,
-        signer: Callable[[ToolCall, str | None, str], str | None] | None,
-    ) -> None:
-        self.hub, self.config, self.runtime = hub, config, runtime
-        self.world_id, self.signer = world_id, signer
+    """Runs the tools the core allowed. It forwards each call's gate token and customer exactly as
+    the core put them in the payload; it signs nothing itself (decision 113)."""
+
+    def __init__(self, hub: Hub, config: SessionConfig, runtime: Any, world_id: str) -> None:
+        self.hub, self.config, self.runtime, self.world_id = hub, config, runtime, world_id
 
     def on_tools(self, step: HostStep) -> Any:
         results = []
         for c in step.payload["calls"]:
-            call = ToolCall.make(c["id"], c["tool"], c["args"], self.config.customer_id)
-            token = (
-                self.signer(call, self.config.customer_id, self.world_id) if self.signer else None
-            )
+            customer = c.get("customer_id")
+            call = ToolCall.make(c["id"], c["tool"], c["args"], customer)
             meta = CallMeta(
                 idempotency_key=c.get("idempotency_key"),
-                gate_token=token,
+                gate_token=c.get("gate_token"),
                 world_id=self.world_id,
-                customer_id=self.config.customer_id,
+                customer_id=customer,
             )
             res = anyio.from_thread.run(self.runtime.execute, call, meta)
             if res.ok:
@@ -128,17 +120,20 @@ class WebHandler:
         return WAIT
 
 
+DEV_FLAG = "TELLER_DEV_ALLOW_ALL"
+
+
 def create_app(
     *,
     session: Steps | None = None,
     runtime: Any = None,
     world_id: str = "demo",
-    signer: Callable[[ToolCall, str | None, str], str | None] | None = None,
 ) -> FastAPI:
     """The web host. Without arguments it builds the single agent and a runtime against the bank
-    server named by TELLER_BANK_URL (the `api` service wires this up in a later milestone)."""
+    server named by TELLER_BANK_URL. Until M6's gate exists that wiring would let irreversible
+    writes run unapproved, so it refuses to start unless TELLER_DEV_ALLOW_ALL=1 (M1 review M9)."""
     if session is None or runtime is None:
-        session, runtime, signer = _default_wiring(session, runtime, signer)
+        session, runtime = _default_wiring(session, runtime)
     app = FastAPI(title="Teller")
     hub = Hub()
     ids = itertools.count(1)
@@ -149,7 +144,7 @@ def create_app(
 
     def run(thread_id: str, message: str | None, resume: Any, is_start: bool) -> HostStep:
         cfg = config(thread_id)
-        handler = WebHandler(hub, cfg, runtime, world_id, signer)
+        handler = WebHandler(hub, cfg, runtime, world_id)
         if is_start:
             return drive(session, cfg, handler, message=message)
         return drive(session, cfg, handler, resume=resume)
@@ -191,26 +186,29 @@ def create_app(
     return app
 
 
-def _default_wiring(
-    session: Any, runtime: Any, signer: Any
-) -> tuple[Any, Any, Any]:  # pragma: no cover
+def _default_wiring(session: Any, runtime: Any) -> tuple[Any, Any]:
     import os
 
-    from teller.baselines.single import single_agent_session
+    if os.environ.get(DEV_FLAG) != "1":
+        raise RuntimeError(
+            f"the web host's default wiring uses the M1 allow-all gate, which would run "
+            f"irreversible writes without approval; set {DEV_FLAG}=1 for development only"
+        )
+    from teller.baselines.single import single_agent_session  # pragma: no cover
     from teller.gate.token import sign_token
     from teller.tools.runtime import PerCallMcpTransport, ToolRuntime
 
+    world = os.environ.get("TELLER_WORLD", "demo")
+    path = os.environ.get("TELLER_GATE_KEY_FILE", "/run/teller-secrets/gate_hmac_key")
+    with open(path, encoding="utf-8") as fh:
+        key = fh.read().strip().encode()
+
+    def signer(call: ToolCall, customer: str | None) -> str:
+        return sign_token(key, call.tool, call.args, customer, world, time.time())
+
     if session is None:
-        session = single_agent_session(os.environ.get("TELLER_POLICY", ""))
+        session = single_agent_session(os.environ.get("TELLER_POLICY", ""), signer=signer)
     if runtime is None:
         url = os.environ.get("TELLER_BANK_URL", "http://mcp-bank:8080").rstrip("/") + "/mcp/"
         runtime = ToolRuntime(PerCallMcpTransport(url))
-    if signer is None:
-        path = os.environ.get("TELLER_GATE_KEY_FILE", "/run/teller-secrets/gate_hmac_key")
-        with open(path, encoding="utf-8") as fh:
-            key = fh.read().strip().encode()
-
-        def signer(call: ToolCall, customer: str | None, world: str) -> str:
-            return sign_token(key, call.tool, call.args, customer, world, time.time())
-
-    return session, runtime, signer
+    return session, runtime

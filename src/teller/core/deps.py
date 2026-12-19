@@ -1,6 +1,6 @@
 """What the graph is given instead of importing it: the model client, the gate, the limits, the
 released prompts, a clock (turn timing only; never enters a prompt), the tool schemas the model
-sees, and the bank policy text."""
+sees, the bank policy text, the gate-token signer and the context budget."""
 
 from __future__ import annotations
 
@@ -9,7 +9,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from teller.core.context import Budget
 from teller.core.limits import Limits
+from teller.core.types import ToolCall
 
 if TYPE_CHECKING:
     from teller.gate.policy import Gate
@@ -25,3 +27,7 @@ class Deps:
     clock: Callable[[], float] = time.monotonic
     tools: list[dict[str, Any]] = field(default_factory=list)
     policy: str = ""
+    # Mints the gate token for a call the gate allowed: (call, verified customer) -> token. The host
+    # supplies it (it holds the key and the clock); the core calls it only after an allow verdict.
+    signer: Callable[[ToolCall, str | None], str | None] | None = None
+    budget: Budget | None = None  # the context budget; None reads limits.yaml
