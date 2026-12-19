@@ -237,6 +237,7 @@ class LiteLLMClient:
         errors: list[str] = []
         truncated: set[str] = set()
         spent = 0.0
+        plain_routing = False  # rca 01: after a 404, let OpenRouter route without our preference
         for model in chain:
             if model in truncated:
                 continue
@@ -247,7 +248,7 @@ class LiteLLMClient:
                 extra["reasoning"] = reasoning
             if self.settings.model_mode == "live":
                 extra["usage"] = {"include": True}
-                if self.settings.openrouter.get("provider"):
+                if self.settings.openrouter.get("provider") and not plain_routing:
                     extra["provider"] = self.settings.openrouter["provider"]
             kwargs: dict[str, Any] = {
                 **self._route(model),
@@ -293,6 +294,8 @@ class LiteLLMClient:
                 span.set_attribute("llm.error", type(e).__name__)
                 span.set_attribute("llm.error_detail", _excerpt(e))
                 span_cm.__exit__(None, None, None)
+                if "NotFound" in type(e).__name__:
+                    plain_routing = True
                 if _is_unreachable(e):
                     where = (
                         f"the recorded-reply endpoint {self.settings.recorded_url}"

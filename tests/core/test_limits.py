@@ -215,3 +215,24 @@ def test_provider_error_text_kept_in_failure(tmp_path: Any) -> None:
     with pytest.raises(ModelUnavailable) as e:
         LiteLLMClient(Settings(env_file=env), completion=refuse).complete("single", [])
     assert "No endpoints found that support the requested parameters" in str(e.value)
+
+
+def test_not_found_retries_without_provider_preference(tmp_path: Any) -> None:
+    """rca 01: OpenRouter answered 404 under the price-sorted routing; the next attempt drops the
+    provider preference and lets OpenRouter route the request itself."""
+    env = tmp_path / ".env"
+    env.write_text("MODEL_MODE=live\nTELLER_MODEL_STRONG=openrouter/a/strong\n", encoding="utf-8")
+    sent: list[dict[str, Any]] = []
+
+    def completion(**kw: Any) -> Any:
+        sent.append(dict(kw.get("extra_body") or {}))
+        if len(sent) == 1:
+            raise NotFoundError("No endpoints found")
+        return {
+            "choices": [{"message": {"content": "hello", "tool_calls": None}}],
+            "usage": {"prompt_tokens": 3, "completion_tokens": 2},
+        }
+
+    reply = LiteLLMClient(Settings(env_file=env), completion=completion).complete("single", [])
+    assert reply.text == "hello"
+    assert "provider" in sent[0] and "provider" not in sent[1]
