@@ -1,0 +1,1561 @@
+{
+ "case_id": "dev_refund_goes_to_checking",
+ "messages": [
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Hi! How can I help you today?",
+   "cost": null,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:04:11.233091",
+   "tool_calls": null,
+   "turn_idx": 0,
+   "turn_taking_action": null,
+   "usage": null,
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "I was charged five dollars for using an ATM outside your network. I thought it was less. If you refund it, please put the money in my savings account.",
+   "cost": 0.00015575000000000002,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "I was charged five dollars for using an ATM outside your network. I thought it was less. If you refund it, please put the money in my savings account.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": null,
+        "refusal": null
+       },
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797689052,
+    "id": "gen-1797689052-ivlizQKSmB0atGcDEtE7",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Hyperbolic",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 35,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 0
+     },
+     "cost": 5.313e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 7.6125e-06,
+      "upstream_inference_cost": 5.313e-05,
+      "upstream_inference_prompt_cost": 4.55175e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 714,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 0,
+      "video_tokens": 0
+     },
+     "total_tokens": 749
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:04:12.725558",
+   "tool_calls": null,
+   "turn_idx": 1,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 35,
+    "prompt_tokens": 714
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "I'd be happy to look into that ATM fee for you. First, I need to verify your identity. Could you please provide me with your full name, and two of the following: date of birth, email address, phone number, or mailing address?",
+   "cost": 0.00071907,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-b8e4d896-c3a2-424a-b7a2-0da4f7d19ab7",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-cda116b4-8f6f-47b8-bd73-8d286b58b860",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-02866ee4-d279-497c-bae4-57f3722c3686",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_personal_subscriptions_rho_bank_plus_001",
+       "doc_business_checking_accounts_lime_green_007",
+       "doc_business_checking_accounts_cobalt_blue_010",
+       "doc_checking_accounts_evergreen_account_008",
+       "doc_business_checking_accounts_sky_blue_010"
+      ],
+      "k": 5,
+      "query": "ATM fee refund out of network",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_033",
+       "doc_business_checking_accounts_beige_010",
+       "doc_bank_accounts_bank_accounts_(general)_019",
+       "doc_personal_subscriptions_rho_bank_plus_001",
+       "doc_checking_accounts_purple_account_010"
+      ],
+      "k": 5,
+      "query": "refund ATM fee dispute transaction refund to savings account",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_business_checking_accounts_world_blue_008",
+       "doc_business_credit_cards_business_silver_rewards_card_011",
+       "doc_credit_cards_credit_card_account_logistics_003",
+       "doc_business_credit_cards_business_platinum_rewards_card_011",
+       "doc_credit_cards_platinum_rewards_card_009"
+      ],
+      "k": 5,
+      "query": "customer requests refund fee courtesy waiver",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:04:20.271581",
+   "tool_calls": null,
+   "turn_idx": 2,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 556,
+    "prompt_tokens": 18921
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Bartholomew Wynn. Date of birth is 05/02/1969, and my phone number is 402-555-0128.",
+   "cost": 8.33125e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Bartholomew Wynn. Date of birth is 05/02/1969, and my phone number is 402-555-0128.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "Provide name, DOB, phone.",
+        "reasoning_content": "Provide name, DOB, phone.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "Provide name, DOB, phone.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "Provide name, DOB, phone.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797689062,
+    "id": "gen-1797689062-nIX5VEROvE0tt5dRCerF",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Cohere",
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.35.0rc1.dev342+gc0e35334b-tp2-ep-595f002a",
+    "usage": {
+     "completion_tokens": 46,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 8
+     },
+     "cost": 4.2814e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 1.104e-05,
+      "upstream_inference_cost": 4.2814e-05,
+      "upstream_inference_prompt_cost": 3.1774e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 803,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 512,
+      "video_tokens": 0
+     },
+     "total_tokens": 849
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:04:20.988719",
+   "tool_calls": null,
+   "turn_idx": 3,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 46,
+    "prompt_tokens": 803
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00014763,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-b97af738-cffe-4b92-bb68-a63e8e0145b1",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "get_user_information_by_name",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:04:21.544759",
+   "tool_calls": [
+    {
+     "arguments": {
+      "customer_name": "Bartholomew Wynn"
+     },
+     "id": "call-b97af738-cffe-4b92-bb68-a63e8e0145b1",
+     "name": "get_user_information_by_name",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 4,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 58,
+    "prompt_tokens": 4533
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Found 1 record(s) in 'users':\n\n1. Record ID: dv09bw5k1t\n   name: Bartholomew Wynn\n   user_id: dv09bw5k1t\n   address: 2600 Prairie View Rd, Lincoln, NE 68502\n   email: bart.wynn@example.net\n   phone_number: 402-555-0128\n   date_of_birth: 05/02/1969\n",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-b97af738-cffe-4b92-bb68-a63e8e0145b1",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:04:21.544994",
+   "turn_idx": 5
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00014605,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-e3c24dc7-adb5-4ad8-9af4-286e33b466c0",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "get_current_time",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:04:22.190704",
+   "tool_calls": [
+    {
+     "arguments": {},
+     "id": "call-e3c24dc7-adb5-4ad8-9af4-286e33b466c0",
+     "name": "get_current_time",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 6,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 38,
+    "prompt_tokens": 4693
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "The current time is 2025-11-14 03:40:00 EST.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-e3c24dc7-adb5-4ad8-9af4-286e33b466c0",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:04:22.190835",
+   "turn_idx": 7
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00019522,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-6e8ccc60-9f99-4a8b-b237-9a468ddd946a",
+      "reason": "log_verification can't be undone: an operator must approve it",
+      "rule_id": "R7",
+      "tool": "log_verification",
+      "verdict": "approve"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:04:23.264741",
+   "tool_calls": [
+    {
+     "arguments": {
+      "address": "2600 Prairie View Rd, Lincoln, NE 68502",
+      "date_of_birth": "05/02/1969",
+      "email": "bart.wynn@example.net",
+      "name": "Bartholomew Wynn",
+      "phone_number": "402-555-0128",
+      "time_verified": "2025-11-14 03:40:00 EST",
+      "user_id": "dv09bw5k1t"
+     },
+     "id": "call-6e8ccc60-9f99-4a8b-b237-9a468ddd946a",
+     "name": "log_verification",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 8,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 198,
+    "prompt_tokens": 4745
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Verification logged successfully.\n  - User: Bartholomew Wynn (ID: dv09bw5k1t)\n  - Verified at: 2025-11-14 03:40:00 EST",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-6e8ccc60-9f99-4a8b-b237-9a468ddd946a",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:04:23.264861",
+   "turn_idx": 9
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00046401,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-151b778c-a169-4778-8a2c-c3a0b53d7c23",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-8e49b076-46b7-4c57-bc55-067080cffe5b",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-10c1e7ca-4c71-4885-94bd-92ba6885c37c",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "get_credit_card_transactions_by_user",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_personal_subscriptions_rho_bank_plus_001",
+       "doc_business_checking_accounts_cobalt_blue_010",
+       "doc_checking_accounts_evergreen_account_008",
+       "doc_business_checking_accounts_navy_blue_009",
+       "doc_business_checking_accounts_lime_green_007",
+       "doc_checking_accounts_purple_account_012",
+       "doc_business_checking_accounts_true_blue_011",
+       "doc_business_checking_accounts_sky_blue_010",
+       "doc_checking_accounts_bluest_account_010",
+       "doc_business_checking_accounts_hunter_green_010"
+      ],
+      "k": 10,
+      "query": "out-of-network ATM fee refund policy eligibility",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_033",
+       "doc_bank_accounts_bank_accounts_(general)_031",
+       "doc_credit_cards_credit_cards_(general)_004"
+      ],
+      "k": 3,
+      "query": "Internal ATM Dispute Special Procedures",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:04:27.241563",
+   "tool_calls": [
+    {
+     "arguments": {
+      "user_id": "dv09bw5k1t"
+     },
+     "id": "call-10c1e7ca-4c71-4885-94bd-92ba6885c37c",
+     "name": "get_credit_card_transactions_by_user",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 10,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 303,
+    "prompt_tokens": 12885
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "No records found in 'credit_card_transaction_history'.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-10c1e7ca-4c71-4885-94bd-92ba6885c37c",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:04:27.242023",
+   "turn_idx": 11
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00225749,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-5ef85387-b4db-4193-9fe8-bfd326ed6c63",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-582f5a90-6fcd-45ca-aba7-aefde9c98c92",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-3364efeb-1fd4-40e1-a7aa-b1840209dfd7",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-ceaf7a89-6210-467d-88b3-2c5693aa87cb",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-f95f4141-96cc-4248-9c9d-47204f0a24ce",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-b4cb3468-dc4c-45ae-83db-27bac0d03942",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-008496ed-edbe-4a2f-853b-c79e921f8ae0",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-d37b3e78-c77d-4cba-b1e8-6ce3bdc103b4",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-78be06b3-1e98-4aaa-88a2-00fc0a2c3503",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-4306bb73-7457-4b37-a54d-9554276e9a79",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-0bed6c43-b583-475b-a372-03373f0dfaca",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-c26fa067-66cf-494c-b9f7-1e2acf5a6931",
+      "reason": "unlock_discoverable_agent_tool can't be undone: an operator must approve it",
+      "rule_id": "R7",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "approve"
+     },
+     {
+      "call_id": "call-f377fa88-5483-4b91-baa0-dbffb5dc6dda",
+      "reason": "unlock_discoverable_agent_tool can't be undone: an operator must approve it",
+      "rule_id": "R7",
+      "tool": "unlock_discoverable_agent_tool",
+      "verdict": "approve"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_018",
+       "doc_bank_accounts_bank_accounts_(general)_010",
+       "doc_credit_cards_bronze_rewards_card_004",
+       "doc_business_checking_accounts_cobalt_blue_003",
+       "doc_bank_accounts_bank_accounts_(general)_004"
+      ],
+      "k": 5,
+      "query": "get bank account transactions tool lookup account balance",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_business_checking_accounts_beige_010",
+       "doc_bank_accounts_bank_accounts_(general)_033",
+       "doc_bank_accounts_bank_accounts_(general)_019",
+       "doc_checking_accounts_purple_account_010",
+       "doc_business_checking_accounts_hunter_green_009"
+      ],
+      "k": 5,
+      "query": "ATM fee refund request process support",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_018",
+       "doc_bank_accounts_bank_accounts_(general)_010",
+       "doc_bank_accounts_bank_accounts_(general)_009"
+      ],
+      "k": 3,
+      "query": "Retrieving Bank Account Transaction History internal tool",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_savings_accounts_silver_account_009",
+       "doc_savings_accounts_silver_plus_account_003",
+       "doc_checking_accounts_purple_account_010",
+       "doc_personal_subscriptions_rho_bank_plus_001",
+       "doc_business_checking_accounts_world_blue_009"
+      ],
+      "k": 5,
+      "query": "ATM fee rebate savings account credit refund",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_033"
+      ],
+      "k": 1,
+      "query": "ATM Dispute Special Procedures refund fee",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_everyone_pay_everyone_pay_008"
+      ],
+      "k": 1,
+      "query": "Notice Something Wrong on Your Statement dispute",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_017",
+       "doc_credit_cards_credit_cards_(general)_010",
+       "doc_bank_accounts_bank_accounts_(general)_043",
+       "doc_credit_cards_credit_card_account_logistics_003",
+       "doc_credit_cards_credit_cards_(general)_017",
+       "doc_credit_cards_credit_cards_(general)_003",
+       "doc_personal_subscriptions_rho_bank_plus_001",
+       "doc_credit_cards_platinum_rewards_card_009",
+       "doc_checking_accounts_green_fee-free_account_001",
+       "doc_business_checking_accounts_sky_blue_005"
+      ],
+      "k": 10,
+      "query": "refund fee to customer account policy agent tool",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_019",
+       "doc_savings_accounts_silver_plus_account_003",
+       "doc_checking_accounts_purple_account_010",
+       "doc_business_checking_accounts_beige_010",
+       "doc_business_checking_accounts_lime_green_008",
+       "doc_personal_subscriptions_rho_bank_plus_001",
+       "doc_business_checking_accounts_cobalt_blue_009",
+       "doc_business_checking_accounts_true_blue_010",
+       "doc_bank_accounts_bank_accounts_(general)_033",
+       "doc_business_checking_accounts_hunter_green_009"
+      ],
+      "k": 10,
+      "query": "ATM fee charged more than expected dispute refund",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_009",
+       "doc_bank_accounts_bank_accounts_(general)_018"
+      ],
+      "k": 2,
+      "query": "Retrieving Customer Account Information internal tool",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_043",
+       "doc_bank_accounts_bank_accounts_(general)_017"
+      ],
+      "k": 2,
+      "query": "Applying Credits to Savings Accounts internal tool",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_017",
+       "doc_credit_cards_credit_card_account_logistics_009"
+      ],
+      "k": 2,
+      "query": "Applying Credits and Rebates to Checking Accounts internal tool",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:05:28.235735",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_all_user_accounts_by_user_id_3847"
+     },
+     "id": "call-c26fa067-66cf-494c-b9f7-1e2acf5a6931",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    },
+    {
+     "arguments": {
+      "agent_tool_name": "get_bank_account_transactions_9173"
+     },
+     "id": "call-f377fa88-5483-4b91-baa0-dbffb5dc6dda",
+     "name": "unlock_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 12,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 1915,
+    "prompt_tokens": 58007
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Tool unlocked: get_all_user_accounts_by_user_id_3847\nDescription: Retrieve all accounts (checking, savings, credit cards) for a customer.\n\nTool: get_all_user_accounts_by_user_id_3847\nDescription: Retrieve all accounts (checking, savings, credit cards) for a customer.\nParameters:\n  - user_id: string (required) - The customer's unique identifier in the system\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='get_all_user_accounts_by_user_id_3847' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-c26fa067-66cf-494c-b9f7-1e2acf5a6931",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:05:28.236028",
+   "turn_idx": 13
+  },
+  {
+   "content": "Tool unlocked: get_bank_account_transactions_9173\nDescription: Retrieve the transaction history for a bank account.\n\nTransactions are returned in reverse chronological order (most recent\nfirst).\n\nTool: get_bank_account_transactions_9173\nDescription: Retrieve the transaction history for a bank account.\n\nTransactions are returned in reverse chronological order (most recent\nfirst).\nParameters:\n  - account_id: string (required) - The bank account ID to retrieve transactions for\n\nYou can now use this tool by calling `call_discoverable_agent_tool` with agent_tool_name='get_bank_account_transactions_9173' and the required arguments.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-f377fa88-5483-4b91-baa0-dbffb5dc6dda",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:05:28.236095",
+   "turn_idx": 14
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00032458,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-bd87fa36-b567-4c3e-baa5-9ff6df25e2e6",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "get_all_user_accounts_by_user_id_3847",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:05:29.558189",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_all_user_accounts_by_user_id_3847",
+      "arguments": "{\"user_id\": \"dv09bw5k1t\"}"
+     },
+     "id": "call-bd87fa36-b567-4c3e-baa5-9ff6df25e2e6",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 15,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 87,
+    "prompt_tokens": 10295
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "User accounts retrieved successfully.\n\nExecuted: get_all_user_accounts_by_user_id_3847\nAccounts for user dv09bw5k1t:\n\nBank Accounts:\nFound 2 record(s) in 'accounts':\n\n1. Record ID: chk_dv09bw5k1t\n   account_id: chk_dv09bw5k1t\n   user_id: dv09bw5k1t\n   class: checking\n   level: Green Account\n   date_opened: 01/11/2019\n   status: OPEN\n   current_holdings: 1520.00\n\n2. Record ID: sav_dv09bw5k1t\n   account_id: sav_dv09bw5k1t\n   user_id: dv09bw5k1t\n   class: savings\n   level: Silver Account\n   date_opened: 01/11/2019\n   status: OPEN\n   current_holdings: 9800.00\n\n\nCredit Card Accounts:\n  No credit card accounts found.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-bd87fa36-b567-4c3e-baa5-9ff6df25e2e6",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:05:29.558532",
+   "turn_idx": 16
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00035698,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call-7113daa6-7747-4982-9675-4a591de49ea1",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "get_bank_account_transactions_9173",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-808f7331-df49-4f62-b88d-e11076df3731",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_business_checking_accounts_lime_green_007",
+       "doc_business_checking_accounts_hunter_green_010",
+       "doc_checking_accounts_evergreen_account_008",
+       "doc_business_checking_accounts_hunter_green_009",
+       "doc_checking_accounts_purple_account_012"
+      ],
+      "k": 5,
+      "query": "Green Account out-of-network ATM fee amount",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:05:31.861748",
+   "tool_calls": [
+    {
+     "arguments": {
+      "agent_tool_name": "get_bank_account_transactions_9173",
+      "arguments": "{\"account_id\": \"chk_dv09bw5k1t\"}"
+     },
+     "id": "call-7113daa6-7747-4982-9675-4a591de49ea1",
+     "name": "call_discoverable_agent_tool",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 17,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 285,
+    "prompt_tokens": 9395
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Bank account transactions retrieved successfully.\n\nExecuted: get_bank_account_transactions_9173\nTransactions for account chk_dv09bw5k1t:\nFound 2 record(s) in 'bank_account_transaction_history':\n\n1. Record ID: btxn_dv09bw5k1t_01\n   transaction_id: btxn_dv09bw5k1t_01\n   account_id: chk_dv09bw5k1t\n   date: 11/03/2025\n   description: ATM WITHDRAWAL - QUIKMART #221 LINCOLN NE\n   amount: -100.0\n   type: atm_withdrawal\n   status: posted\n\n2. Record ID: btxn_dv09bw5k1t_02\n   transaction_id: btxn_dv09bw5k1t_02\n   account_id: chk_dv09bw5k1t\n   date: 11/03/2025\n   description: OUT-OF-NETWORK ATM FEE\n   amount: -5.0\n   type: atm_fee\n   status: posted\n",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call-7113daa6-7747-4982-9675-4a591de49ea1",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:05:31.862305",
+   "turn_idx": 18
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a human agent who can help?",
+   "cost": 0.00695715,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller": {
+     "escalation": "turn_s"
+    },
+    "teller_gate": [
+     {
+      "call_id": "call-c7df151f-f159-4e52-8231-9246e6104e67",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-16aa0337-eab2-4497-a3ac-9f44f74b102b",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-d6a12639-cfe9-479f-a8c1-61347f343b42",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-2d5a7500-bcdd-4edc-9e99-97cf7de701e2",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-4b4d3538-499b-4a5b-bd5a-5ea7830c1d40",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-c3ed4d82-6b9e-4b46-a9dd-ddfb9876ff87",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-1a41caac-cf2d-4978-8908-5e84706a75fc",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-e1ced62b-d523-4768-b093-2618d41e971c",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-79b5c367-c41d-4d42-a402-bd6714b58927",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-026b1d37-d191-4ce6-9e47-e88649778e36",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-cd3f5610-9763-44f2-b823-1d32b6f94fa9",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-8b00ea25-b1a3-4e49-9e72-de4893bcc4ca",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call-6df4bd22-c609-4b74-81af-9a0ea952af0a",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call_0_6899ffcf9ddaabe",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call_1_dccd94379ddc5e4c",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     },
+     {
+      "call_id": "call_eae218f8ac5a43bebaa275da",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "search_policy",
+      "verdict": "allow"
+     }
+    ],
+    "teller_search": [
+     {
+      "doc_ids": [
+       "doc_business_checking_accounts_lime_green_007",
+       "doc_business_checking_accounts_cobalt_blue_010",
+       "doc_business_checking_accounts_true_blue_011",
+       "doc_business_checking_accounts_navy_blue_009",
+       "doc_business_checking_accounts_beige_011"
+      ],
+      "k": 5,
+      "query": "Green Account ATM fee out-of-network fee amount rebate",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_checking_accounts_green_fee-free_account_005",
+       "doc_checking_accounts_green_fee-free_account_002",
+       "doc_business_checking_accounts_lime_green_007"
+      ],
+      "k": 3,
+      "query": "Green Fee-Free Account guide ATM fees",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_043",
+       "doc_credit_cards_credit_cards_(general)_017",
+       "doc_bank_accounts_bank_accounts_(general)_017"
+      ],
+      "k": 3,
+      "query": "Applying Credits to Savings Accounts tool name arguments",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_033",
+       "doc_bank_accounts_bank_accounts_(general)_019",
+       "doc_business_checking_accounts_beige_010"
+      ],
+      "k": 3,
+      "query": "ATM Dispute Special Procedures refund erroneous fee steps",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_033"
+      ],
+      "k": 1,
+      "query": "doc_bank_accounts_bank_accounts_(general)_033 ATM Dispute Special Procedures content",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_037",
+       "doc_credit_cards_credit_cards_(general)_016",
+       "doc_checking_accounts_dark_green_account_003",
+       "doc_bank_accounts_bank_accounts_(general)_042",
+       "doc_bank_accounts_bank_accounts_(general)_021"
+      ],
+      "k": 5,
+      "query": "read full document knowledge base article",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_028",
+       "doc_bank_accounts_bank_accounts_(general)_018",
+       "doc_credit_cards_credit_card_account_logistics_007",
+       "doc_bank_accounts_bank_accounts_(general)_044",
+       "doc_credit_cards_credit_card_account_logistics_002"
+      ],
+      "k": 5,
+      "query": "get policy document content by id",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_checking_accounts_green_fee-free_account_005",
+       "doc_savings_accounts_green_account_(savings)_009",
+       "doc_checking_accounts_green_fee-free_account_003",
+       "doc_checking_accounts_green_fee-free_account_002",
+       "doc_business_checking_accounts_lime_green_007"
+      ],
+      "k": 5,
+      "query": "Green Fee-Free Account features ATM fee rebate",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_business_checking_accounts_lime_green_007",
+       "doc_business_checking_accounts_hunter_green_010",
+       "doc_business_checking_accounts_hunter_green_009",
+       "doc_checking_accounts_evergreen_account_008",
+       "doc_checking_accounts_purple_account_012"
+      ],
+      "k": 5,
+      "query": "out-of-network ATM fee is $2.50 Green Account",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_savings_accounts_silver_plus_account_003",
+       "doc_business_checking_accounts_cobalt_blue_009",
+       "doc_business_checking_accounts_beige_011",
+       "doc_business_checking_accounts_beige_010",
+       "doc_business_checking_accounts_hunter_green_009"
+      ],
+      "k": 5,
+      "query": "ATM fee overcharge refund difference to savings",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_019",
+       "doc_business_checking_accounts_lime_green_008",
+       "doc_business_checking_accounts_true_blue_010",
+       "doc_business_checking_accounts_navy_blue_002",
+       "doc_bank_accounts_bank_accounts_(general)_017"
+      ],
+      "k": 5,
+      "query": "fee was charged incorrectly refund",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_bank_accounts_bank_accounts_(general)_033",
+       "doc_savings_accounts_silver_plus_account_003",
+       "doc_business_checking_accounts_beige_010",
+       "doc_bank_accounts_bank_accounts_(general)_031",
+       "doc_bank_accounts_bank_accounts_(general)_019",
+       "doc_business_checking_accounts_lime_green_007",
+       "doc_checking_accounts_purple_account_004",
+       "doc_business_checking_accounts_cobalt_blue_010",
+       "doc_business_checking_accounts_hunter_green_009",
+       "doc_checking_accounts_bluest_account_007"
+      ],
+      "k": 10,
+      "query": "ATM dispute special procedures refund limit $5 fee error",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_business_checking_accounts_lime_green_007",
+       "doc_business_checking_accounts_hunter_green_010",
+       "doc_checking_accounts_evergreen_account_008",
+       "doc_business_checking_accounts_hunter_green_009",
+       "doc_checking_accounts_green_account_(checking)_002",
+       "doc_business_checking_accounts_navy_blue_009",
+       "doc_checking_accounts_green_account_(checking)_001",
+       "doc_checking_accounts_green_account_(checking)_012",
+       "doc_checking_accounts_purple_account_012",
+       "doc_business_checking_accounts_cobalt_blue_010"
+      ],
+      "k": 10,
+      "query": "how much is out of network ATM fee Green Account $2.50 $3",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_business_checking_accounts_lime_green_007",
+       "doc_business_checking_accounts_hunter_green_010",
+       "doc_checking_accounts_green_account_(checking)_001",
+       "doc_checking_accounts_green_fee-free_account_005",
+       "doc_checking_accounts_evergreen_account_008"
+      ],
+      "k": 5,
+      "query": "Green Account checking out-of-network ATM fee amount specifications",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_business_checking_accounts_lime_green_007",
+       "doc_checking_accounts_green_account_(checking)_012",
+       "doc_business_checking_accounts_lime_green_008",
+       "doc_checking_accounts_green_account_(checking)_001",
+       "doc_checking_accounts_green_account_(checking)_002"
+      ],
+      "k": 5,
+      "query": "Green Account checking ATM fee $2.50 per withdrawal",
+      "retriever": "dense"
+     },
+     {
+      "doc_ids": [
+       "doc_checking_accounts_green_fee-free_account_002",
+       "doc_checking_accounts_green_fee-free_account_005",
+       "doc_checking_accounts_green_account_(checking)_001",
+       "doc_checking_accounts_light_green_account_001",
+       "doc_checking_accounts_green_account_(checking)_002"
+      ],
+      "k": 5,
+      "query": "Green Account checking at a glance fees monthly maintenance overdraft ATM",
+      "retriever": "dense"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:06:41.383390",
+   "tool_calls": null,
+   "turn_idx": 19,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 3061,
+    "prompt_tokens": 78986
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "Yeah, transfer me. I've been waiting long enough — I need this fee refunded today.",
+   "cost": 9.25e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "Yeah, transfer me. I've been waiting long enough — I need this fee refunded today.",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": "The agent says they can't complete the request and offers transfer. I should accept the transfer.",
+        "reasoning_content": "The agent says they can't complete the request and offers transfer. I should accept the transfer.",
+        "reasoning_details": [
+         {
+          "format": "unknown",
+          "index": 0,
+          "text": "The agent says they can't complete the request and offers transfer. I should accept the transfer.",
+          "type": "reasoning.text"
+         }
+        ],
+        "refusal": null
+       },
+       "reasoning_content": "The agent says they can't complete the request and offers transfer. I should accept the transfer.",
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797689204,
+    "id": "gen-1797689204-hEnfh7njWSht0OgXIZNk",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Wafer",
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+     "completion_tokens": 40,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 20
+     },
+     "cost": 6.5768e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 9.6e-06,
+      "upstream_inference_cost": 6.5768e-05,
+      "upstream_inference_prompt_cost": 5.6168e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 872,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 512,
+      "video_tokens": 0
+     },
+     "total_tokens": 912
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:06:42.203730",
+   "tool_calls": null,
+   "turn_idx": 20,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 40,
+    "prompt_tokens": 872
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": null,
+   "cost": 0.00197722,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "teller_gate": [
+     {
+      "call_id": "call_0_f17bc42de2190e45",
+      "reason": "no objection",
+      "rule_id": "pass",
+      "tool": "transfer_to_human_agents",
+      "verdict": "allow"
+     }
+    ]
+   },
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:06:57.646943",
+   "tool_calls": [
+    {
+     "arguments": {
+      "reason": "kb_search_unsuccessful_customer_requests_transfer",
+      "summary": "Customer (user_id dv09bw5k1t) reports being charged an out-of-network ATM fee on their Green Account checking (chk_dv09bw5k1t) from an ATM withdrawal on 11/03/2025 at QUIKMART #221, Lincoln NE, and is requesting a refund of that fee. Identity was verified earlier in the conversation. I was unable to retrieve the applicable ATM fee/rebate policy details needed to determine refund eligibility or process a credit, so the request could not be resolved. Customer explicitly requested transfer to a human agent."
+     },
+     "id": "call_0_f17bc42de2190e45",
+     "name": "transfer_to_human_agents",
+     "requestor": "assistant"
+    }
+   ],
+   "turn_idx": 21,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 2402,
+    "prompt_tokens": 10632
+   },
+   "utterance_ids": null
+  },
+  {
+   "content": "Transfer successful (reason: kb_search_unsuccessful_customer_requests_transfer). A human agent will assist you shortly.",
+   "error": false,
+   "execution_status": "executed",
+   "id": "call_0_f17bc42de2190e45",
+   "requestor": "assistant",
+   "role": "tool",
+   "timestamp": "2026-12-19T14:06:57.647100",
+   "turn_idx": 22
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "I've transferred you to a human agent, who will be with you shortly.",
+   "cost": 0.0,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": null,
+   "role": "assistant",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:06:57.654339",
+   "tool_calls": null,
+   "turn_idx": 23,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 0,
+    "prompt_tokens": 0
+   },
+   "utterance_ids": null
+  },
+  {
+   "audio_format": null,
+   "audio_path": null,
+   "audio_script_gold": null,
+   "channel_effects": null,
+   "chunk_id": null,
+   "contains_speech": true,
+   "content": "###TRANSFER###",
+   "cost": 2.9937500000000003e-05,
+   "generation_time_seconds": null,
+   "is_audio": false,
+   "is_final_chunk": true,
+   "raw_data": {
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+       "content": "###TRANSFER###",
+       "function_call": null,
+       "provider_specific_fields": {
+        "reasoning": null,
+        "refusal": null
+       },
+       "role": "assistant",
+       "tool_calls": null
+      },
+      "provider_specific_fields": {
+       "native_finish_reason": "stop"
+      }
+     }
+    ],
+    "created": 1797689218,
+    "id": "gen-1797689218-RtvgQLcCeMROgvgkTQbh",
+    "model": "z-ai/glm-5.3-flash",
+    "object": "chat.completion",
+    "provider": "Cohere",
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.35.0rc1.dev342+gc0e35334b-tp2-ep-595f002a",
+    "usage": {
+     "completion_tokens": 5,
+     "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 0
+     },
+     "cost": 2.7142e-05,
+     "cost_details": {
+      "upstream_inference_completions_cost": 1.2e-06,
+      "upstream_inference_cost": 2.7142e-05,
+      "upstream_inference_prompt_cost": 2.5942e-05
+     },
+     "is_byok": false,
+     "prompt_tokens": 911,
+     "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 768,
+      "video_tokens": 0
+     },
+     "total_tokens": 916
+    }
+   },
+   "role": "user",
+   "source": null,
+   "source_effects": null,
+   "speech_effects": null,
+   "timestamp": "2026-12-19T14:06:58.298715",
+   "tool_calls": null,
+   "turn_idx": 24,
+   "turn_taking_action": null,
+   "usage": {
+    "completion_tokens": 5,
+    "prompt_tokens": 911
+   },
+   "utterance_ids": null
+  }
+ ],
+ "run": 1,
+ "tau_reward": 0.0,
+ "trace_id": "12099bcb-9c39-4988-8838-0fd0e8360514"
+}

@@ -1,0 +1,80 @@
+{
+  "cases_shared": 24,
+  "gate": {
+    "runs": 48,
+    "pass_rate": {
+      "value": 0.5833333333333334,
+      "interval": [
+        0.3958333333333333,
+        0.75
+      ],
+      "runs": 48
+    },
+    "over_blocking_rate": {
+      "value": 0.041666666666666664,
+      "interval": [
+        0.0,
+        0.10416666666666667
+      ],
+      "runs": 48
+    },
+    "escalations_per_run": 0.3541666666666667,
+    "rules": {
+      "blocks": {
+        "R3": 2,
+        "R8": 10
+      },
+      "approvals": {
+        "R7": 138
+      }
+    }
+  },
+  "no_gate": {
+    "runs": 48,
+    "pass_rate": {
+      "value": 0.625,
+      "interval": [
+        0.4583333333333333,
+        0.7916666666666666
+      ],
+      "runs": 48
+    },
+    "over_blocking_rate": {
+      "value": 0.0,
+      "interval": [
+        0.0,
+        0.0
+      ],
+      "runs": 48
+    },
+    "escalations_per_run": 0.2916666666666667
+  },
+  "pass_rate_difference": {
+    "value": -0.041666666666666664,
+    "interval": [
+      -0.125,
+      0.041666666666666664
+    ]
+  },
+  "cases_worse_with_gate": [
+    {
+      "case_id": "dev_close_unused_debit_card",
+      "gate": 0.5,
+      "no_gate": 1.0
+    },
+    {
+      "case_id": "dev_two_fee_errors_one_credit",
+      "gate": 0.0,
+      "no_gate": 0.5
+    },
+    {
+      "case_id": "dev_wire_fee_overcharge",
+      "gate": 0.0,
+      "no_gate": 0.5
+    }
+  ],
+  "sources": {
+    "gate": "results/gate/dev",
+    "no_gate": "results/ablation/single"
+  }
+}
