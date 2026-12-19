@@ -8,7 +8,7 @@ ids="$(gh run list --workflow eval-gate.yml --status completed --limit 50 --json
 n=0
 for id in $ids; do
   if [ -f "$ledger" ] && grep -q "\"note\": \"ci run $id\"" "$ledger"; then continue; fi
-  d="$(mktemp -d)"
+  d="build/logs/ci-spend-$id"; rm -rf "$d"; mkdir -p "$d"   # relative: gh for Windows misreads /tmp
   if gh run download "$id" --name ci-spend --dir "$d" > /dev/null 2>&1 && [ -f "$d/ci-spend.json" ]; then
     usd="$(jq -r '.usd' < "$d/ci-spend.json" | tr -d '\r')"; conv="$(jq -r '.conversations' < "$d/ci-spend.json" | tr -d '\r')"
     run_cmd docker compose run --rm -T dev-env uv run python scripts/budget.py record --row blocked_pr --usd "$usd" --conversations "$conv" --note "ci run $id"
