@@ -194,3 +194,24 @@ def test_limit_reached_carries_its_kind() -> None:
     with pytest.raises(LimitReached) as e:
         Limits.from_config().check_turn_calls(40, 1)
     assert e.value.kind == "tool_calls_per_turn"
+
+
+class NotFoundError(Exception):
+    pass
+
+
+def test_provider_error_text_kept_in_failure(tmp_path: Any) -> None:
+    """A provider refusal keeps a short excerpt of its message, so a failure can be diagnosed
+    from the escalation's detail instead of only the exception's type name."""
+    env = tmp_path / ".env"
+    env.write_text(
+        "MODEL_MODE=live\nTELLER_MODEL_STRONG=openrouter/a/strong\nTELLER_MODEL_FALLBACK=openrouter/b/fallback\n",
+        encoding="utf-8",
+    )
+
+    def refuse(**kw: Any) -> Any:
+        raise NotFoundError("No endpoints found that support the requested parameters")
+
+    with pytest.raises(ModelUnavailable) as e:
+        LiteLLMClient(Settings(env_file=env), completion=refuse).complete("single", [])
+    assert "No endpoints found that support the requested parameters" in str(e.value)

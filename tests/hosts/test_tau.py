@@ -137,9 +137,9 @@ def test_second_escalation_transfers() -> None:
     agent = TellerTauAgent(env.get_tools(), env.get_policy(), steps=Session(deps(llm)))
     msgs, state = converse(agent, env, "look me up")
     assert "transfer you to a human" in (msgs[-1].content or "")
-    assert msgs[-1].raw_data == {"teller": {"escalation": "replans_per_step"}}, (
-        "why, for runs.jsonl"
-    )
+    teller = (msgs[-1].raw_data or {}).get("teller", {})
+    assert teller.get("escalation") == "replans_per_step", "why, for runs.jsonl"
+    assert teller.get("escalation_detail"), "the detail, so a failure can be diagnosed"
     msg, state = agent.generate_next_message(UserMessage(role="user", content="yes please"), state)
     while msg.is_tool_call() and msg.tool_calls[0].name != "transfer_to_human_agents":
         results = [env.get_response(tc) for tc in msg.tool_calls]

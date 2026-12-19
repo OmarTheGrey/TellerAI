@@ -37,6 +37,7 @@ from tau2.data_model.message import (
 from tau2.data_model.message import ToolCall as TauToolCall
 
 from teller.core.types import HostStep, SessionConfig
+from teller.guards.redact import redact
 from teller.hosts import benchmark_order
 from teller.hosts.loop import Steps, auto_approval
 from teller.knowledge.search import KB_SEARCH, retriever_from_profile, search_policy
@@ -236,7 +237,12 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
             reply = AssistantMessage(
                 role="assistant",
                 content=step.payload["message"],
-                raw_data={"teller": {"escalation": step.payload["reason"]}},
+                raw_data={
+                    "teller": {
+                        "escalation": step.payload["reason"],
+                        "escalation_detail": redact(str(step.payload.get("detail") or ""))[:300],
+                    }
+                },
             )
         self._set_cost(reply, step, state)
         by_role = step.usage.get("by_role")

@@ -39,7 +39,8 @@ ci-lint: ; docker compose run --rm -T actionlint -color=false $(sort $(wildcard 
 # The budget ledger (scripts/budget.py).
 budget: dev-image ; $(DEV_ENV) uv run python scripts/budget.py status
 # Record measured spend against a reserved row (ROW=, USD=, N= conversations), or release it.
-.PHONY: budget-record budget-release
+.PHONY: budget-reserve budget-record budget-release
+budget-reserve: dev-image ; $(DEV_ENV) uv run python scripts/budget.py reserve --row "$(ROW)" --conversations "$(N)"
 budget-record: dev-image ; $(DEV) uv run python scripts/budget.py record --row "$(ROW)" --usd "$(USD)" --conversations "$(N)" --note "$(NOTE)"
 budget-release: dev-image ; $(DEV) uv run python scripts/budget.py release --row "$(ROW)"
 budget-check: dev-image ; $(DEV_ENV) uv run python scripts/budget.py project && $(DEV_ENV) uv run python scripts/budget.py drop-plan

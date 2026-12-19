@@ -76,6 +76,11 @@ def _is_timeout(e: BaseException) -> bool:
     return "timeout" in type(e).__name__.lower() or isinstance(e, TimeoutError)
 
 
+def _excerpt(e: BaseException, limit: int = 240) -> str:
+    """The provider's message, one line and short: enough to tell one refusal from another."""
+    return " ".join(str(e).split())[:limit]
+
+
 def _is_unreachable(e: BaseException) -> bool:
     name = type(e).__name__
     return name in ("APIConnectionError", "ConnectError", "ConnectionError") or isinstance(
@@ -286,6 +291,7 @@ class LiteLLMClient:
                 continue
             except Exception as e:  # noqa: BLE001 - each provider error is classified below
                 span.set_attribute("llm.error", type(e).__name__)
+                span.set_attribute("llm.error_detail", _excerpt(e))
                 span_cm.__exit__(None, None, None)
                 if _is_unreachable(e):
                     where = (
@@ -297,7 +303,11 @@ class LiteLLMClient:
                         f"{where} is unreachable ({type(e).__name__}); every model, the fallback "
                         "included, goes through it"
                     ) from e
-                kind = "timed out" if _is_timeout(e) else f"failed ({type(e).__name__})"
+                kind = (
+                    "timed out"
+                    if _is_timeout(e)
+                    else f"failed ({type(e).__name__}: {_excerpt(e)})"
+                )
                 errors.append(f"{model} {kind}")
                 continue
             span_cm.__exit__(None, None, None)
