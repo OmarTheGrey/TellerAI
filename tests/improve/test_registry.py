@@ -34,8 +34,14 @@ def root(tmp_path: Path) -> Path:
 
 def test_release_writes_manifest_and_hash(root: Path) -> None:
     _folder(root, "v002", "changed")
-    path = release("v002", "v001", "a better planner", "docs/rca/01-x.md", root=root,
-                   models={"planner": "openrouter/a/b"})  # fmt: skip
+    path = release(
+        "v002",
+        "v001",
+        "a better planner",
+        "docs/rca/01-x.md",
+        root=root,
+        models={"planner": "openrouter/a/b"},
+    )
     assert path == root / "v002" / "manifest.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["version"] == "v002" and data["parent"] == "v001"
@@ -51,8 +57,16 @@ def test_manifest_has_every_field(root: Path) -> None:
     snap.parent.mkdir()
     snap.write_text('{"lessons": [], "exemplars": []}\n', encoding="utf-8")
     _folder(root, "v002", "y")
-    path = release("v002", "v001", "why", None, root=root, models={"planner": "m"},
-                   lessons_snapshot=snap, scores={"before": 0.3, "after": 0.4})  # fmt: skip
+    path = release(
+        "v002",
+        "v001",
+        "why",
+        None,
+        root=root,
+        models={"planner": "m"},
+        lessons_snapshot=snap,
+        scores={"before": 0.3, "after": 0.4},
+    )
     data = json.loads(path.read_text(encoding="utf-8"))
     for field in registry.FIELDS:
         assert field in data, field

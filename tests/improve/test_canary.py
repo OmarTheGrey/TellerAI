@@ -16,9 +16,13 @@ from teller.improve.canary import Canary, CanaryLimits, MemoryStore, Outcome
 from tests.gate.pg import pg_conn
 
 LIMITS = CanaryLimits(
-    stages=(10, 50, 100), min_sessions_per_stage=20, wrongful_actions=0,
-    max_failure_rise=0.10, max_escalation_rise=0.10, max_cost_ratio=1.25,
-)  # fmt: skip
+    stages=(10, 50, 100),
+    min_sessions_per_stage=20,
+    wrongful_actions=0,
+    max_failure_rise=0.10,
+    max_escalation_rise=0.10,
+    max_cost_ratio=1.25,
+)
 OK = Outcome(resolved=True, failed=False, escalated=False, wrongful=False, cost_usd=0.02)
 FAIL = Outcome(resolved=False, failed=True, escalated=False, wrongful=False, cost_usd=0.02)
 WRONG = Outcome(resolved=False, failed=True, escalated=False, wrongful=True, cost_usd=0.02)
@@ -38,8 +42,9 @@ def conn(request: pytest.FixtureRequest) -> Iterator[Any]:
     if request.param == "memory":
         yield MemoryStore()
         return
-    yield from pg_conn(("190_releases.sql",),
-                       ("app.release_outcomes", "app.assignments", "app.releases"))  # fmt: skip
+    yield from pg_conn(
+        ("190_releases.sql",), ("app.release_outcomes", "app.assignments", "app.releases")
+    )
 
 
 def make(conn: Any, tmp_path: Path) -> Canary:

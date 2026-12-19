@@ -71,8 +71,42 @@ services:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     networks: [front, back]
 
+  # The improver (M8, decision 193): POST /hooks/improve behind a shared secret, one run at a time,
+  # cooldown and spending cap. The simulator's image (same dependencies). The repository is mounted
+  # read-only; only prompts/ and the improver's own records are writable, so it can't change the
+  # gate, rules, tools, graders, cases or splits.
   worker:
-    <<: *placeholder
+    build:
+      context: .
+      dockerfile: simulator/Dockerfile
+    image: teller-simulator
+    command: ["/opt/venv/bin/python", "-m", "teller.improve.worker", "serve"]
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      PYTHONUNBUFFERED: "1"
+      TELLER_HOOK_SECRET_FILE: /run/teller-secrets/hook_secret
+    volumes:
+      - .:/app:ro
+      - ./prompts:/app/prompts
+      - ./results/budget:/app/results/budget
+      - ./results/canary:/app/results/canary
+      - ./results/gepa:/app/results/gepa
+      - secrets:/run/teller-secrets:ro
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "/opt/venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+    depends_on:
+      init-secrets:
+        condition: service_completed_successfully
     networks: [back]
 
   # The bank server (mcp_server/): back network only, no host port. Non-root, read-only disk, no

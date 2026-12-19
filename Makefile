@@ -303,3 +303,29 @@ prompts-release: dev-image ; $(DEV) uv run python -m teller.improve.registry rel
 # outcomes, into results/canary/events.jsonl (no model call).
 .PHONY: canary-demo
 canary-demo: dev-image ; $(DEV) uv run python -m teller.improve.canary demo
+# M8 task 5. The prompt search (paid, row gepa): a draft prompt version when a candidate beats the
+# current prompts on the 20 validation tasks. Then the promotion gate on a draft (paid): the CI eval
+# gate and the fixed attack subset must both pass.
+.PHONY: improve promote improver-writes improver-db
+improve: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.m8 improve
+promote: dev-image ; @test -n "$(V)" || { echo "usage: make promote V=v005"; exit 2; }; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.m8 promote "$(V)"
+# The worker's container writes prompts and fails to write the gate, rules, tools, graders and splits.
+improver-writes: ; bash tests/compose/improver_writes.sh
+# The improver's database role, the canary's tables and the memory stores against a throwaway Postgres.
+improver-db: ; $(MAKE) test-db T="tests/improve/test_improver_role.py tests/improve/test_canary.py"
+# M8 tasks 2, 3, 7, 9, 10: the paid harnesses (evals/m8.py; orchestrator) and their unpaid summaries.
+M8_PAID := docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.m8
+.PHONY: learning-dev rca-run ab-run unanswerable-shipped hallucination lessons-freeze m8-summary
+# Learning off, lessons from its failures, learning on: 24 dev x 5 each (row learning_dev).
+learning-dev: dev-image ; $(M8_PAID) learning
+# One analysis's fix: make rca-run N=1 V=v005 BEFORE=results/learning/off (row rca).
+rca-run: dev-image ; @test -n "$(N)" && test -n "$(V)" && test -n "$(BEFORE)" || { echo "usage: make rca-run N=1 V=v005 BEFORE=results/<exp>/<arm>"; exit 2; }; $(M8_PAID) rca "$(N)" "$(V)" "$(BEFORE)"
+# The A/B test: 320 live simulator sessions, arm A on prompt version A, arm B on B (row sim_ab).
+ab-run: dev-image ; @test -n "$(A)" && test -n "$(B)" || { echo "usage: make ab-run A=v004 B=v005"; exit 2; }; $(M8_PAID) ab "$(A)" "$(B)"
+# The 15 unanswerable questions with the shipped system (row unanswerable); MEMORY=snapshot optional.
+unanswerable-shipped: dev-image ; $(M8_PAID) unanswerable $(if $(MEMORY),--memory "$(MEMORY)")
+# Both parts of the hallucination rate (unpaid): RUNS=results/<exp>/<arm>.
+hallucination: dev-image ; $(DEV) uv run python -m evals.m8 hallucination "$(RUNS)"
+# Freeze the working lesson book into prompts/memory/snapshot-<hash>.json (unpaid).
+lessons-freeze: dev-image ; $(DEV) uv run python -m evals.m8 freeze
+m8-summary: dev-image ; $(DEV) uv run python -m evals.m8 summary $(WHICH) $(N)

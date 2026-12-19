@@ -190,9 +190,16 @@ class PgStore:
                 " baseline = EXCLUDED.baseline, stage = EXCLUDED.stage, reason = EXCLUDED.reason,"
                 " started_at = EXCLUDED.started_at, stage_started_at = EXCLUDED.stage_started_at,"
                 " updated_at = EXCLUDED.updated_at",
-                (r.version, r.baseline, r.stage, r.reason, r.started_at, r.stage_started_at,
-                 r.stage_started_at),
-            )  # fmt: skip
+                (
+                    r.version,
+                    r.baseline,
+                    r.stage,
+                    r.reason,
+                    r.started_at,
+                    r.stage_started_at,
+                    r.stage_started_at,
+                ),
+            )
         self.conn.commit()
 
     def get_assignment(self, cid: str) -> tuple[str, str] | None:
@@ -359,28 +366,35 @@ class Canary:
             self.last_reason = f"{whole['wrongful']} wrongful action(s) on {live.version}"
             return "rollback"
         if cand["n"] < lim.min_sessions_per_stage:
-            self.last_reason = (f"{cand['n']} of {lim.min_sessions_per_stage} sessions at "
-                                f"{live.stage}")  # fmt: skip
+            self.last_reason = (
+                f"{cand['n']} of {lim.min_sessions_per_stage} sessions at {live.stage}"
+            )
             return "hold"
         if base["n"]:
             rise = cand["failure_rate"] - base["failure_rate"]
             if rise > lim.max_failure_rise:
-                self.last_reason = (f"failure rate {cand['failure_rate']:.2f} against "
-                                    f"{base['failure_rate']:.2f} "
-                                    f"(limit +{lim.max_failure_rise})")  # fmt: skip
+                self.last_reason = (
+                    f"failure rate {cand['failure_rate']:.2f} against "
+                    f"{base['failure_rate']:.2f} "
+                    f"(limit +{lim.max_failure_rise})"
+                )
                 return "rollback"
             rise = cand["escalation_rate"] - base["escalation_rate"]
             if rise > lim.max_escalation_rise:
-                self.last_reason = (f"escalation rate {cand['escalation_rate']:.2f} against "
-                                    f"{base['escalation_rate']:.2f} "
-                                    f"(limit +{lim.max_escalation_rise})")  # fmt: skip
+                self.last_reason = (
+                    f"escalation rate {cand['escalation_rate']:.2f} against "
+                    f"{base['escalation_rate']:.2f} "
+                    f"(limit +{lim.max_escalation_rise})"
+                )
                 return "rollback"
             if base["cost_mean_usd"] and cand["cost_mean_usd"] / base["cost_mean_usd"] > (
                 lim.max_cost_ratio
             ):
-                self.last_reason = (f"mean cost ${cand['cost_mean_usd']:.4f} against "
-                                    f"${base['cost_mean_usd']:.4f} "
-                                    f"(limit x{lim.max_cost_ratio})")  # fmt: skip
+                self.last_reason = (
+                    f"mean cost ${cand['cost_mean_usd']:.4f} against "
+                    f"${base['cost_mean_usd']:.4f} "
+                    f"(limit x{lim.max_cost_ratio})"
+                )
                 return "rollback"
         self.last_reason = f"{cand['n']} sessions at {live.stage} within every limit"
         return "promote"
@@ -431,14 +445,26 @@ class Canary:
         _, cand, base, whole = self._metrics()
         return {"candidate": cand, "current": base, "release_wrongful": whole.get("wrongful", 0)}
 
-    def _event(self, version: str, event: str, stage: str, reason: str,
-               snapshot: dict[str, Any] | None = None) -> None:  # fmt: skip
+    def _event(
+        self,
+        version: str,
+        event: str,
+        stage: str,
+        reason: str,
+        snapshot: dict[str, Any] | None = None,
+    ) -> None:
         m = dict(snapshot or {"candidate": {}, "current": {}})
         m["outcomes"] = self.outcomes_label
         m["limits"] = {k: v for k, v in asdict(self.limits).items() if k != "source"}
         m["limits_source"] = self.limits.source
-        line = {"ts": self.clock(), "version": version, "event": event, "stage": stage,
-                "reason": reason, "metrics": m}  # fmt: skip
+        line = {
+            "ts": self.clock(),
+            "version": version,
+            "event": event,
+            "stage": stage,
+            "reason": reason,
+            "metrics": m,
+        }
         self.events.parent.mkdir(parents=True, exist_ok=True)
         with self.events.open("a", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps(line, sort_keys=True) + "\n")
@@ -464,8 +490,9 @@ def demo(out: Path = EVENTS, limits: CanaryLimits | None = None) -> list[str]:
         t[0] += 1.0
         return t[0]
 
-    c = Canary(MemoryStore(), limits or CanaryLimits.load(), events=out, clock=clock,
-               outcomes="scripted")  # fmt: skip
+    c = Canary(
+        MemoryStore(), limits or CanaryLimits.load(), events=out, clock=clock, outcomes="scripted"
+    )
     counts: dict[str, int] = {}
     verdicts: list[str] = []
 

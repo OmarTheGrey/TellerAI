@@ -196,10 +196,13 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if bad else 0
     try:
         path = release(
-            a.version, a.parent, a.reason, a.analysis,
+            a.version,
+            a.parent,
+            a.reason,
+            a.analysis,
             lessons_snapshot=Path(a.lessons) if a.lessons else None,
             scores={"before": a.before, "after": a.after},
-        )  # fmt: skip
+        )
     except ReleaseRefused as e:
         print(f"registry: refused: {e}", file=sys.stderr)
         return 2

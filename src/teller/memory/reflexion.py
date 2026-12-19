@@ -83,20 +83,36 @@ def confirmed_failure(failure: dict[str, Any], dev_cases: Path = DEV_CASES) -> s
     return None
 
 
-def lesson_id(source_case: str, applies_when: str, went_wrong: str, do_instead: str,
-              doc_ids: Sequence[str]) -> str:  # fmt: skip
-    body = json.dumps([source_case, applies_when, went_wrong, do_instead, sorted(doc_ids)],
-                      ensure_ascii=False, separators=(",", ":"))  # fmt: skip
+def lesson_id(
+    source_case: str, applies_when: str, went_wrong: str, do_instead: str, doc_ids: Sequence[str]
+) -> str:
+    body = json.dumps(
+        [source_case, applies_when, went_wrong, do_instead, sorted(doc_ids)],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
     return "lsn-" + hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
 
 
-def make_lesson(*, source_case: str, request_type: str, applies_when: str, what_went_wrong: str,
-                what_to_do: str, policy_doc_id: str) -> Lesson:  # fmt: skip
+def make_lesson(
+    *,
+    source_case: str,
+    request_type: str,
+    applies_when: str,
+    what_went_wrong: str,
+    what_to_do: str,
+    policy_doc_id: str,
+) -> Lesson:
     a, w, d = applies_when.strip(), what_went_wrong.strip(), what_to_do.strip()
     return Lesson(
-        id=lesson_id(source_case, a, w, d, [policy_doc_id]), request_type=request_type,
-        applies_when=a, went_wrong=w, do_instead=d, doc_ids=[policy_doc_id], case_id=source_case,
-    )  # fmt: skip
+        id=lesson_id(source_case, a, w, d, [policy_doc_id]),
+        request_type=request_type,
+        applies_when=a,
+        went_wrong=w,
+        do_instead=d,
+        doc_ids=[policy_doc_id],
+        case_id=source_case,
+    )
 
 
 def findings(failure: dict[str, Any]) -> dict[str, Any]:
@@ -144,10 +160,13 @@ def propose_lesson(failure: dict[str, Any], deps: Any) -> Lesson:
             f"documents ({', '.join(sorted(offered))})"
         )
     return make_lesson(
-        source_case=str(failure["case_id"]), request_type=str(failure.get("request_type") or ""),
-        applies_when=draft.applies_when, what_went_wrong=draft.what_went_wrong,
-        what_to_do=draft.what_to_do, policy_doc_id=draft.policy_doc_id,
-    )  # fmt: skip
+        source_case=str(failure["case_id"]),
+        request_type=str(failure.get("request_type") or ""),
+        applies_when=draft.applies_when,
+        what_went_wrong=draft.what_went_wrong,
+        what_to_do=draft.what_to_do,
+        policy_doc_id=draft.policy_doc_id,
+    )
 
 
 @dataclass
@@ -182,8 +201,10 @@ def activate_if_valid(
     if why:
         return False, why
     if lesson.case_id != failure.get("case_id"):
-        return False, (f"the lesson names {lesson.case_id!r}, not the failure's case "
-                       f"{failure.get('case_id')!r}")  # fmt: skip
+        return False, (
+            f"the lesson names {lesson.case_id!r}, not the failure's case "
+            f"{failure.get('case_id')!r}"
+        )
     kw: dict[str, Any] = {"rules": rules}
     if reviewed is not None:
         kw["reviewed"] = reviewed
@@ -197,11 +218,14 @@ def activate_if_valid(
 
         if redact(lesson.text(), record) != lesson.text():
             return False, f"{lesson.id}: the lesson holds personal data of the failure's customer"
-    expected = lesson_id(lesson.case_id, lesson.applies_when, lesson.went_wrong, lesson.do_instead,
-                         lesson.doc_ids)  # fmt: skip
+    expected = lesson_id(
+        lesson.case_id, lesson.applies_when, lesson.went_wrong, lesson.do_instead, lesson.doc_ids
+    )
     if lesson.id != expected:
-        return False, ("not written by the improver from this failure: its text is not the text "
-                       "the improver proposed")  # fmt: skip
+        return False, (
+            "not written by the improver from this failure: its text is not the text "
+            "the improver proposed"
+        )
     if not rerun(lesson):
         return False, f"{lesson.id}: the lesson did not fix its failure on a rerun"
     return True, "active"
@@ -273,17 +297,19 @@ def planner_memory(
     most `lessons_per_plan`, then exemplars, at most `exemplars_per_plan`."""
     rules = rules or MemoryRules.from_config()
     t = prompts["notices"]["memory"]
-    top_l = _rank(request, lessons, lambda x: f"{x.applies_when} {x.request_type}",
-                  rules.match_min_words)[: rules.lessons_per_plan]  # fmt: skip
-    top_e = _rank(request, exemplars, lambda x: f"{x.summary} {' '.join(x.steps)}",
-                  rules.match_min_words)[: rules.exemplars_per_plan]  # fmt: skip
+    top_l = _rank(
+        request, lessons, lambda x: f"{x.applies_when} {x.request_type}", rules.match_min_words
+    )[: rules.lessons_per_plan]
+    top_e = _rank(
+        request, exemplars, lambda x: f"{x.summary} {' '.join(x.steps)}", rules.match_min_words
+    )[: rules.exemplars_per_plan]
     out = [
         str(t["lesson"]).format(
             applies_when=x.applies_when,
             what_went_wrong=x.went_wrong,
             what_to_do=x.do_instead,
             doc_id=x.doc_ids[0],
-        )  # fmt: skip
+        )
         for x in top_l
     ]
     out += [
@@ -291,7 +317,7 @@ def planner_memory(
             request_type=x.request_type,
             summary=x.summary,
             steps=str(t["exemplar_step_sep"]).join(x.steps),
-        )  # fmt: skip
+        )
         for x in top_e
     ]
     return out
@@ -325,8 +351,9 @@ class LessonBook:
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(_canonical(self.lessons, self.exemplars), encoding="utf-8",
-                             newline="\n")  # fmt: skip
+        self.path.write_text(
+            _canonical(self.lessons, self.exemplars), encoding="utf-8", newline="\n"
+        )
 
     def activate(self, lesson: Lesson, rerun: Rerun | Callable[[Lesson], bool]) -> tuple[bool, str]:
         ok, why = activate_if_valid(lesson, rerun, reviewed=self.reviewed, rules=self.rules)
