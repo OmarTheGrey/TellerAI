@@ -291,7 +291,9 @@ class WebApp:
         catalogue: dict[str, ToolSpec],
     ) -> None:
         self.session, self.runtime, self.world_id = session, runtime, world_id
-        self.hub = Hub(clock, float(web_limits()["approval_expiry_s"]))
+        # TELLER_APPROVAL_EXPIRY_S shortens the expiry for the browser test of an expired request.
+        expiry = os.environ.get("TELLER_APPROVAL_EXPIRY_S") or web_limits()["approval_expiry_s"]
+        self.hub = Hub(clock, float(expiry))
         self.calibrator = calibrator or confidence.Calibrator.prior(0.5)
         self.customer_runtime, self.open_session = customer_runtime, open_session
         self.documents, self.customers = documents, customers
@@ -790,12 +792,10 @@ def _tau_customers() -> list[dict[str, str]]:  # pragma: no cover - needs the be
     chat)."""
     from tau2.domains.banking_knowledge.environment import get_db
 
-    db = get_db().model_dump()
-    users = next((v for k, v in db.items() if "user" in k.lower() and isinstance(v, dict)), {})
-    out = []
-    for uid, u in list(users.items())[:12]:
-        name = u.get("name") if isinstance(u, dict) else None
-        if isinstance(name, dict):
-            name = " ".join(str(v) for v in name.values())
-        out.append({"user_id": str(uid), "name": str(name or uid)})
-    return out
+    table = get_db().model_dump().get("users") or {}
+    rows = table.get("data", table) if isinstance(table, dict) else {}
+    return [
+        {"user_id": str(uid), "name": str(u.get("name") or uid)}
+        for uid, u in list(rows.items())[:12]
+        if isinstance(u, dict)
+    ]

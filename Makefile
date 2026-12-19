@@ -11,7 +11,7 @@ DEV_ENV := docker compose run --rm -T dev-env
 .PHONY: mcp-latency pilot budget-project break-probe tau-split fmt catalogue bank-up bank-world bank-hash bank-faults break unbreak bank-probe
 
 # Installs exactly what uv.lock pins (--frozen); without a lock file, uv sync writes one.
-setup:  ; docker compose build dev && $(DEV) uv sync $(if $(wildcard uv.lock),--frozen) && { [ ! -f scripts/install_hooks.sh ] || bash scripts/install_hooks.sh; }
+setup:  ; docker compose build dev && $(DEV) uv sync $(if $(wildcard uv.lock),--frozen) && { [ ! -f scripts/install_hooks.sh ] || bash scripts/install_hooks.sh; } && { [ ! -f web/package.json ] || $(DEV) sh -c 'cd web && pnpm install --frozen-lockfile'; }
 check: dev-image ; $(DEV) bash scripts/check.sh
 test: dev-image ; $(DEV) uv run pytest $(T) -q
 accept: ; bash build/accept/$(M).sh
@@ -173,3 +173,15 @@ ci-release: ; bash scripts/supervisor/ci_row.sh release
 .PHONY: confidence
 CONFIDENCE_RUNS ?= results/baselines/single
 confidence: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev uv run python -m teller.confidence fit $(foreach r,$(or $(RUNS),$(CONFIDENCE_RUNS)),--runs $(r))
+# The web app (web/: Next.js, Tailwind, shadcn/ui), in the dev image. Dependencies live in the
+# dev-node-modules volume; web/.npmrc keeps pnpm's store there too.
+.PHONY: web-install web-test web-build web-pnpm
+web-install: dev-image ; $(DEV) sh -c 'cd web && pnpm install --frozen-lockfile'
+web-test: dev-image ; $(DEV) sh -c 'cd web && pnpm install --frozen-lockfile --prefer-offline && pnpm typecheck && pnpm test'
+web-build: dev-image ; $(DEV) sh -c 'cd web && NEXT_TELEMETRY_DISABLED=1 pnpm build'
+web-pnpm: dev-image ; $(DEV) sh -c 'cd web && pnpm $(ARGS)'
+# Browser tests against the composed stack in replay mode (scripts/check_e2e.sh says how to start
+# it); the accessibility scan alone writes results/a11y/.
+.PHONY: check-e2e a11y
+check-e2e: dev-image ; bash scripts/check_e2e.sh
+a11y: dev-image ; SPEC=a11y bash scripts/check_e2e.sh

@@ -100,16 +100,16 @@ listed in `build/parallel/M9-report.md`.
 
 ### Task 1 and 2, web side: `web/`
 
-- [ ] `web/package.json` with pinned versions, pnpm lock, Next.js app router, Tailwind 4, shadcn/ui
+- [x] `web/package.json` with pinned versions, pnpm lock, Next.js app router, Tailwind 4, shadcn/ui
       components copied into `web/components/ui/`, Vitest and Testing Library.
-- [ ] Failing component tests (`web/tests/*.test.tsx`): message list renders right-to-left Arabic
+- [x] Failing component tests (`web/tests/*.test.tsx`): message list renders right-to-left Arabic
       and mixed text; approval card has a name and role and says "expired"; confidence badge shows
       level and reason and never a percentage; citation opens the passage; undo only on reversible
       actions; handover card; every failure state's plain words; reconnect resends with the same
       message ID; operator packet shows all eight parts.
-- [ ] Components, pages `/`, `/operator`, `/review`, API client and mock API, `web/Dockerfile`,
+- [x] Components, pages `/`, `/operator`, `/review`, API client and mock API, `web/Dockerfile`,
       compose `web` service, `make web-test`, web checks in `scripts/check.sh`, CI installs web deps.
-- [ ] Playwright specs `web/e2e/*.spec.ts` with the names in Tasks 1 and 2 (run by the orchestrator
+- [x] Playwright specs `web/e2e/*.spec.ts` with the names in Tasks 1 and 2 (run by the orchestrator
       once the dev image has Chromium and the `e2e` set is recorded).
 
 ### Task 5 (unpaid part) and Task 6
