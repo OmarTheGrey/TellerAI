@@ -167,3 +167,16 @@ protected-check: dev-image ; $(DEV) uv run python -m evals.protected "$(BASE)" "
 .PHONY: ci-reserve ci-release
 ci-reserve: ; bash scripts/supervisor/ci_row.sh reserve
 ci-release: ; bash scripts/supervisor/ci_row.sh release
+# M3: monitoring and traffic (plan 04).
+# make traffic replays the recorded traffic set (N= limits it, FAULT= keeps one fault's sessions);
+# LIVE=1 records it live through the recording proxy (paid: row sim_record_m3, reserved first).
+.PHONY: traffic drift-test record-check grafana-gen alert-evidence alert-render export-failures redaction-test
+traffic: dev-image ; $(if $(LIVE),docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env,$(DEV)) uv run python -m simulator.run $(if $(N),--n $(N)) $(if $(FAULT),--fault $(FAULT)) $(if $(LIVE),--live)
+drift-test: dev-image ; $(DEV) uv run python -m simulator.drift_test
+record-check: dev-image ; $(DEV) uv run python -m evals.record_check
+grafana-gen: dev-image ; $(DEV) uv run python scripts/grafana_gen.py
+# Record one alert firing (TITLE=, TRACEQL=, TRIGGER=, RESOLUTION=) with Playwright screenshots.
+alert-evidence: dev-image ; $(DEV) uv run python scripts/alert_evidence.py watch "$(TITLE)" --traceql '$(TRACEQL)' --trigger "$(TRIGGER)" --resolution "$(RESOLUTION)" --profile "$(or $(ALERT_PROFILE),demo)"
+alert-render: dev-image ; $(DEV) uv run python scripts/alert_evidence.py render
+export-failures: dev-image ; $(DEV) uv run python -m teller.improve.export_failures $(if $(SINCE),--since $(SINCE))
+redaction-test: ; bash tests/compose/redaction.sh

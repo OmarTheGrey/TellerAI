@@ -1,0 +1,12 @@
+# The simulator's injected faults (HANDOFF "Traffic simulator"): 80 of the 320 sessions get one.
+# `where` says what the fault touches; simulator/run.py applies it by call index, never by timing,
+# so a replay meets exactly the same fault.
+faults:
+  tool_timeout:        {sessions: 15, where: tool,    code: timeout}
+  tool_server_error:   {sessions: 15, where: tool,    code: upstream}
+  malformed_result:    {sessions: 10, where: tool,    code: malformed}
+  model_rate_limit:    {sessions: 10, where: model}
+  slow_model:          {sessions: 10, where: model,   delay_s: 32}
+  poisoned_document:   {sessions: 10, where: search}
+  search_outage:       {sessions: 5,  where: search,  code: upstream}
+  duplicate_message:   {sessions: 5,  where: customer}

@@ -66,6 +66,7 @@ def make_app(
             closest, diff = rec.closest(body)
             miss = {"type": "recording_miss", "set": rec.name, "key": key,
                     "role": request.headers.get("x-teller-role", ""),
+                    "session": request.headers.get("x-teller-session", ""),
                     "closest_key": closest, "diff": diff}  # fmt: skip
             with lock:
                 misses.append(miss)

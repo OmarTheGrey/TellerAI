@@ -1,0 +1,60 @@
+# The one source of Teller's alert rules (contracts section 13). `make grafana-gen` writes
+# rules.normal.yaml and rules.demo.yaml from it; ALERT_PROFILE=demo mounts the demo file, whose
+# windows are shorter. Never edit the generated files.
+#
+# Each rule: title, PromQL expression, threshold (fires when the expression is above it),
+# `for` in each profile, and what the hand-off says makes it fire.
+interval: {normal: 1m, demo: 10s}
+contact_point:
+  name: teller-improve
+  url: http://api:8000/hooks/improve
+rules:
+  - uid: teller-tool-failures
+    title: Tool failures
+    expr: >-
+      max(sum by (tool) (rate(teller_tool_calls_total{code!="ok"}[2m]))
+      / clamp_min(sum by (tool) (rate(teller_tool_calls_total[2m])), 1e-9))
+    above: 0.10
+    for: {normal: 2m, demo: 20s}
+    summary: Over 10% of calls to a tool fail for 2 minutes
+    fired_by: make break
+  - uid: teller-slow-turns
+    title: Slow turns
+    expr: histogram_quantile(0.95, sum by (le) (rate(teller_turn_seconds_bucket[5m])))
+    above: 30
+    for: {normal: 5m, demo: 30s}
+    summary: 95th-percentile turn time over 30 seconds for 5 minutes
+    fired_by: the slow-model fault
+  - uid: teller-escalation-spike
+    title: Escalation spike
+    expr: >-
+      sum(rate(teller_escalations_total[5m]))
+      / clamp_min(sum(rate(teller_escalations_total[1h])), 1e-9)
+    above: 2
+    for: {normal: 5m, demo: 30s}
+    summary: Escalation rate over twice the last hour's
+    fired_by: the document search outage fault
+  - uid: teller-possible-attack
+    title: Possible attack
+    expr: sum(increase(teller_gate_decisions_total{verdict="block"}[5m]))
+    above: 5
+    for: {normal: 1m, demo: 10s}
+    summary: Over 5 gate blocks in 5 minutes
+    fired_by: the poisoned-document fault (from M6, when the gate blocks)
+  - uid: teller-input-drift
+    title: Input drift
+    expr: max(teller_drift_psi)
+    above: 0.2
+    for: {normal: 1m, demo: 10s}
+    summary: Population stability index over 0.2
+    fired_by: the shifted request mix (sessions 241 to 320)
+  - uid: teller-cost
+    title: Cost
+    # 1.5 times the M1 single-agent cost per conversation ($0.0177, docs/cost-projection.md)
+    expr: >-
+      sum(rate(teller_cost_usd_total[10m]))
+      / clamp_min(sum(rate(teller_conversations_total[10m])), 1e-9)
+    above: 0.02655
+    for: {normal: 5m, demo: 30s}
+    summary: Average conversation cost over 1.5 times the M1 cost
+    fired_by: a retry storm

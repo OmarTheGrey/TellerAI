@@ -97,8 +97,45 @@ services:
         condition: service_healthy
     networks: [back]
 
+  # Traffic replay (simulator/serve.py): replays the recorded `traffic` set once at a steady pace
+  # through the real graph, gate, tools and telemetry, then idles healthy; SIM_LOOP=1 keeps going.
+  # The image holds dependencies only; code, dev cases and recordings are mounted read-only.
   simulator:
-    <<: *placeholder
+    build:
+      context: .
+      dockerfile: simulator/Dockerfile
+    image: teller-simulator
+    restart: unless-stopped
+    environment:
+      MODEL_MODE: recorded
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+      TELLER_ENV: ${TELLER_ENV:-demo}
+      SIM_LOOP: ${SIM_LOOP:-0}
+      SIM_N: ${SIM_N:-0}
+      SIM_CONCURRENCY: ${SIM_CONCURRENCY:-8}
+      SIM_OUT: /tmp/simulator
+    volumes:
+      - ./src:/app/src:ro
+      - ./simulator:/app/simulator:ro
+      - ./evals:/app/evals:ro
+      - ./prompts:/app/prompts:ro
+      - ./scripts:/app/scripts:ro
+      - ./pyproject.toml:/app/pyproject.toml:ro
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 3g
+    healthcheck:
+      test: ["CMD", "/opt/venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 30s
+    depends_on:
+      lgtm:
+        condition: service_healthy
     networks: [back]
 
   postgres:
@@ -129,6 +166,13 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    # Dashboards, alert rules and the improve-hook contact point, provisioned from files
+    # (make grafana-gen). ALERT_PROFILE=demo mounts the rules with shorter windows.
+    volumes:
+      - ./ops/grafana/provisioning/dashboards/teller.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/teller.yaml:ro
+      - ./ops/grafana/dashboards:/otel-lgtm/teller-dashboards:ro
+      - ./ops/grafana/alerting/rules.${ALERT_PROFILE:-normal}.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/teller-rules.yaml:ro
+      - ./ops/grafana/alerting/contact-points.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/teller-contact-points.yaml:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health > /dev/null"]
       interval: 10s
