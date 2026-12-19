@@ -75,15 +75,15 @@ listed in `build/parallel/M9-report.md`.
 
 ### Task 3: Confidence (first, because the web host uses it)
 
-- [ ] Failing tests `tests/test_confidence.py`: the five named tests, plus signals read from a
+- [x] Failing tests `tests/test_confidence.py`: the five named tests, plus signals read from a
       benchmark transcript's search results.
-- [ ] `src/teller/confidence.py`: `Signals`, `signals()`, `Calibrator` (logistic fit, grouped
+- [x] `src/teller/confidence.py`: `Signals`, `signals()`, `Calibrator` (logistic fit, grouped
       cross-validated predictions), `level()`, `reason()`, `calibration_error()` (equal-width bins),
       `score_state()` for the web host; `confidence:` cut points and minimum level size in
       `limits.yaml`.
-- [ ] `python -m teller.confidence fit` (`make confidence RUNS=…`): fits on live dev run records,
+- [x] `python -m teller.confidence fit` (`make confidence RUNS=…`): fits on live dev run records,
       writes `src/teller/confidence_model.json` and `results/confidence/calibration.json`.
-- [ ] Run it on the dev records that exist (M2 single agent), commit, `make check`.
+- [x] Run it on the dev records that exist (M2 single agent), commit, `make check`.
 
 ### Task 1 and 2, host side: operator endpoints and failure handling in `hosts/web.py`
 

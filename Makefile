@@ -167,3 +167,9 @@ protected-check: dev-image ; $(DEV) uv run python -m evals.protected "$(BASE)" "
 .PHONY: ci-reserve ci-release
 ci-reserve: ; bash scripts/supervisor/ci_row.sh reserve
 ci-release: ; bash scripts/supervisor/ci_row.sh release
+
+# M9: product. Confidence: fit on live dev run records (RUNS=space-separated results/<exp>/<arm>
+# folders) and write src/teller/confidence_model.json and results/confidence/calibration.json.
+.PHONY: confidence
+CONFIDENCE_RUNS ?= results/baselines/single
+confidence: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev uv run python -m teller.confidence fit $(foreach r,$(or $(RUNS),$(CONFIDENCE_RUNS)),--runs $(r))

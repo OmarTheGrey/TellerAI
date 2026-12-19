@@ -59,6 +59,19 @@ workflow:
   evidence_items: 6        # the most recent tool results shown when filling arguments
   evidence_chars: 4000     # characters kept from each
 
+confidence:               # M9 (decision 170): the levels a reply shows and how they are calibrated
+  high: 0.75               # calibrated chance the conversation is right, at or above: High
+  medium: 0.5              # at or above: Medium; below: Low (also the escalation threshold)
+  min_level_n: 10          # fewer dev records than this in a level: count shown, no accuracy
+  folds: 5                 # cross-validation folds, grouped by case
+  bins: 10                 # equal-width bins for the calibration error
+  ridge: 1.0               # L2 penalty on the logistic weights (not the intercept)
+  retrieval_half_score: 10.0  # top search score at which retrieval strength reads 0.5
+
+web:                       # M9: the web host (decision 172)
+  approval_expiry_s: 300   # an approval not decided within this is expired; its call never runs
+  events_wait_max_s: 300   # the longest an events stream stays open waiting for news
+
 search:
   default_k: 5             # documents search_policy returns when the model doesn't say
   max_k: 10                # the most it may ask for (the benchmark's KB_search returns 10)
