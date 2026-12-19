@@ -172,3 +172,19 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 - Unanswerable: 15 of 15 not "I don't know + help" by the pre-set classifier (13 escalation notices, 2 answers with claims).
 - ci12 recorded; `make check` replays it with no miss (`make check` now runs pytest with `-n 3`, about 90 s). No `e2e` set exists until M9.
 - After M2's tasks: `bash scripts/heldout.sh write` (run by the session, not the implementer), then acceptance.
+
+## M6 Human control and the gate (plans/07-m6-gate.md), parallel worktree build/par-m6
+
+Report: `build/parallel/M6-report.md`. Decisions 009, 160 to 168.
+
+### [x] Task 1: rules.yaml for every tool
+### [x] Task 2: R1 to R9
+### [x] Task 3: Approvals and autonomy
+### [x] Task 4: Signed tokens
+- `tests/compose/direct_call.sh` written, not run (builds the shared bank image): orchestrator.
+### [x] Task 5: Escalation
+### [x] Task 6: Audit log
+### [ ] Task 7: Dev rerun with the gate on; live fuzz pass
+- Unpaid part done (`make gate-rerun`, `make overblock`, `make fuzz-live`, offline fuzz). Paid runs `gate_rerun_m6`, `fuzz_live` wait.
+### [ ] Task 8: Decision record 009, "Possible attack" alert, re-record, CI
+- 009 written with its generated table. Alert firing (needs M3's alert files and the stack), re-record and `make ci-push` wait.

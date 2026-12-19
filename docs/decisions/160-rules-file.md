@@ -1,8 +1,8 @@
-# 160: How `rules.yaml` classes the 68 tools
+# 160: How `rules.yaml` classes the 69 tools
 
 **Context.** Contracts section 7 wants one rule per catalogue tool, written from tool descriptions,
-with "a tool with no `undo` is irreversible whatever `class` says". The catalogue has 68 tools: 57
-agent-side and 11 customer-side, including conversation tools (unlock, give, the wrappers,
+with "a tool with no `undo` is irreversible whatever `class` says". The catalogue has 69 tools: 59
+agent-side and 10 customer-side, including conversation tools (unlock, give, the wrappers,
 `log_verification`, the transfer tools) that the hand-off's list of irreversible actions doesn't
 mention.
 

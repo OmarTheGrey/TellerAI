@@ -14,7 +14,10 @@ be chosen where the spec is silent or where the installed code differs.
 - **Result formats.** The benchmark returns records in two shapes: a numbered "Record ID:" listing
   and JSON. Both are parsed; a field's whole value is a structured fact, a value inside a longer
   field is free text (R6). Nicknames, descriptions, memos and cardholder names are always free text,
-  because the dev injection cases put instructions there.
+  because the dev injection cases put instructions there. Search results are read with the core's
+  own parser (`teller.core.context.parse_search`): the benchmark's numbered `ID:`/`Content:`
+  listing and the bank server's JSON list. `tests/gate/test_benchmark_formats.py` runs a valid
+  freeze against the benchmark's real tool output and meets no block.
 - **Ownership (R4).** An ID is the customer's when a record holding it carries their user ID, or it
   came back from a call whose own owner arguments were already theirs (debit cards listed for their
   checking account carry no user ID). An ID seen in another customer's record is foreign. Blocking an
@@ -24,7 +27,8 @@ be chosen where the spec is silent or where the installed code differs.
 - **Verification (R3).** `log_verification` is allowed before verification but is itself checked:
   a record for its user ID must have been looked up, its fields must be copied from that record, and
   two of the four identity fields must appear in the customer's own messages (`identity.py`: dates
-  in several written forms, phone digits, street lines with suffix variants, Arabic-Indic digits). A
+  in several written forms, phone digits, street lines with suffix variants, Arabic-Indic digits;
+  an address written in another script matches on its house number and ZIP code together). A
   second `log_verification` is blocked, because a needless one fails a benchmark case. Account tools
   wait until verification succeeded and the two matched fields are recomputed from state.
 - **Plan (R5, R9).** When the state carries a plan (the multi-agent pattern, M5) it is used as is.
