@@ -126,7 +126,7 @@ heldout_sealed() {
   idx_col "$col" | tr 'A-F' 'a-f' | sort -u > "$TMP/hhash"
   [ "$(grep -cE '^[0-9a-f]{64}$' "$TMP/hhash")" -eq 36 ] || { why "$f doesn't hold 36 distinct SHA-256 hashes"; e=1; }
   [ -s evals/splits/SPLITS.sha256 ] || { why "missing evals/splits/SPLITS.sha256"; return 1; }
-  while IFS= read -r h; do grep -qiF "$h" evals/splits/SPLITS.sha256 || { why "a held-out hash is missing from SPLITS.sha256"; e=1; break; }; done < "$TMP/hhash"
+  while IFS= read -r h; do grep -qF "$h" <(tr 'A-F' 'a-f' < evals/splits/SPLITS.sha256) || { why "a held-out hash is missing from SPLITS.sha256"; e=1; break; }; done < "$TMP/hhash"
   [ -s "$VAULT/heldout.sha256" ] || { why "the vault has no heldout.sha256; run bash scripts/heldout.sh write"; return 1; }
   grep -oiE '[0-9a-f]{64}' "$VAULT/heldout.sha256" | tr 'A-F' 'a-f' | sort -u > "$TMP/vhash"
   [ -z "$(comm -23 "$TMP/hhash" "$TMP/vhash")" ] || { why "index.csv hashes don't match the vault's heldout.sha256"; e=1; }

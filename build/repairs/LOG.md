@@ -1,1 +1,2 @@
 - 2026-12-19T00:12:17Z M1 build/repairs/M1-hidden-count.patch sha256 33c1b49dd35f0ecd651e1de652571180794fd83f2843f112385034d4fb35ee58
+- 2026-12-19T06:26:22Z M2 build/repairs/M2-grep-iF.patch sha256 a95ed4cf3734c44a7e83f2187099352bff2e8ac671d3c59ef813667d68dcf5e6
