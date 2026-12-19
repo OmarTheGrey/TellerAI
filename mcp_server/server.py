@@ -85,6 +85,9 @@ def _policy_index() -> Any:
     from tau2.domains.banking_knowledge.environment import get_knowledge_base
     from tau2.domains.banking_knowledge.retrieval import create_bm25_retrieval_pipeline
 
+    from teller.hosts.benchmark_order import apply
+
+    apply()  # the same document order on every machine (decision 140)
     return create_bm25_retrieval_pipeline(get_knowledge_base(), top_k=int(SEARCH["max_k"]))
 
 

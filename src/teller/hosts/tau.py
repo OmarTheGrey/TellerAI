@@ -33,9 +33,12 @@ from tau2.data_model.message import ToolCall as TauToolCall
 
 from teller.core.types import HostStep, SessionConfig
 from teller.hosts.loop import Steps, auto_approval
+from teller.hosts import benchmark_order
 from teller.telemetry import spans
 from teller.telemetry.setup import session_attrs
 from teller.tools.schemas import SEARCH_POLICY
+
+benchmark_order.apply()  # the same document order on every machine (decision 140)
 
 AGENT_NAME = "teller"
 WORKFLOW_NAME = "teller_workflow"

@@ -113,7 +113,8 @@ services:
       TELLER_ENV: ${TELLER_ENV:-demo}
       SIM_LOOP: ${SIM_LOOP:-0}
       SIM_N: ${SIM_N:-0}
-      SIM_CONCURRENCY: ${SIM_CONCURRENCY:-16}
+      SIM_CONCURRENCY: ${SIM_CONCURRENCY:-8}
+      SIM_PROCS: ${SIM_PROCS:-2}
       SIM_OUT: /tmp/simulator
     volumes:
       - ./src:/app/src:ro
@@ -127,7 +128,7 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    mem_limit: 3g
+    mem_limit: 4g
     healthcheck:
       test: ["CMD", "/opt/venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
       interval: 5s

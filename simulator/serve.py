@@ -32,7 +32,9 @@ class Health(BaseHTTPRequestHandler):
         return
 
 
-def replay_forever() -> None:
+def replay_slice(k: int, procs: int, run: str) -> None:
+    """One replay process: every `procs`-th session from `k`, so each process passes through the
+    normal mix into the shifted one. Its own replay endpoint and telemetry."""
     from simulator.run import run_sessions
     from simulator.sessions import build_specs
     from teller.telemetry.setup import init_telemetry
@@ -42,17 +44,34 @@ def replay_forever() -> None:
     n = int(os.environ.get("SIM_N", "0") or 0)
     if n:
         specs = specs[:n]
+    run_sessions(
+        specs[k::procs],
+        live=False,
+        run=f"{run}-p{k}",
+        concurrency=int(os.environ.get("SIM_CONCURRENCY", "8")),
+        pace_s=float(os.environ.get("SIM_PACE_S", "0")),
+        out_root=Path(os.environ.get("SIM_OUT", "/tmp/simulator")),
+    )
+
+
+def replay_forever() -> None:
+    """Replay in SIM_PROCS processes (Python runs one CPU per process; the replay is CPU-bound)."""
+    import multiprocessing as mp
+
+    procs = max(int(os.environ.get("SIM_PROCS", "1") or 1), 1)
     while True:
         STATUS["state"] = "replaying"
         try:
-            run_sessions(
-                specs,
-                live=False,
-                run=f"compose-{int(time.time())}",
-                concurrency=int(os.environ.get("SIM_CONCURRENCY", "8")),
-                pace_s=float(os.environ.get("SIM_PACE_S", "0")),
-                out_root=Path(os.environ.get("SIM_OUT", "/tmp/simulator")),
-            )
+            run = f"compose-{int(time.time())}"
+            ctx = mp.get_context("spawn")
+            workers = [ctx.Process(target=replay_slice, args=(k, procs, run)) for k in range(procs)]
+            for w in workers:
+                w.start()
+            for w in workers:
+                w.join()
+            failed = [w.exitcode for w in workers if w.exitcode]
+            if failed:
+                raise RuntimeError(f"{len(failed)} replay processes failed: exit codes {failed}")
             STATUS["runs"] += 1
             log.info("simulator: replay %s finished", STATUS["runs"])
         except BaseException as e:  # noqa: BLE001 - the service stays healthy and says why
