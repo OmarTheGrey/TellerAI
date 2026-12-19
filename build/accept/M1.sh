@@ -38,8 +38,10 @@ missing = VISIBLE - set(agent)
 if missing:
     fail("visible agent tools missing from the catalogue: " + ", ".join(sorted(missing)))
 hidden = [n for n, s in agent.items() if getattr(s, "hidden", False)]
-if len(hidden) != 45:
-    fail(f"{len(hidden)} hidden agent tools in the catalogue; the benchmark has 45")
+from tau2.domains.banking_knowledge.environment import get_environment
+installed = set(get_environment(retrieval_variant="bm25").tools.get_discoverable_tools())
+if len(installed) != 44 or set(hidden) != installed:
+    fail(f"{len(hidden)} hidden agent tools in the catalogue; the installed benchmark has {len(installed)} (44, decision 103) and the names must match")
 if not customer:
     fail("the catalogue has no customer-side tools")
 codes = set()
@@ -83,7 +85,7 @@ else:
 sys.exit(bad)
 PY
 }
-chk "catalogue covers the 14 visible and 45 hidden agent tools; bad arguments are refused as INVALID_ARGS ToolErrors" tools_probe
+chk "catalogue covers the 14 visible and all 44 hidden agent tools; bad arguments are refused as INVALID_ARGS ToolErrors" tools_probe
 
 section "C4.g: bank server parity with the benchmark"
 pt_suite "parity tests" \
