@@ -81,3 +81,21 @@ def test_tool_fault_finds_its_session_by_call_id_not_thread() -> None:
         with sim._lock:
             sim._states.pop(faulty.session_id, None)
             sim._states.pop(normal.session_id, None)
+
+
+def test_strip_leaves_the_benchmarks_messages_untouched() -> None:
+    """τ-bench keeps the tool messages in its history and checks their IDs against the calls."""
+    from tau2.data_model.message import MultiToolMessage, ToolMessage
+
+    one = ToolMessage(id=f"sim-001{sim.SEP}call-1", role="tool", content="ok")
+    two = MultiToolMessage(role="tool", tool_messages=[
+        ToolMessage(id=f"sim-001{sim.SEP}call-2", role="tool", content="a"),
+        ToolMessage(id=f"sim-001{sim.SEP}call-3", role="tool", content="b"),
+    ])  # fmt: skip
+    assert sim._strip(one).id == "call-1" and one.id == f"sim-001{sim.SEP}call-1"
+    plain = sim._strip(two)
+    assert [t.id for t in plain.tool_messages] == ["call-2", "call-3"]
+    assert [t.id for t in two.tool_messages] == [
+        f"sim-001{sim.SEP}call-2",
+        f"sim-001{sim.SEP}call-3",
+    ]

@@ -43,5 +43,14 @@ The first replay of the `traffic` set missed in some sessions, and a miss stalle
 
 - The first live recording (320 sessions, $1.24, ledger row `sim_record_m3`) was made with the thread-based faults, so it can't replay exactly.
 - It was set aside. Its session list is kept as `results/simulator/m3-superseded/sessions.jsonl.superseded`.
-- All 320 sessions were recorded again on the same row, reserved a second time.
-- The ledger keeps both spends.
+- The second recording ($1.00) also failed. The first version of the prefix fix changed the
+  benchmark's own tool-message IDs in place, so τ-bench stopped every session at its first tool
+  call with "Tool call id mismatch". Every session ended as an infrastructure error.
+- That list is kept as `results/simulator/m3-superseded/sessions-2.jsonl.superseded`.
+- The fix hands the core copies and leaves the benchmark's messages alone.
+  `tests/simulator/test_run.py::test_strip_leaves_the_benchmarks_messages_untouched` uses real
+  τ-bench messages.
+- Before the third recording, four sessions were recorded live and replayed: three normal and one
+  tool-timeout. All four matched exactly, with the same outcomes and no misses.
+- All 320 sessions were then recorded a third time on the same row. The ledger keeps all three
+  spends.
