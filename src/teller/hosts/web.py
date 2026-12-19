@@ -1,72 +1,157 @@
-"""The web host (contracts section 5), enough for M1: chat, approvals and events.
+"""The web host (contracts sections 5 and 16; plan 10 Tasks 1 and 2; decision 172).
 
-- `POST /chat` `{thread_id?, message}` starts or continues a thread and drives the core until it
-  waits: tool calls run through the tool runtime against the bank server, each with a gate token and
-  an idempotency key in the request metadata; a reply, an approval request or an escalation is
-  published as an event.
-- `POST /approvals/{id}` `{approve}` answers a pending approval and continues the conversation.
-- `GET /events/{thread_id}` streams the thread's events as server-sent events. `?wait=N` keeps the
-  stream open up to N seconds for new events; by default it sends what exists and closes.
+Customer side:
+- `POST /chat` `{message, thread_id?, message_id?, autonomy?, undo_of?}` starts or continues a
+  thread and drives the core until it waits. A repeated `message_id` returns the first answer and
+  never drives the core again, so a client that lost its connection can resend safely. A message
+  sent while an approval waits is refused (409), never fed to the approval. While an operator has
+  taken over, messages go to the operator only.
+- `POST /approvals/{id}` `{approve, actor}`: the customer confirms first; an irreversible call then
+  needs the operator (`actor: operator`, operator key). An expired request answers 410 and its call
+  never runs; a second decision answers 409.
+- `POST /threads/{id}/autonomy`, `POST /handover/{id}` (run a tool the agent handed over, on the
+  customer path with a customer session), `GET /policy/{doc_id}` (a cited passage),
+  `GET /demo/customers` (the demo login's list).
+- `GET /events/{thread_id}` streams server-sent events. `?wait=N` keeps it open up to N seconds;
+  `Last-Event-ID` (or `?after=`) resumes after an event already seen.
+
+Operator side (`x-operator-key` when a key is configured): the queue, a thread with its packet and
+trace link, take over, message, hand back, document review (503 until M4's manifest exists) and
+prompt versions.
+
+Tools run through the tool runtime with the gate token and idempotency key the core put in each
+call; the host signs nothing for the agent path (decision 113).
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
+import importlib
 import itertools
 import json
-import threading
+import os
 import time
-from typing import Any
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Literal
 
 import anyio
 import anyio.from_thread
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
+from teller import confidence
 from teller.core.types import HostStep, SessionConfig, ToolCall
 from teller.hosts.loop import WAIT, Steps, drive
+from teller.hosts.web_store import (
+    AUTONOMY,
+    FINAL,
+    RULES_FILE,
+    ApprovalError,
+    Hub,
+    Thread,
+    undo_tool,
+    web_limits,
+)
+from teller.prompts import PROMPTS_DIR
+from teller.tools.catalogue import GIVE, ToolSpec, load_catalogue
 from teller.tools.errors import ErrorCode
-from teller.tools.runtime import CallMeta
+from teller.tools.runtime import CallMeta, idempotency_key
+from teller.tools.schemas import SEARCH_POLICY
 
 UNAVAILABLE_CODES = (ErrorCode.TIMEOUT, ErrorCode.UPSTREAM)
+SEARCH_TOOLS = (SEARCH_POLICY, "KB_search")
+Documents = Callable[[str], dict[str, str] | None]
 
 
 class ChatIn(BaseModel):
     message: str
     thread_id: str | None = None
+    message_id: str | None = None
+    autonomy: Literal["ask_first", "ask_important", "handle_it"] | None = None
+    undo_of: int | None = None
 
 
 class ApprovalIn(BaseModel):
     approve: bool
+    actor: Literal["customer", "operator"] = "customer"
 
 
-class Hub:
-    """Per-thread event logs and pending approvals, in memory (Postgres arrives with M6)."""
+class AutonomyIn(BaseModel):
+    autonomy: Literal["ask_first", "ask_important", "handle_it"]
 
-    def __init__(self) -> None:
-        self.events: dict[str, list[dict[str, Any]]] = {}
-        self.approvals: dict[str, str] = {}  # approval ID -> thread ID
-        self.started: set[str] = set()
-        self.lock = threading.Lock()
 
-    def publish(self, thread_id: str, kind: str, data: dict[str, Any]) -> None:
-        with self.lock:
-            log = self.events.setdefault(thread_id, [])
-            log.append({"seq": len(log), "kind": kind, "data": data})
+class OperatorMessageIn(BaseModel):
+    text: str
 
-    def since(self, thread_id: str, seq: int) -> list[dict[str, Any]]:
-        with self.lock:
-            return list(self.events.get(thread_id, [])[seq:])
+
+def core_autonomy(setting: str) -> str:
+    """The setting as the core's `SessionConfig` takes it: passed through once the core knows the
+    three settings (M6), else "ask" for Ask me first and "act" for the other two."""
+    try:
+        return SessionConfig(thread_id="-", autonomy=setting).autonomy  # type: ignore[arg-type]
+    except ValidationError:
+        return "ask" if setting == "ask_first" else "act"
+
+
+def _tool_names(log: list[dict[str, Any]]) -> dict[str, str]:
+    names = {}
+    for m in log:
+        for c in m.get("tool_calls") or []:
+            names[str(c.get("id"))] = str((c.get("function") or {}).get("name", ""))
+    return names
+
+
+def no_policy_found(log: list[dict[str, Any]]) -> bool:
+    """The latest policy search in this turn found nothing."""
+    names = _tool_names(log)
+    searches = [
+        m
+        for m in log
+        if m.get("role") == "tool" and names.get(str(m.get("tool_call_id"))) in SEARCH_TOOLS
+    ]
+    if not searches:
+        return False
+    return not confidence.parse_hits(str(searches[-1].get("content") or ""))
+
+
+def progress_of(state: dict[str, Any]) -> dict[str, Any] | None:
+    """Plan progress from the core's state (the multi-agent pattern's plan), else None."""
+    plan = state.get("plan")
+    if not isinstance(plan, dict) or not plan.get("steps"):
+        return None
+    steps = [
+        {"intent": str(s.get("intent", "")), "status": str(s.get("status", "pending"))}
+        for s in plan["steps"]
+        if isinstance(s, dict)
+    ]
+    return {
+        "goal": str(plan.get("goal", "")),
+        "steps": steps,
+        "done": sum(1 for s in steps if s["status"] == "done"),
+        "total": len(steps),
+    }
+
+
+def trace_url(trace_id: str) -> str:
+    base = os.environ.get("TELLER_GRAFANA_URL", "http://localhost:3001").rstrip("/")
+    return str(web_limits()["trace_url"]).format(grafana=base, trace_id=trace_id)
 
 
 class WebHandler:
-    """Runs the tools the core allowed. It forwards each call's gate token and customer exactly as
-    the core put them in the payload; it signs nothing itself (decision 113)."""
+    """Answers the core's steps for one thread: runs allowed tools, opens approval rows, publishes
+    replies and escalations."""
 
-    def __init__(self, hub: Hub, config: SessionConfig, runtime: Any, world_id: str) -> None:
-        self.hub, self.config, self.runtime, self.world_id = hub, config, runtime, world_id
+    def __init__(self, app: WebApp, thread: Thread, config: SessionConfig) -> None:
+        self.app, self.thread, self.config = app, thread, config
+        self.hub = app.hub
+
+    def _publish(self, kind: str, data: dict[str, Any]) -> int:
+        return self.hub.publish(self.thread.thread_id, kind, data)
 
     def on_tools(self, step: HostStep) -> Any:
         results = []
@@ -76,10 +161,24 @@ class WebHandler:
             meta = CallMeta(
                 idempotency_key=c.get("idempotency_key"),
                 gate_token=c.get("gate_token"),
-                world_id=self.world_id,
+                world_id=self.app.world_id,
                 customer_id=customer,
             )
-            res = anyio.from_thread.run(self.runtime.execute, call, meta)
+            res = anyio.from_thread.run(self.app.runtime.execute, call, meta)
+            inner = c.get("inner") or {}
+            tool = str(inner.get("tool") or c["tool"])
+            spec = self.app.catalogue.get(tool)
+            writes = spec.is_write if spec is not None else True
+            undo = undo_tool(tool, self.app.rules_file)
+            event: dict[str, Any] = {
+                "call_id": c["id"],
+                "tool": tool,
+                "ok": res.ok,
+                "attempt": res.attempt,
+                "writes": writes,
+                "reversible": bool(res.ok and writes and undo),
+                "undo_tool": undo,
+            }
             if res.ok:
                 content = (
                     res.data
@@ -89,6 +188,13 @@ class WebHandler:
                 results.append({"call_id": c["id"], "content": content, "error": False})
             else:
                 unavailable = res.error.code in UNAVAILABLE_CODES
+                event.update(
+                    {
+                        "code": res.error.code.value,
+                        "unavailable": unavailable,
+                        "outcome_unknown": res.error.code == ErrorCode.TIMEOUT and writes,
+                    }
+                )
                 results.append(
                     {
                         "call_id": c["id"],
@@ -97,30 +203,160 @@ class WebHandler:
                         "unavailable": unavailable,
                     }
                 )
-            self.hub.publish(
-                self.config.thread_id,
-                "tool",
-                {"tool": c["tool"], "ok": res.ok, "attempt": res.attempt},
-            )
+            seq = self._publish("tool", event)
+            with self.thread.lock:
+                self.thread.tool_events[seq] = event
+            if res.ok and c["tool"] == GIVE:
+                self._handover(c["args"])
         return results
 
+    def _handover(self, args: dict[str, Any]) -> None:
+        try:
+            arguments = json.loads(args.get("arguments") or "{}")
+        except (json.JSONDecodeError, TypeError):
+            arguments = {}
+        with self.thread.lock:
+            hid = f"{self.thread.thread_id}-h{len(self.thread.handovers) + 1}"
+            card = {
+                "handover_id": hid,
+                "tool": str(args.get("discoverable_tool_name", "")),
+                "arguments": arguments if isinstance(arguments, dict) else {},
+                "status": "waiting",
+            }
+            self.thread.handovers[hid] = card
+        self._publish("handover", dict(card))
+
     def on_approval(self, step: HostStep) -> Any:
-        with self.hub.lock:
-            for item in step.payload["items"]:
-                self.hub.approvals[item["approval_id"]] = self.config.thread_id
-        self.hub.publish(self.config.thread_id, "approval", step.payload)
+        items = []
+        for item in step.payload["items"]:
+            call = item.get("call") or {}
+            tool = str((call.get("inner") or {}).get("tool") or call.get("tool") or "")
+            reversible = undo_tool(tool, self.app.rules_file) is not None
+            row = self.hub.add_approval(self.thread.thread_id, item, reversible)
+            items.append({**item, **row.view()})
+        with self.thread.lock:
+            self.thread.batch = [i["approval_id"] for i in items]
+        self._publish("approval", {"items": items})
         return WAIT
 
     def on_reply(self, step: HostStep) -> Any:
-        self.hub.publish(self.config.thread_id, "reply", {"text": step.payload["text"]})
+        p = step.payload
+        text = str(p.get("text") or "")
+        state = self.app.state_of(self.thread.thread_id)
+        cites = p.get("citations") or [c.model_dump() for c in confidence.parse_citations(text)]
+        conf = p.get("confidence") or {}
+        if conf.get("level") not in confidence.LEVELS:
+            conf = self.app.score(state) if state is not None else None
+        self._publish(
+            "reply",
+            {
+                "text": text,
+                "citations": cites,
+                "confidence": conf,
+                "progress": p.get("progress") or (progress_of(state) if state else None),
+                "no_policy": no_policy_found(state.get("log") or []) if state else False,
+            },
+        )
         return WAIT
 
     def on_escalate(self, step: HostStep) -> Any:
-        self.hub.publish(self.config.thread_id, "escalate", step.payload)
+        packet = dict(step.payload)
+        with self.thread.lock:
+            self.thread.escalation = {**packet, "at": self.hub.clock()}
+        # The customer sees what happens next; the operator console reads the full packet.
+        self._publish(
+            "escalate",
+            {"message": str(packet.get("message") or ""), "reason": packet.get("reason")},
+        )
         return WAIT
 
 
-DEV_FLAG = "TELLER_DEV_ALLOW_ALL"
+class WebApp:
+    """What the endpoints share: the hub, the core, the runtimes and the providers."""
+
+    def __init__(
+        self,
+        *,
+        session: Steps,
+        runtime: Any,
+        world_id: str,
+        clock: Callable[[], float],
+        calibrator: confidence.Calibrator | None,
+        customer_runtime: Any,
+        open_session: Callable[[str], str] | None,
+        documents: Documents | None,
+        customers: Callable[[], list[dict[str, str]]] | None,
+        operator_key: str | None,
+        rules_file: Path,
+        catalogue: dict[str, ToolSpec],
+    ) -> None:
+        self.session, self.runtime, self.world_id = session, runtime, world_id
+        self.hub = Hub(clock, float(web_limits()["approval_expiry_s"]))
+        self.calibrator = calibrator or confidence.Calibrator.prior(0.5)
+        self.customer_runtime, self.open_session = customer_runtime, open_session
+        self.documents, self.customers = documents, customers
+        self.operator_key, self.rules_file, self.catalogue = operator_key, rules_file, catalogue
+        self.ids = itertools.count(1)
+
+    def state_of(self, thread_id: str) -> dict[str, Any] | None:
+        get = getattr(self.session, "state", None)
+        if get is None:
+            return None
+        try:
+            return dict(get(thread_id))
+        except Exception:  # noqa: BLE001 - a missing state means "not shown", never a failed reply
+            return None
+
+    def score(self, state: dict[str, Any]) -> dict[str, str]:
+        return confidence.score_state(state, self.calibrator)
+
+    def config(self, t: Thread) -> SessionConfig:
+        return SessionConfig(
+            thread_id=t.thread_id,
+            approvals="ask",
+            defenses=True,
+            autonomy=core_autonomy(t.autonomy),  # type: ignore[arg-type]
+        )
+
+    def drive(self, t: Thread, message: str | None, resume: Any) -> HostStep:
+        """Start or resume the core for `t` (the caller holds `t.lock`)."""
+        cfg = self.config(t)
+        handler = WebHandler(self, t, cfg)
+        if not t.started:
+            t.started = True
+            step = drive(self.session, cfg, handler, message=message)
+        else:
+            step = drive(self.session, cfg, handler, resume=resume)
+        t.status = step.kind
+        if step.kind != "approval":
+            t.batch = []
+        return step
+
+    def settle(self, t: Thread) -> HostStep | None:
+        """Resume the core once every approval of the step it waits on is final."""
+        answer = self.hub.batch_answer(t)
+        if answer is None:
+            return None
+        for aid, ok in answer.items():
+            if not ok and self.hub.approvals[aid].status == "expired":
+                self.hub.publish(t.thread_id, "approval_expired", {"approval_id": aid})
+        t.batch = []
+        return self.drive(t, None, answer)
+
+    def sweep(self, only: Thread | None = None) -> None:
+        """Expire overdue approvals and resume each thread whose step is now fully decided. With
+        `only` (whose lock the caller holds), only that thread is resumed, so no two thread locks
+        are ever held at once."""
+        rows = self.hub.expire_due()
+        threads = {r.thread_id for r in rows}
+        if only is not None:
+            if only.thread_id in threads or self.hub.batch_answer(only) is not None:
+                self.settle(only)
+            return
+        for thread_id in sorted(threads):
+            t = self.hub.thread(thread_id)
+            with t.lock:
+                self.settle(t)
 
 
 def create_app(
@@ -128,77 +364,391 @@ def create_app(
     session: Steps | None = None,
     runtime: Any = None,
     world_id: str = "demo",
+    clock: Callable[[], float] = time.time,
+    calibrator: confidence.Calibrator | None = None,
+    customer_runtime: Any = None,
+    open_session: Callable[[str], str] | None = None,
+    documents: Documents | None = None,
+    customers: Callable[[], list[dict[str, str]]] | None = None,
+    operator_key: str | None = None,
+    rules_file: Path = RULES_FILE,
 ) -> FastAPI:
-    """The web host. Without arguments it builds the single agent and a runtime against the bank
-    server named by TELLER_BANK_URL. Until M6's gate exists that wiring would let irreversible
-    writes run unapproved, so it refuses to start unless TELLER_DEV_ALLOW_ALL=1 (M1 review M9)."""
+    """The web host. Without a session and runtime it builds the single agent and runtimes against
+    the bank server named by TELLER_BANK_URL. Until M6's gate exists that wiring would let
+    irreversible writes run unapproved, so it refuses to start unless TELLER_DEV_ALLOW_ALL=1."""
     if session is None or runtime is None:
-        session, runtime = _default_wiring(session, runtime)
+        wired = _default_wiring(session, runtime, world_id)
+        session, runtime = wired["session"], wired["runtime"]
+        customer_runtime = customer_runtime or wired["customer_runtime"]
+        open_session = open_session or wired["open_session"]
+        documents = documents or wired["documents"]
+        customers = customers or wired["customers"]
+        operator_key = operator_key or wired["operator_key"]
+        calibrator = calibrator or confidence.load_default()
+    assert session is not None
+    w = WebApp(
+        session=session,
+        runtime=runtime,
+        world_id=world_id,
+        clock=clock,
+        calibrator=calibrator,
+        customer_runtime=customer_runtime,
+        open_session=open_session,
+        documents=documents,
+        customers=customers,
+        operator_key=operator_key,
+        rules_file=rules_file,
+        catalogue=load_catalogue(),
+    )
+    hub = w.hub
     app = FastAPI(title="Teller")
-    hub = Hub()
-    ids = itertools.count(1)
-    threads_lock = threading.Lock()
+    app.state.web = w
 
-    def config(thread_id: str) -> SessionConfig:
-        return SessionConfig(thread_id=thread_id, approvals="ask", defenses=True)
+    def operator(x_operator_key: str | None = Header(default=None)) -> None:
+        if w.operator_key is None:
+            return
+        if not x_operator_key or not hmac.compare_digest(x_operator_key, w.operator_key):
+            raise HTTPException(status_code=401, detail="operator key required")
 
-    def run(thread_id: str, message: str | None, resume: Any, is_start: bool) -> HostStep:
-        cfg = config(thread_id)
-        handler = WebHandler(hub, cfg, runtime, world_id)
-        if is_start:
-            return drive(session, cfg, handler, message=message)
-        return drive(session, cfg, handler, resume=resume)
+    def known(thread_id: str) -> Thread:
+        with hub.lock:
+            t = hub.threads.get(thread_id)
+        if t is None:
+            raise HTTPException(status_code=404, detail="no such conversation")
+        return t
+
+    def answer(t: Thread, step: HostStep | None) -> dict[str, Any]:
+        return {"thread_id": t.thread_id, "status": step.kind if step else t.status}
+
+    # -- customer ---------------------------------------------------------------------------------
+
+    @app.get("/healthz")
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok"}
 
     @app.post("/chat")
     async def chat(body: ChatIn) -> dict[str, Any]:
-        with threads_lock:
-            thread_id = body.thread_id or f"web-{next(ids)}"
-            is_start = thread_id not in hub.started
-            hub.started.add(thread_id)
-        hub.publish(thread_id, "customer", {"text": body.message})
-        step = await run_in_threadpool(run, thread_id, body.message, body.message, is_start)
-        return {"thread_id": thread_id, "status": step.kind}
+        thread_id = body.thread_id or f"web-{next(w.ids)}"
+        t = hub.thread(thread_id)
+
+        def work() -> dict[str, Any]:
+            with t.lock:
+                if body.message_id and body.message_id in t.messages:
+                    return {**t.messages[body.message_id], "duplicate": True}
+                if not t.taken_over:
+                    w.sweep(only=t)
+                if not t.taken_over and t.waiting_on_approval(hub.approvals):
+                    raise HTTPException(
+                        status_code=409,
+                        detail="approval_pending: answer the waiting request before writing again",
+                    )
+                if body.undo_of is not None:
+                    ev = t.tool_events.get(body.undo_of)
+                    if ev is None or not ev.get("reversible"):
+                        raise HTTPException(
+                            status_code=409, detail="that action can't be undone from here"
+                        )
+                if body.autonomy and body.autonomy != t.autonomy:
+                    t.autonomy = body.autonomy
+                    hub.publish(thread_id, "autonomy", {"autonomy": t.autonomy})
+                event: dict[str, Any] = {"text": body.message}
+                if body.message_id:
+                    event["message_id"] = body.message_id
+                if body.undo_of is not None:
+                    event["undo_of"] = body.undo_of
+                hub.publish(thread_id, "customer", event)
+                if t.taken_over:
+                    out = {"thread_id": thread_id, "status": "operator"}
+                else:
+                    out = answer(t, w.drive(t, body.message, body.message))
+                if body.message_id:
+                    t.messages[body.message_id] = out
+                return out
+
+        return await run_in_threadpool(work)
 
     @app.post("/approvals/{approval_id}")
-    async def approvals(approval_id: str, body: ApprovalIn) -> dict[str, Any]:
+    async def approvals(
+        approval_id: str, body: ApprovalIn, x_operator_key: str | None = Header(default=None)
+    ) -> dict[str, Any]:
+        if body.actor == "operator":
+            operator(x_operator_key)
         with hub.lock:
-            thread_id = hub.approvals.pop(approval_id, None)
-        if thread_id is None:
-            raise HTTPException(status_code=404, detail="no pending approval with that ID")
-        step = await run_in_threadpool(run, thread_id, None, {approval_id: body.approve}, False)
-        return {"thread_id": thread_id, "status": step.kind}
+            row = hub.approvals.get(approval_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="no approval request with that ID")
+        t = hub.thread(row.thread_id)
+
+        def work() -> dict[str, Any]:
+            with t.lock:
+                try:
+                    status = row.decide(body.actor, body.approve, hub.clock())
+                except ApprovalError as e:
+                    if e.code == "expired":
+                        w.settle(t)
+                        raise HTTPException(status_code=410, detail=f"expired: {e}") from e
+                    raise HTTPException(status_code=409, detail=f"{e.code}: {e}") from e
+                hub.publish(t.thread_id, "approval_update", row.view())
+                step = w.settle(t)
+                return {**answer(t, step), "approval": status}
+
+        return await run_in_threadpool(work)
+
+    @app.post("/threads/{thread_id}/autonomy")
+    async def autonomy(thread_id: str, body: AutonomyIn) -> dict[str, Any]:
+        t = hub.thread(thread_id)
+        with t.lock:
+            t.autonomy = body.autonomy
+        hub.publish(thread_id, "autonomy", {"autonomy": body.autonomy})
+        return {"thread_id": thread_id, "autonomy": body.autonomy}
+
+    @app.get("/threads/{thread_id}")
+    async def thread_view(thread_id: str) -> dict[str, Any]:
+        t = known(thread_id)
+        return {
+            "thread_id": thread_id,
+            "status": t.status,
+            "autonomy": t.autonomy,
+            "taken_over": t.taken_over,
+            "autonomy_options": list(AUTONOMY),
+        }
+
+    @app.post("/handover/{handover_id}")
+    async def handover(handover_id: str) -> dict[str, Any]:
+        thread_id = handover_id.rsplit("-h", 1)[0]
+        t = known(thread_id)
+
+        def work() -> dict[str, Any]:
+            with t.lock:
+                card = t.handovers.get(handover_id)
+                if card is None:
+                    raise HTTPException(status_code=404, detail="no such hand-over")
+                if card["status"] != "waiting":
+                    raise HTTPException(status_code=409, detail=f"already {card['status']}")
+                state = w.state_of(thread_id) or {}
+                customer = state.get("customer_id")
+                if not customer:
+                    raise HTTPException(
+                        status_code=409, detail="verify your identity in the chat first"
+                    )
+                if w.customer_runtime is None or w.open_session is None:
+                    raise HTTPException(status_code=503, detail="the customer path is not set up")
+                card["status"] = "running"
+                call = ToolCall.make(handover_id, card["tool"], card["arguments"], customer)
+                meta = CallMeta(
+                    idempotency_key=idempotency_key(thread_id, "handover", call.call_hash, 0),
+                    gate_token=None,
+                    world_id=w.world_id,
+                    customer_id=customer,
+                    customer_session=w.open_session(str(customer)),
+                )
+                res = anyio.from_thread.run(w.customer_runtime.execute, call, meta)
+                card["status"] = "done" if res.ok else "failed"
+                done = {"handover_id": handover_id, "tool": card["tool"], "ok": res.ok}
+                if not res.ok:
+                    done["code"] = res.error.code.value
+                hub.publish(thread_id, "handover_done", done)
+                said = f"I ran {card['tool']}." + (
+                    " It worked." if res.ok else f" It failed ({res.error.code.value})."
+                )
+                hub.publish(thread_id, "customer", {"text": said})
+                if t.taken_over or t.waiting_on_approval(hub.approvals):
+                    return {"thread_id": thread_id, "status": t.status, "ok": res.ok}
+                return {**answer(t, w.drive(t, said, said)), "ok": res.ok}
+
+        return await run_in_threadpool(work)
+
+    @app.get("/policy/{doc_id}")
+    async def policy(doc_id: str) -> dict[str, Any]:
+        if w.documents is None:
+            raise HTTPException(status_code=503, detail="policy documents are not available")
+        doc = await run_in_threadpool(w.documents, doc_id)
+        if doc is None:
+            raise HTTPException(status_code=404, detail="no such policy document")
+        return {"doc_id": doc_id, **doc}
+
+    @app.get("/demo/customers")
+    async def demo_customers() -> list[dict[str, str]]:
+        return w.customers() if w.customers else []
 
     @app.get("/events/{thread_id}")
-    async def events(thread_id: str, wait: float = 0.0, after: int = 0) -> StreamingResponse:
+    async def events(
+        thread_id: str,
+        request: Request,
+        wait: float = 0.0,
+        after: int = 0,
+    ) -> StreamingResponse:
+        last = request.headers.get("last-event-id")
+        if last is not None and last.strip().lstrip("-").isdigit():
+            after = max(after, int(last) + 1)
+        limit = float(web_limits()["events_wait_max_s"])
+
         async def stream() -> Any:
-            seq, deadline = after, time.monotonic() + max(0.0, min(wait, 300.0))
+            seq, deadline = after, time.monotonic() + max(0.0, min(wait, limit))
             while True:
                 for ev in hub.since(thread_id, seq):
                     seq = ev["seq"] + 1
                     data = json.dumps(ev["data"], ensure_ascii=False)
                     yield f"id: {ev['seq']}\nevent: {ev['kind']}\ndata: {data}\n\n"
-                if time.monotonic() >= deadline:
+                if time.monotonic() >= deadline or await request.is_disconnected():
                     return
                 await asyncio.sleep(0.2)
 
-        return StreamingResponse(stream(), media_type="text/event-stream")
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    # -- operator ---------------------------------------------------------------------------------
+
+    @app.get("/operator/queue", dependencies=[Depends(operator)])
+    async def queue() -> dict[str, Any]:
+        await run_in_threadpool(w.sweep)
+        with hub.lock:
+            rows = [r.view() for r in hub.approvals.values() if r.status not in FINAL]
+            threads = list(hub.threads.values())
+        escalations = [
+            {
+                "thread_id": t.thread_id,
+                "reason": t.escalation.get("reason"),
+                "summary": t.escalation.get("summary"),
+                "at": t.escalation.get("at"),
+                "taken_over": t.taken_over,
+            }
+            for t in threads
+            if t.escalation is not None
+        ]
+        return {
+            "approvals": sorted(rows, key=lambda r: r["requested_at"]),
+            "escalations": escalations,
+            "threads": [
+                {
+                    "thread_id": t.thread_id,
+                    "status": t.status,
+                    "taken_over": t.taken_over,
+                    "autonomy": t.autonomy,
+                    "updated_at": t.updated_at,
+                }
+                for t in sorted(threads, key=lambda t: -t.updated_at)
+            ],
+        }
+
+    @app.get("/operator/threads/{thread_id}", dependencies=[Depends(operator)])
+    async def operator_thread(thread_id: str) -> dict[str, Any]:
+        t = known(thread_id)
+        state = w.state_of(thread_id) or {}
+        with hub.lock:
+            rows = [r.view() for r in hub.approvals.values() if r.thread_id == thread_id]
+        trace_id = str((t.escalation or {}).get("trace_id") or thread_id)
+        return {
+            "thread_id": thread_id,
+            "status": t.status,
+            "autonomy": t.autonomy,
+            "taken_over": t.taken_over,
+            "customer_id": state.get("customer_id"),
+            "escalation": t.escalation,
+            "approvals": rows,
+            "events": hub.since(thread_id, 0),
+            "trace_id": trace_id,
+            "trace_url": trace_url(trace_id),
+        }
+
+    @app.post("/operator/threads/{thread_id}/takeover", dependencies=[Depends(operator)])
+    async def takeover(thread_id: str) -> dict[str, Any]:
+        t = known(thread_id)
+        with t.lock:
+            t.taken_over = True
+        hub.publish(thread_id, "takeover", {})
+        return {"thread_id": thread_id, "taken_over": True}
+
+    @app.post("/operator/threads/{thread_id}/message", dependencies=[Depends(operator)])
+    async def operator_message(thread_id: str, body: OperatorMessageIn) -> dict[str, Any]:
+        t = known(thread_id)
+        if not t.taken_over:
+            raise HTTPException(status_code=409, detail="take over the conversation first")
+        hub.publish(thread_id, "operator", {"text": body.text})
+        return {"thread_id": thread_id, "sent": True}
+
+    @app.post("/operator/threads/{thread_id}/handback", dependencies=[Depends(operator)])
+    async def handback(thread_id: str) -> dict[str, Any]:
+        t = known(thread_id)
+        with t.lock:
+            t.taken_over = False
+            t.escalation = None
+        hub.publish(thread_id, "handback", {})
+        return {"thread_id": thread_id, "taken_over": False}
+
+    @app.get("/operator/documents", dependencies=[Depends(operator)])
+    async def operator_documents() -> dict[str, Any]:
+        manifest = _manifest()
+        docs = getattr(manifest, "documents", None)
+        rows = docs() if callable(docs) else (docs or [])
+        return {"documents": [d if isinstance(d, dict) else dict(d) for d in rows]}
+
+    @app.post("/operator/documents/{doc_id}/review", dependencies=[Depends(operator)])
+    async def review(doc_id: str) -> dict[str, Any]:
+        manifest = _manifest()
+        manifest.mark_reviewed(doc_id, "operator")
+        return {"doc_id": doc_id, "reviewed": True}
+
+    @app.get("/operator/prompts", dependencies=[Depends(operator)])
+    async def prompts() -> dict[str, Any]:
+        return {"versions": prompt_versions(PROMPTS_DIR)}
 
     return app
 
 
-def _default_wiring(session: Any, runtime: Any) -> tuple[Any, Any]:
-    import os
+def _manifest() -> Any:
+    """M4's knowledge manifest; until it exists, document review answers 503."""
+    try:
+        manifest_cls: Any = importlib.import_module("teller.knowledge.manifest").Manifest
+    except (ImportError, AttributeError) as e:
+        raise HTTPException(
+            status_code=503, detail="document review needs the knowledge manifest (M4)"
+        ) from e
+    load = getattr(manifest_cls, "load", None)
+    return load() if callable(load) else manifest_cls()
 
+
+def prompt_versions(root: Path) -> list[dict[str, Any]]:
+    """Each prompt folder: its version, files, a hash of its contents and its manifest if any."""
+    out = []
+    for folder in sorted(p for p in root.iterdir() if p.is_dir() and p.name.startswith("v")):
+        h = hashlib.sha256()
+        files = sorted(f for f in folder.iterdir() if f.is_file())
+        for f in files:
+            h.update(f.name.encode() + b"\0" + f.read_bytes() + b"\0")
+        manifest: dict[str, Any] = {}
+        if (folder / "manifest.json").is_file():
+            manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        out.append(
+            {
+                "version": folder.name,
+                "files": [f.name for f in files],
+                "hash": h.hexdigest()[:16],
+                "parent": manifest.get("parent"),
+                "reason": manifest.get("reason"),
+                "stage": manifest.get("stage"),
+            }
+        )
+    return out
+
+
+DEV_FLAG = "TELLER_DEV_ALLOW_ALL"
+
+
+def _default_wiring(session: Any, runtime: Any, world: str) -> dict[str, Any]:  # pragma: no cover
     if os.environ.get(DEV_FLAG) != "1":
         raise RuntimeError(
             f"the web host's default wiring uses the M1 allow-all gate, which would run "
             f"irreversible writes without approval; set {DEV_FLAG}=1 for development only"
         )
-    from teller.baselines.single import single_agent_session  # pragma: no cover
-    from teller.gate.token import sign_token
+    from teller.baselines.single import single_agent_session
+    from teller.gate.token import sign_session, sign_token
     from teller.tools.runtime import PerCallMcpTransport, ToolRuntime
 
-    world = os.environ.get("TELLER_WORLD", "demo")
+    world = os.environ.get("TELLER_WORLD", world)
     path = os.environ.get("TELLER_GATE_KEY_FILE", "/run/teller-secrets/gate_hmac_key")
     with open(path, encoding="utf-8") as fh:
         key = fh.read().strip().encode()
@@ -208,7 +758,44 @@ def _default_wiring(session: Any, runtime: Any) -> tuple[Any, Any]:
 
     if session is None:
         session = single_agent_session(os.environ.get("TELLER_POLICY", ""), signer=signer)
+    base = os.environ.get("TELLER_BANK_URL", "http://mcp-bank:8080").rstrip("/")
     if runtime is None:
-        url = os.environ.get("TELLER_BANK_URL", "http://mcp-bank:8080").rstrip("/") + "/mcp/"
-        runtime = ToolRuntime(PerCallMcpTransport(url))
-    return session, runtime
+        runtime = ToolRuntime(PerCallMcpTransport(base + "/mcp/"))
+    op_path = os.environ.get("TELLER_OPERATOR_KEY_FILE", "/run/teller-secrets/operator_password")
+    op_key = Path(op_path).read_text(encoding="utf-8").strip() if Path(op_path).is_file() else None
+    return {
+        "session": session,
+        "runtime": runtime,
+        "customer_runtime": ToolRuntime(PerCallMcpTransport(base + "/customer/mcp/")),
+        "open_session": lambda user_id: sign_session(key, world, user_id),
+        "documents": _tau_document,
+        "customers": _tau_customers,
+        "operator_key": op_key,
+    }
+
+
+def _tau_document(doc_id: str) -> dict[str, str] | None:  # pragma: no cover - needs the benchmark
+    from tau2.domains.banking_knowledge.environment import get_knowledge_base
+    from tau2.domains.banking_knowledge.retrieval import create_bm25_retrieval_pipeline
+
+    pipeline = create_bm25_retrieval_pipeline(get_knowledge_base(), top_k=1)
+    content = pipeline.get_document_content(doc_id)
+    if content is None:
+        return None
+    return {"title": pipeline.get_document_title(doc_id) or doc_id, "content": content}
+
+
+def _tau_customers() -> list[dict[str, str]]:  # pragma: no cover - needs the benchmark
+    """The demo login's list: seeded customers' names and IDs (identity is still verified in the
+    chat)."""
+    from tau2.domains.banking_knowledge.environment import get_db
+
+    db = get_db().model_dump()
+    users = next((v for k, v in db.items() if "user" in k.lower() and isinstance(v, dict)), {})
+    out = []
+    for uid, u in list(users.items())[:12]:
+        name = u.get("name") if isinstance(u, dict) else None
+        if isinstance(name, dict):
+            name = " ".join(str(v) for v in name.values())
+        out.append({"user_id": str(uid), "name": str(name or uid)})
+    return out

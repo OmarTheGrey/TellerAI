@@ -87,7 +87,7 @@ listed in `build/parallel/M9-report.md`.
 
 ### Task 1 and 2, host side: operator endpoints and failure handling in `hosts/web.py`
 
-- [ ] Failing tests `tests/hosts/test_web_operator.py`: duplicate message ID drives the core once;
+- [x] Failing tests `tests/hosts/test_web_operator.py`: duplicate message ID drives the core once;
       chat while an approval waits is refused, not fed to the approval; customer confirmation then
       operator approval; an expired approval returns 410, publishes `approval_expired` and the call
       doesn't run; a second decision is refused; operator key required when configured; take over
@@ -96,7 +96,7 @@ listed in `build/parallel/M9-report.md`.
       a handed-over tool appears as a `handover` event and runs on the customer path with a session;
       `Last-Event-ID` resumes the stream; queue, thread, prompt versions; document review answers 503
       until M4's manifest exists.
-- [ ] Implement, `make check`, commit.
+- [x] Implement, `make check`, commit.
 
 ### Task 1 and 2, web side: `web/`
 

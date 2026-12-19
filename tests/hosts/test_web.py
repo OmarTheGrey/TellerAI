@@ -83,6 +83,10 @@ def test_approval_endpoint_continues_the_conversation() -> None:
     import json
 
     aid = json.loads(approval)["items"][0]["approval_id"]
-    assert client.post(f"/approvals/{aid}", json={"approve": True}).json()["status"] == "reply"
+    # Irreversible (rules.yaml names no undo): the customer confirms, then the operator approves.
+    assert client.post(f"/approvals/{aid}", json={"approve": True}).json()["status"] == "approval"
+    assert rt.calls == []
+    done = client.post(f"/approvals/{aid}", json={"approve": True, "actor": "operator"})
+    assert done.json()["status"] == "reply"
     assert rt.calls[0][0].tool == "change_user_email"
-    assert client.post(f"/approvals/{aid}", json={"approve": True}).status_code == 404
+    assert client.post(f"/approvals/{aid}", json={"approve": True}).status_code == 409
