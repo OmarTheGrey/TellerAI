@@ -173,3 +173,7 @@ ci-release: ; bash scripts/supervisor/ci_row.sh release
 test-db: dev-image
 	@trap 'docker compose rm -sfv pg-test > /dev/null 2>&1 || true' EXIT; \
 	docker compose run --rm -T dev-db uv run pytest -q $(or $(T),tests/gate/test_approvals.py tests/gate/test_audit.py)
+
+# M6: one scripted conversation into an escalation; prints the operator packet (no model call).
+.PHONY: escalate
+escalate: dev-image ; $(DEV) uv run python scripts/escalate.py "$(REASON)"

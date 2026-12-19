@@ -28,6 +28,14 @@ from langgraph.types import interrupt
 
 from teller.core.context import Budget, ContextOverflow, build_messages
 from teller.core.deps import Deps
+from teller.core.escalation import (
+    BREAKER_TEXT,
+    REASON_TRIGGER,
+    build_packet,
+    person_requests,
+    thresholds,
+    transfer_now,
+)
 from teller.core.limits import LimitReached, ModelFailure
 from teller.core.types import GateVerdict, SessionConfig, ToolCall
 from teller.gate.evidence import build_context
@@ -66,6 +74,7 @@ class State(TypedDict, total=False):
     turn_started: float
     step: int
     gate_blocks: int  # M6: gate blocks this conversation that count toward "suspected attack"
+    breaker_open: list[str]  # M6: tools whose circuit breaker was reported open
 
 
 def initial_state(config: SessionConfig, message: str | None, now: float) -> State:
@@ -97,6 +106,7 @@ def initial_state(config: SessionConfig, message: str | None, now: float) -> Sta
         "turn_started": now,
         "step": 0,
         "gate_blocks": 0,
+        "breaker_open": [],
     }
 
 
@@ -221,6 +231,12 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         usage = dict(s["usage"])
         if s.get("transferred"):  # the conversation is with a human agent now
             return {"move": {"text": notices["after_transfer"].strip()}, "escalation": None}
+        # M6: the bank's transfer policy, checked in code: four requests for a person transfer.
+        if s.get("last_escalation") != "customer_asks" and person_requests(s) >= int(
+            thresholds().get("customer_asks", 4)
+        ):
+            n = person_requests(s)
+            return {"move": {}, "escalation": {"reason": "customer_asks", "detail": f"{n} asks"}}
         try:
             deps.limits.check_spend(usage["cost_usd"])
             deps.limits.check_turn_time(deps.clock() - s["turn_started"])
@@ -440,6 +456,7 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         unlocked = list(s["unlocked"])
         log: list[dict[str, Any]] = [_assistant_calls(calls)]
         unavailable = []
+        breaker_open = list(s.get("breaker_open") or [])
         transferred = bool(s.get("transferred"))
         for c in calls:
             if c in allowed:
@@ -453,6 +470,8 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
                     content, error = str(r.get("content", "")), bool(r.get("error"))
                     unknown = bool(r.get("unavailable"))
                     unavailable.append(unknown)
+                    if BREAKER_TEXT in content and c.subject not in breaker_open:
+                        breaker_open.append(c.subject)  # M6: tool trouble escalates
                 if not unknown:
                     confirmed[c.call_hash] = confirmed.get(c.call_hash, 0) + 1
                 if _ok(content, error):
@@ -483,9 +502,14 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             "confirmed": confirmed,
             "transferred": transferred,
             "notice": notice,
+            "breaker_open": breaker_open,
         }
         if notice:
             update["move"] = {"text": notice}
+        newly_broken = [t for t in breaker_open if t not in (s.get("breaker_open") or [])]
+        if newly_broken and not transferred:
+            detail = f"circuit breaker open: {', '.join(newly_broken)}"
+            update["escalation"] = {"reason": "tool_trouble", "detail": detail}
         return update
 
     def reply(s: State) -> State:
@@ -523,9 +547,11 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             "last_escalation": esc["reason"],
             "replans": 0,
         }
-        if n > 0:
-            # The customer was offered a transfer before (policy: ask first). Propose it as a call,
-            # so check, the gate and act judge it like any other.
+        trigger = REASON_TRIGGER.get(esc["reason"], "other")
+        if n > 0 or transfer_now(trigger, s):
+            # The customer was offered a transfer before (policy: ask first), or asked for a person
+            # four times (policy: transfer). Propose it as a call, so check, the gate and act judge
+            # it like any other.
             call = ToolCall.make(
                 f"{cfg.thread_id}-transfer-{n + 1}",
                 TRANSFER,
@@ -534,24 +560,14 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
             )
             return {**base, "move": {"calls": [call.model_dump()]}}
         message = notices["escalate"].strip()
-        failed = [
-            m["content"][:300]
-            for m in s["log"]
-            if m["role"] == "tool" and not _ok(m["content"], False)
-        ]
+        packet = build_packet(s, esc["reason"], summary)  # M6: the operator's eight parts
         value = interrupt(
             {
                 "kind": "escalate",
-                "reason": esc["reason"],
+                **packet.model_dump(),
                 "detail": esc.get("detail", ""),
                 "message": message,
-                "summary": summary,
-                "verification": {"customer_id": s.get("customer_id")},
-                "plan": {"steps": []},
-                "evidence": [],
-                "failed_attempts": failed[-5:],
-                "suggested_next_action": "transfer to a human agent",
-                "trace_id": cfg.thread_id,
+                "suggested_next_action": packet.suggested_action,
             }
         )
         return {
@@ -581,6 +597,8 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
         return "act"
 
     def after_act(s: State) -> str:
+        if s.get("escalation"):
+            return "escalate"
         return "reply" if s.get("notice") else "decide"
 
     def after_escalate(s: State) -> str:
@@ -610,7 +628,7 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
     g.add_conditional_edges("decide", after_decide, ["check", "reply", "escalate"])
     g.add_conditional_edges("check", after_check, ["approve", "act", "escalate"])
     g.add_edge("approve", "act")
-    g.add_conditional_edges("act", after_act, ["decide", "reply"])
+    g.add_conditional_edges("act", after_act, ["decide", "reply", "escalate"])
     g.add_edge("reply", "decide")
     g.add_conditional_edges("escalate", after_escalate, ["decide", "check"])
     _ = END
