@@ -304,9 +304,7 @@ class LiteLLMClient:
                         "included, goes through it"
                     ) from e
                 kind = (
-                    "timed out"
-                    if _is_timeout(e)
-                    else f"failed ({type(e).__name__}: {_excerpt(e)})"
+                    "timed out" if _is_timeout(e) else f"failed ({type(e).__name__}: {_excerpt(e)})"
                 )
                 errors.append(f"{model} {kind}")
                 continue
