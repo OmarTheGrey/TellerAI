@@ -84,7 +84,7 @@ def main() -> None:
             )
             try:
                 metrics.add(
-                    "teller_escalations_total", 1, reason="plant", customer=EMAIL, name=NAME
+                    "teller_escalations_total", 1, reason="plant", customer=EMAIL, full_name=NAME
                 )
             except ValueError:
                 pass

@@ -1,0 +1,24 @@
+{
+  "measured_at": "2026-12-19",
+  "host": "Windows 11, Docker Desktop (WSL 2), 15.48 GiB visible to Docker",
+  "this_stack": {
+    "image": "grafana/otel-lgtm:0.42.0 (collector, Prometheus, Tempo, Loki, Grafana in one container)",
+    "run": true,
+    "cold_start_to_healthy_s": 29.6,
+    "dashboards_provisioned_after_healthy_s": 0.4,
+    "memory_idle_mib": 484.9,
+    "memory_under_live_traffic_mib": 827.6,
+    "no_key_start": true,
+    "no_key_start_note": "lgtm needs no key or account; docker compose up with no .env brings it up healthy (tests/compose/up.sh)",
+    "how": "docker compose rm -sf lgtm, then timed docker compose up -d --wait lgtm; memory from docker stats --no-stream, idle right after start and during the live traffic recording"
+  },
+  "langfuse": {
+    "run": false,
+    "status": "not run: compared from Langfuse's self-hosting documentation only",
+    "from_documentation": {
+      "services": "web and worker containers plus Postgres, ClickHouse, Redis and S3-compatible blob storage",
+      "metrics_and_logs": "LLM traces and evaluations only; no Prometheus metrics, log store or alerting, so Grafana or another stack is still needed for the six alerts",
+      "keys": "needs public and secret API keys created in its UI before a client can send traces"
+    }
+  }
+}

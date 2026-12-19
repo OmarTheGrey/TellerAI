@@ -48,10 +48,11 @@ def firing(title: str) -> dict[str, Any] | None:
 
 
 def screenshot(title: str, path: Path) -> None:
-    url = f"{GRAFANA}/alerting/list?search={urllib.parse.quote(title)}&view=list"
+    """Grafana's alert list filtered to the rule, by Playwright (scripts/grafana_shot.js)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["playwright", "screenshot", "--viewport-size=1400,900",
-                    "--wait-for-timeout=6000", url, str(path)], check=True, timeout=180)  # fmt: skip
+    query = f"/alerting/list?view=list&search={urllib.parse.quote(title)}"
+    subprocess.run(["node", str(ROOT / "scripts" / "grafana_shot.js"), query, str(path), "12000"],
+                   check=True, timeout=240)  # fmt: skip
 
 
 def trace_id(traceql: str, start: int, end: int) -> str:

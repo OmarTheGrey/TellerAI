@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import sys
 import threading
@@ -54,6 +55,7 @@ FAULTS = yaml.safe_load((ROOT / "simulator" / "faults.yaml").read_text(encoding=
 SEP = "::"
 _specs: dict[str, SessionSpec] = {}
 _lock = threading.Lock()
+log = logging.getLogger("teller.simulator")
 
 
 class SessionState:
@@ -438,6 +440,9 @@ def run_sessions(
                 if budget is not None:
                     budget.record(sum(float(r.get("cost_usd") or 0) for r in rows), len(rows))
                     rec.save()
+                for r in rows:
+                    log.info("session %s %s outcome=%s fault=%s trace_id=%s", r["session_id"], r["model_mode"],
+                             r.get("outcome"), r.get("fault") or "none", (r.get("trace_ids") or [""])[0])  # fmt: skip
                 history += rows
                 rep = drift.drift_report(reference, _features(history))
                 if rep.enough_data:

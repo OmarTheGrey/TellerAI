@@ -167,6 +167,9 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    # Grafana loads its plugins from its root URL, so it must be the address people browse to.
+    environment:
+      GF_SERVER_ROOT_URL: http://localhost:${GRAFANA_PORT:-3001}/
     # Dashboards, alert rules and the improve-hook contact point, provisioned from files
     # (make grafana-gen). ALERT_PROFILE=demo mounts the rules with shorter windows.
     volumes:
