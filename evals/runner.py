@@ -62,6 +62,9 @@ class ExperimentSpec:
     max_steps: int = MAX_STEPS
     seed: int = SEED
     est_usd_per_conversation: float | None = None
+    # Who answers search_policy in the benchmark host (M4): one of the four retrievers, or
+    # `kb_search` (the benchmark's KB_search, as before M4). Empty: Settings.retriever.
+    retriever: str = ""
 
 
 def current_commit() -> str:
@@ -272,8 +275,9 @@ def user_sim(settings: Any) -> tuple[str, dict[str, Any]]:
     return model, user_sim_args(settings)
 
 
-def install_agents(settings: Any) -> None:
-    """Register the benchmark agents with recording gates (their verdicts go to run records)."""
+def install_agents(settings: Any, retriever: str | None = None) -> None:
+    """Register the benchmark agents with recording gates (their verdicts go to run records), and
+    choose who answers search_policy (`retriever`, else Settings.retriever)."""
     from teller.baselines.single import single_agent_session
     from teller.baselines.workflow import WorkflowAgent
     from teller.gate.policy import AllowAllGate, RecordingGate
@@ -295,6 +299,7 @@ def install_agents(settings: Any) -> None:
             limits=settings.limits,
         ),  # fmt: skip
     )
+    tau.set_retriever(retriever or str(getattr(settings, "retriever", "") or tau.KB_SEARCH))
     tau.register()
 
 
@@ -318,7 +323,10 @@ def tau_converse(spec: ExperimentSpec, settings: Any = None) -> Converse:
         entry = {"input_cost_per_token": pin, "output_cost_per_token": pout,
                  "litellm_provider": "openrouter", "mode": "chat"}  # fmt: skip
         litellm.register_model({m: entry, m.removeprefix("openrouter/"): entry})
-    install_agents(settings)
+    from teller.knowledge.search import retriever_from_profile
+
+    spec.retriever = retriever_from_profile(spec.retriever or str(settings.retriever))
+    install_agents(settings, spec.retriever)
     user_model, user_args = user_sim(settings)
     spec.models = spec.models or {"agent": agent_model, "user_sim": settings.model_for("user_sim")}
 

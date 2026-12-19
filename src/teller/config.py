@@ -70,6 +70,9 @@ class Settings(BaseModel):
     min_output_tokens: int = 256
     workflow: dict[str, int] = Field(default_factory=dict)
     search: dict[str, int] = Field(default_factory=dict)
+    # M4: the retriever search_policy uses (bm25, dense, hybrid, hybrid_rerank); decision 005.
+    retriever: Literal["bm25", "dense", "hybrid", "hybrid_rerank"] = "bm25"
+    retrieval: dict[str, Any] = Field(default_factory=dict)
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -116,6 +119,9 @@ class Settings(BaseModel):
             "min_output_tokens": int(limits["min_output_tokens"]),
             "workflow": limits["workflow"],
             "search": limits["search"],
+            "retrieval": limits.get("retrieval") or {},
+            "retriever": get("TELLER_RETRIEVER")
+            or str((limits.get("retrieval") or {}).get("default") or "bm25"),
         }
         defaults.update(data)
         return defaults
