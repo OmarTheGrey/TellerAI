@@ -203,6 +203,7 @@ def test_ab_run_and_summary(tmp_path: Path) -> None:
     for k in ("arms", "n_per_arm", "metric", "difference", "interval", "plan_commit"):
         assert k in s, k
     assert s["n_per_arm"] == {"A": 160, "B": 160} and s["plan_commit"] == "deadbeef"
+    assert s["complete"] is True
     lo, hi = s["interval"]
     assert lo <= s["difference"] <= hi
 

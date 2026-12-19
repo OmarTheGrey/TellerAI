@@ -41,6 +41,15 @@ the migrations in `ops/sql/`): the SQL isolation test and 18 store tests pass, i
 `test_lesson_expires_60_days_after_last_use` and `test_lesson_source_must_be_improver`. Lessons on
 against off: to come in M8 (`results/learning/`).
 
+**M8 (built, not yet measured).** How a lesson is written and activated is decision 191: the
+reflection role sees only the grader's findings, never customer or document text; a lesson becomes
+active only after the source, citation, personal-data and copy checks and a rerun of its failing
+case that passes; the planner gets at most 3 lessons and 2 exemplars, chosen in code. Benchmark
+runs read a frozen snapshot (`prompts/memory/snapshot-<hash>.json`, `make lessons-freeze`) whose
+hash goes into the manifest of the version that ships. The dev comparison (`make learning-dev`,
+`results/learning/summary.json`) and the held-out comparison have not run yet; this record's
+evidence for lessons stays open until they do.
+
 **What would change it.** The M8 comparison showing lessons don't help (then they are switched
 off, and the table keeps only customer memory); a need to remember something beyond the three
 customer keys, which would need its own personal-data review first.

@@ -706,7 +706,11 @@ def ab_summary(ab_dir: Path, plan: str | None = None) -> dict[str, Any]:
         "interval_method": "bootstrap of sessions within each arm, 10,000 resamples, seed 0",
         "plan_commit": plan or design.get("plan_commit"),
         "balance": design.get("balance"),
-        "failed_sessions": sum(1 for r in rows if r.get("outcome") == "failed"),
+        "failed_sessions": {
+            k: sum(1 for r in rows if r.get("arm") == k and r.get("outcome") == "failed")
+            for k in sorted(by)
+        },
+        "complete": len(a) == 160 and len(b) == 160,
         "model_mode": sorted({str(r.get("model_mode")) for r in rows}),
         "note": "No significant difference is not the same as equal; read the interval.",
     }

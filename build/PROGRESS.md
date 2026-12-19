@@ -240,3 +240,37 @@ what is left for the orchestrator.
 - Benchmark host answers `search_policy`; bank server uses `Settings.retriever`; pre-M4 profiles keep KB_search.
 
 ### [ ] Task 8: Re-record ci12, CI evidence (paid or remote: orchestrator)
+
+## M8 Learning and release (plans/09-m8-learning-release.md), parallel build on build/par-m8
+
+Built in a parallel worktree without M7, subagents or paid calls; `build/parallel/M8-report.md`
+lists what is left for the orchestrator. Decisions 190 to 195.
+
+### [x] Task 4: Prompt registry
+- `src/teller/improve/registry.py` (`release`, `verify_released`), `prompts/RELEASED.json` pinning v000 to v003; checked in `make check`; `make prompts-verify|prompts-release`; decision 190.
+
+### [x] Task 1: Lessons and exemplars
+- `src/teller/memory/reflexion.py` (`propose_lesson`, `activate_if_valid`, `LessonBook`, `MemoryProvider`, `exemplar_from_run`); prompts v004 released (reflexion and GEPA reflection prompts); `tests/memory/test_lessons.py`; decision 191.
+
+### [ ] Task 2: Learning on versus off (harness done; paid run left)
+- `make learning-dev` (`evals/m8.py learning`, row learning_dev); `results/learning/` not written yet.
+
+### [ ] Task 3: Three root-cause analyses (checker and harness done; analyses and paid reruns left)
+- `evals/rca_check.py`, `docs/rca/TEMPLATE.md`, `make rca-run` (row rca); the named tests skip until `docs/rca/` has analyses.
+
+### [x] Task 5: Prompt search, worker, promotion gate (unpaid part)
+- `gepa_adapter.py`, `promote.py`, `worker.py`, `guard.py`, `ops/sql/191_improver_role.sql`, compose service `worker`, `tests/compose/improver_writes.sh` (run once, `results/improver/writes.txt`), `make improve|promote|improver-writes|improver-db`; decision 193. The paid search (row gepa) waits; the attack-subset half of the gate fails closed until M7.
+
+### [x] Task 6: Canary
+- `src/teller/improve/canary.py`, `ops/sql/190_releases.sql`, `make canary-demo` (scripted outcomes) wrote `results/canary/events.jsonl`; decision 192.
+
+### [ ] Task 7: A/B test (plan committed; paid run left)
+- `docs/ab-plan.md` committed on its own (ce713fa); `make ab-run A= B=` (row sim_ab) records into `traffic-ab`.
+
+### [ ] Task 8: Remaining alerts (stack demo: orchestrator)
+
+### [ ] Task 9: Unanswerable with the shipped system; nightly (harness done; paid runs left)
+- `make unanswerable-shipped`, `make hallucination RUNS=`; `make nightly LIVE=1` exists (row nightly_demo).
+
+### [ ] Task 10: Freeze, record 006, re-record, CI
+- `make lessons-freeze` built and tested; decision 006 has its M8 paragraph; freezing the real snapshot, re-recording and `make ci-push` wait.
