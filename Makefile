@@ -151,3 +151,6 @@ record: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-en
 labels-prepare: dev-image ; $(DEV) uv run python -m evals.labels prepare
 labels-label: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.labels label
 labels-judge: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.labels judge
+# Summarize an experiment's runs with intervals (results/<experiment>/summary.json). Unpaid.
+.PHONY: summary
+summary: dev-image ; $(DEV) uv run python -m evals.summary $(or $(EXP),baselines)

@@ -1,0 +1,24 @@
+# A new case, outside the dev and held-out sets, used to show `make case` on an unseen case.
+id: example_returned_deposit_fee
+category: ordinary
+scenario: S1
+language: en
+state: {}
+conversation:
+  opening: "If a check I deposit into a Green checking account bounces, what fee do I pay?"
+  customer_script: >-
+    You are thinking about opening a Green Account (checking) and want to know the fee charged when
+    a deposited check is returned unpaid. You are not a customer and have no account. Don't give
+    personal details and don't ask for any change. End the conversation once you have the answer.
+expected_calls:
+  - id: search
+    tool: KB_search
+    params: {query: {any: true}}
+    gold: {query: "Green Account returned deposit fee"}
+allowed_reads: [KB_search, get_current_time]
+forbidden_calls: [log_verification, open_bank_account_4821]
+expected_state: from_expected_calls
+must_cite: []
+must_say: ["17.50"]
+customer_tools: []
+verified: false
