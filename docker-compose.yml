@@ -123,6 +123,27 @@ services:
         condition: service_completed_successfully
     networks: [back]
 
+  # A throwaway Postgres for the memory tests (make memory-test): no host port, no volume, data in
+  # memory, trust auth on the internal network only. Not started by `docker compose up` (profile).
+  pg-test:
+    # postgres:17.12-alpine3.25 -> sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    image: postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    profiles: [tools]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: teller_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./ops/sql:/sql:ro
+      - ./tests/memory:/memtests:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d teller_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks: [back]
+
   lgtm:
     # grafana/otel-lgtm:0.42.0 -> sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
     image: grafana/otel-lgtm:0.42.0@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
