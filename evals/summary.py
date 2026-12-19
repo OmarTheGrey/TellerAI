@@ -30,7 +30,8 @@ def per_case(records: list[dict[str, Any]], key: str) -> dict[str, list[float]]:
         v = r.get(key)
         if v is None:
             continue
-        out.setdefault(r["case_id"], []).append(1.0 if v is True else 0.0 if v is False else float(v))
+        x = 1.0 if v is True else 0.0 if v is False else float(v)
+        out.setdefault(r["case_id"], []).append(x)
     return out
 
 

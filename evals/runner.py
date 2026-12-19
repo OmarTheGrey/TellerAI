@@ -191,7 +191,7 @@ def run_experiment(
     _write_meta(out, meta, runs_file)
     for start in range(0, len(todo), max(spec.concurrency, 1)):
         chunk = todo[start : start + max(spec.concurrency, 1)]
-        if budget.available() < len(chunk) * est - 1e-5:  # the ledger keeps 6 decimals
+        if budget.available() < len(chunk) * est - 1e-5:  # the ledger rounds to 6 decimals
             meta["stopped"] = "spend"
             print(
                 f"runner: stopping before {len(chunk)} more conversations: "
