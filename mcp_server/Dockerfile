@@ -37,7 +37,6 @@ ENV TAU2_DATA_DIR=/opt/tau2-bench/d92229001ad574251e4696545abcae1e74c3edaf/data 
 RUN useradd --system --uid 10001 --no-create-home bank
 USER 10001
 WORKDIR /app
-EXPOSE 8080
 HEALTHCHECK --interval=5s --timeout=5s --retries=24 --start-period=20s \
   CMD ["/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
 CMD ["/app/.venv/bin/python", "-m", "mcp_server.server"]
