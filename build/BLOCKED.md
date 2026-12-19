@@ -13,8 +13,8 @@
    - **The owner asked to stop the CI work, so no further CI run was made.** Every later milestone's acceptance also requires CI evidence, so none of them can pass or be tagged until CI runs green.
    - **2026-12-19, the owner's ruling: "no ci, just do it."** All work is merged into `main` and pushed (to `main` and `build/base`). The remaining milestones are built without waiting on CI. The CI-evidence checks stay failing, and the locked close script won't tag a milestone while they fail. That is left as it is, not worked around.
 2. **300+ sessions visible in Prometheus:** the clean stack's replay counted 232 in the time the check allows.
-   - The compose simulator now runs 2 processes of 8 sessions each.
-   - This hasn't been re-measured in a clean stack.
+   - The compose simulator now runs 4 processes of 8 sessions each. Measured on the main stack: about 32 sessions a minute, against about 15 with 2 processes.
+   - Not yet re-measured in a clean stack.
 
 **Resolved:** M1 `tools_probe` expected 45 hidden agent tools, but the installed benchmark has 44 (decision 103). Repaired through `make repair-review` (verdict yes) and `make repair-accept`; see `docs/decisions/111-accept-M1.md` and `build/repairs/LOG.md`.
 
