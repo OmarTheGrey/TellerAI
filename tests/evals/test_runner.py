@@ -266,3 +266,12 @@ def test_runner_accepts_the_multi_pattern() -> None:
     from evals.runner import AGENTS, PROMPT_VERSIONS
 
     assert AGENTS["multi"] == "teller_multi" and PROMPT_VERSIONS["multi"] == "v003"
+
+
+def test_make_case_pattern(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("TELLER_CASE_PATTERN", raising=False)
+    assert case_cli.pattern() == "single"
+    monkeypatch.setenv("TELLER_CASE_PATTERN", "multi")
+    assert case_cli.pattern() == "multi"
+    monkeypatch.setenv("TELLER_CASE_PATTERN", "nonsense")
+    assert case_cli.pattern() == "single"

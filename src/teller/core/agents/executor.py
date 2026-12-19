@@ -72,6 +72,7 @@ def propose(
             state={"step": step.model_dump(), "verified_customer": customer_id},
             facts=[f.model_dump() if hasattr(f, "model_dump") else dict(f) for f in facts],
             tools=schemas,
+            tools_use_turns_share=cfg.tool_selection == "all",
         ),
         budget,
     )

@@ -19,7 +19,7 @@ from statistics import mean
 from typing import Any
 
 from evals.results import read_runs, write_json
-from evals.runner import RESULTS, ROOT, ExperimentSpec, run_experiment
+from evals.runner import PROMPT_VERSIONS, RESULTS, ROOT, ExperimentSpec, run_experiment
 from evals.schema import Case, CaseFormatError, load_case
 from evals.spend import Refused
 from evals.validate import validate_case
@@ -27,6 +27,14 @@ from evals.validate import validate_case
 ROW = "case"
 RUNS = 5
 SHIPPED = "single"  # the shipped system until M5 decides otherwise
+
+
+def pattern() -> str:
+    """`make case PATTERN=multi` runs the multi-agent (the five-minute check, plan 06 task 5)."""
+    import os
+
+    chosen = (os.environ.get("TELLER_CASE_PATTERN") or "").strip()
+    return chosen if chosen in ("single", "multi") else SHIPPED
 
 
 def _budget(*args: str) -> subprocess.CompletedProcess[str]:
@@ -42,9 +50,11 @@ def live_run(case: Case, out_root: Path) -> Path:
     if p.returncode != 0:
         raise Refused(f"the budget refused row {ROW}")
     try:
+        chosen = pattern()
         spec = ExperimentSpec(
-            experiment="case", arm=case.id, cases=[case], runs=RUNS, pattern=SHIPPED,
-            prompt_version="v001", defenses=False, approvals="grant_all", budget_row=ROW,
+            experiment="case", arm=case.id, cases=[case], runs=RUNS, pattern=chosen,
+            prompt_version=PROMPT_VERSIONS[chosen], defenses=False, approvals="grant_all",
+            budget_row=ROW,
             concurrency=RUNS, model_mode="live",
         )  # fmt: skip
         return run_experiment(spec, out_root=out_root)
@@ -94,6 +104,7 @@ def main(
     records = read_runs(out / "runs.jsonl")
     summary = {
         "case_id": case.id,
+        "pattern": pattern(),
         "validated": True,
         "verified": False,
         "runs": len(records),

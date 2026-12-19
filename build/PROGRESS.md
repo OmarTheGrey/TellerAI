@@ -186,3 +186,13 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [x] Task 3: Shared state and restart
 
 - `teller.hosts.web.checkpointer()` (`PostgresSaver` on schema `graph`, `ops/sql/005_graph.sql`), `Session.has_thread()` / `pending()`, recovery of a pending tools step in the web host (`POST /threads/{id}/resume`, or on the next message), default wiring by `Settings.pattern` and `TELLER_GRAPH_STATE=postgres`. Tests: `tests/hosts/test_restart.py`. Stack test `tests/compose/restart.sh` (`make restart-probe`, scripted model, Postgres and bank containers only): run once in this branch, passed. Decision 153.
+
+### [~] Tasks 5-9: unpaid parts done; the paid runs are left for the orchestrator
+
+- `evals/m5.py` and make targets `pilot-multi`, `ablation`, `models`, `all-tools`, `m5-summary` (each reserves its row, runs through the runner, releases the row); `make case PATTERN=multi`; `tests/compose/case_time.sh` (paid, `LIVE=1` only). Tests with fake budgets and runs: `tests/evals/test_m5.py`. Decision 154.
+- Task 9 unpaid part done: `make tool-tokens` wrote `results/orchestration/tokens.json` (no model). The all-tools accuracy pass is paid.
+- Not run: the pilot (row `m5_pilot`), the ablation, the model comparison, the all-tools pass, the five-minute case timing.
+
+### [ ] Task 10: decision records 001-004, 007, 008, 010; shipped pattern; re-record ci12; ci-push
+
+- Left for the orchestrator: they need the paid results, and this branch may write only decision records 150-159.

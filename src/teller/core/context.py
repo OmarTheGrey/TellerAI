@@ -281,6 +281,9 @@ class PromptInput:
     tools: list[dict[str, Any]] = field(default_factory=list)  # schemas passed as `tools=`
     tool_list: list[str] = field(default_factory=list)  # tools described in text (the planner)
     summary_chars: int = 120
+    # The all-tools arm only (decision 152): a call without turns may give the unused recent-turns
+    # share to tool schemas, so every visible tool fits; the total stays within total_input.
+    tools_use_turns_share: bool = False
 
 
 class Prompt(list):  # type: ignore[type-arg]
@@ -374,13 +377,16 @@ def build_prompt(role: str, state: PromptInput, budget: ContextBudget) -> Prompt
         kept, left = _fit_prefix(state.lessons, budget.lessons_and_exemplars, lessons_wrap)
         lessons = lessons_wrap(kept, left) if kept else ""
 
+    tool_share = budget.tool_schemas
+    if state.tools_use_turns_share and not state.turns:
+        tool_share += budget.recent_turns
     tools: list[dict[str, Any]] = []
     for schema in state.tools:
-        if estimate_tokens(tools + [schema]) > budget.tool_schemas:
+        if estimate_tokens(tools + [schema]) > tool_share:
             break
         tools.append(schema)
     if state.tools and not tools:
-        raise BudgetExceeded("tool_schemas", estimate_tokens(state.tools[:1]), budget.tool_schemas)
+        raise BudgetExceeded("tool_schemas", estimate_tokens(state.tools[:1]), tool_share)
     tool_text = ""
     if state.tool_list:
 

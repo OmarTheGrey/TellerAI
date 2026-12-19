@@ -9,6 +9,7 @@ DEV_ENV := docker compose run --rm -T dev-env
 .PHONY: budget budget-check ready env-check models-pick ci-secrets checkpoint-m0 ci-ledger allow-rule
 .PHONY: repair-review repair-accept ci-push publish agent-guard
 .PHONY: mcp-latency pilot budget-project break-probe tau-split fmt catalogue bank-up bank-world bank-hash bank-faults break unbreak bank-probe
+.PHONY: restart-probe tool-tokens m5-summary pilot-multi ablation models all-tools
 
 # Installs exactly what uv.lock pins (--frozen); without a lock file, uv sync writes one.
 setup:  ; docker compose build dev && $(DEV) uv sync $(if $(wildcard uv.lock),--frozen) && { [ ! -f scripts/install_hooks.sh ] || bash scripts/install_hooks.sh; }
@@ -91,7 +92,7 @@ validate: dev-image ; $(DEV) uv run python -m evals.validate $(ARGS)
 # make case FILE=path.yaml: validate, run 5 times in parallel (paid; reserves row `case` itself).
 .PHONY: case baselines
 COMMIT = $(shell git rev-parse HEAD)
-case: dev-image ; @docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.case_cli "$(FILE)"
+case: dev-image ; @docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) -e TELLER_CASE_PATTERN=$(PATTERN) dev-env uv run python -m evals.case_cli "$(FILE)"
 # make baselines ARM=workflow|single: the dev cases x 5 on a row reserved first (paid).
 baselines: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.runner --experiment baselines --arm $(ARM) --pattern $(ARM) --row baseline_$(ARM) $(ARGS)
 # The dev cases' blind solve: a separate claude -p session on SOLVER_MODEL (scripts/solve_dev.sh).
@@ -163,10 +164,18 @@ labels-rescore: dev-image ; $(DEV) uv run python -m evals.labels rescore
 .PHONY: summary
 summary: dev-image ; $(DEV) uv run python -m evals.summary $(or $(EXP),baselines)
 
-# M5 (plan 06). tool-tokens is unpaid; the others are paid runs on reserved rows (left for the
-# orchestrator): pilot-multi reserves and releases m5_pilot itself; ablation, models and all-tools
-# need `budget.py reserve --row ablation|models` first, like `make baselines`.
+# M5 (plan 06; evals/m5.py). tool-tokens and m5-summary are unpaid. The others are paid: each
+# reserves its row, runs through the runner, and releases the row even after a failure.
+#   pilot-multi  row m5_pilot: the multi-agent's cost a conversation -> costs.json, cost projection
+#   ablation     row ablation: single vs multi on the 24 dev cases x 5 -> results/ablation/
+#   models       row models: TELLER_MODELS_COMPARE on the PATTERN that won -> results/models/
+#   all-tools    row m5_pilot: one multi-agent pass with every tool shown -> results/orchestration/
 tool-tokens: dev-image ; $(DEV) uv run python -m evals.tool_tokens
+m5-summary: dev-image ; $(DEV) uv run python -m evals.m5 summary $(WHICH)
+pilot-multi: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.m5 pilot $(ARGS)
+ablation: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.m5 ablation
+models: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.m5 models $(if $(PATTERN),--pattern $(PATTERN))
+all-tools: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.m5 all-tools
 # Protected files change only with a decision record (evals/protected.py; pr.yml runs it).
 .PHONY: protected-check
 protected-check: dev-image ; $(DEV) uv run python -m evals.protected "$(BASE)" "$(HEAD)"

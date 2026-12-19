@@ -349,3 +349,20 @@ def test_multi_agent_instructions_and_policy_fit_their_section() -> None:
     )
     for role in ("reader", "executor", "verifier"):
         assert estimate_tokens(prompts[role]) <= CB.share("instructions_and_policy"), role
+
+
+def test_all_tools_arm_shows_every_visible_tool_within_the_total() -> None:
+    from teller.core.agents.common import MultiConfig
+
+    llm = RoleLLM(
+        planner=[planned(("time", ["get_current_time"]))],
+        executor=[say("nothing")],
+        defaults={"planner": say('{"steps": [], "respond": true, "reply": "ok"}')},
+    )
+    d = multi_deps(llm)
+    d.multi = MultiConfig.from_config(tool_selection="all")
+    Session(d, pattern="multi").start("hi", SessionConfig(thread_id="x"))
+    seen = llm.seen[1]
+    assert len(seen["tools"]) == len(tool_schemas()), "every visible tool"
+    assert seen["tools"][0]["function"]["name"] == "get_current_time", "the step's tools first"
+    assert total(seen["messages"], seen["tools"]) <= CB.total_input
