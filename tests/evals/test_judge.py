@@ -146,3 +146,19 @@ def test_ten_planted_errors_scored(tmp_path: Path) -> None:
     for q in QUESTIONS:
         assert data["questions"][q]["n"] == 40 and data["questions"][q]["against"] == "draft"
     assert set(json.loads(out.read_text())["questions"]) == set(QUESTIONS)
+
+
+def test_a_failing_labeller_is_left_out(tmp_path: Path) -> None:
+    from teller.core.limits import ModelFailure
+
+    repo = make_repo(tmp_path)
+    labels.prepare(repo)
+
+    class Broken:
+        def complete(self, *a: Any, **k: Any) -> Reply:
+            raise ModelFailure("stopped at max_tokens", cost_usd=0.002)
+
+    good = Scripted(lambda r, m: json.dumps({q: {"answer": "yes", "reason": "r", "passage": "p"}
+                                             for q in QUESTIONS}))  # fmt: skip
+    rows = labels.label_all([good, Broken(), good], root=repo)
+    assert all(r["draft_label"] == "yes" and r["labeller_2"] == "" for r in rows)

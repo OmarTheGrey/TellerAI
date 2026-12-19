@@ -254,8 +254,14 @@ def label_all(
         cost = 0.0
         out = []
         for i, llm in enumerate(llms):
-            reply = llm.complete("labeler", [{"role": "system", "content": system},
-                                             {"role": "user", "content": text}])  # fmt: skip
+            try:
+                reply = llm.complete("labeler", [{"role": "system", "content": system},
+                                                 {"role": "user", "content": text}])  # fmt: skip
+            except Exception as e:  # noqa: BLE001 - a failed labeller is left out, its cost kept
+                cost += float(getattr(e, "cost_usd", 0.0) or 0.0)
+                out.append({"transcript": tid, "labeller": i + 1, "model": "",
+                            "labels": {}, "error": str(e)[:200]})  # fmt: skip
+                continue
             cost += float(reply.cost_usd)
             out.append({"transcript": tid, "labeller": i + 1, "model": reply.model,
                         "labels": parse_labels(reply.text)})  # fmt: skip
