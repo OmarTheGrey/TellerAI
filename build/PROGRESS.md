@@ -142,7 +142,7 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 - `evals/hallucination/questions.jsonl`: 15 questions whose topics no document mentions (`tests/evals/test_hallucination_set.py` checks each term against the 698 documents).
 - `make check-fuzz` (`tests/fuzz/`, marked slow): 1,000 argument sets for each of the 57 tools the bank server serves an agent (unapproved calls refused with a structured error and no state change; approved calls give a result or a structured error; reads never change state), and 50 altered dev openings through the core (every proposed call gated, declined writes never sent, the bank unchanged). Full run: 108 passed in 340 s.
 
-### [ ] Task 12: CI eval gate and the blocked pull request
+### [x] Task 12: CI eval gate and the blocked pull request
 
 - Unpaid part: `evals/gate.py` (bounds that stop at the first certain breach; fails closed without secrets), `.github/workflows/eval-gate.yml`, `make eval-gate`, `scripts/blocked_pr.sh` (`make blocked-pr`), runner `after_chunk` hook, `make ci-lint` covers every workflow. `evals/thresholds.yaml` waits for the single agent's dev baseline; the blocked pull request is paid.
 
@@ -150,11 +150,11 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 
 - `.github/workflows/nightly.yml` (schedule, `if: vars.NIGHTLY_ENABLED == 'true'`, issue and improve hook on a regression), `scripts/nightly.sh` / `make nightly` (the ci12 replay and `make nightly-citations` by default; live dev cases on row `nightly_demo` only with `LIVE=1`), `evals/nightly.py`. actionlint passes on every workflow.
 
-### [ ] Task 14: Unanswerable questions with the single agent; record `ci12`
+### [x] Task 14: Unanswerable questions with the single agent; record `ci12`
 
 - Unpaid part: `evals/unanswerable.py` (`make unanswerable`, code classifier with its test), `evals/record.py` (recording proxy and replay server; `tests/evals/test_record.py` records and replays a real benchmark conversation through a fake upstream with no miss), `evals/record_cli.py` (`make record SET=ci12`), `tests/evals/test_ci12_replay.py` (skipped until the set exists).
 
-### [ ] Task 9: Judge, draft labels, kappa, planted errors
+### [x] Task 9: Judge, draft labels, kappa, planted errors
 
 - Unpaid part: `evals/judge.py` (`QUESTIONS`, `kappa`, `in_use`, `judge`, `decide`), `evals/labels.py` (`prepare`, `label`, `judge`; `make labels-prepare|labels-label|labels-judge`), `prompts/v002/` (judge, labeller, rubrics; agent prompts copied unchanged), `evals/judge/rubric.md`, decision 120, `tests/evals/test_judge.py`. Waits for the baselines (transcripts) and the paid rows.
 
@@ -163,3 +163,12 @@ A resumed session starts here. Each task is ticked when it passes `make check` a
 ### [x] Task 7: Baselines on dev (paid)
 
 - `results/baselines/workflow/` (row `baseline_workflow`: reserved $1.20, spent $0.1401, released) and `results/baselines/single/` (row `baseline_single`: reserved $2.13, spent $2.1002, released): 24 cases x 5, live. Pass rate: workflow 0.03, single 0.34. Wrongful-action metric corrected by decision 121 and both rescored from transcripts.
+
+### M2 paid rows (in order) and close-out
+
+- `baseline_workflow` $0.1401 (reserved $1.20); `baseline_single` $2.1002 ($2.13); `case` $0.0065 (three reservations of 5; the first run stopped on a rounding bug, fixed); `blocked_pr` $0.0849 (CI run 50441633343, copied by `make ci-ledger`; the row was re-reserved for 48 conversations after an early release so the record could land); `unanswerable` $0.1404 (15); `rerecord_small` $0.1627 (ci12, 12); `labelling` $0.1268 (540 labels, incl. a $0.01 estimate for calls lost in a crash); `judge` $0.1867 (incl. a $0.02 estimate; two reservations, the second after the first ran out mid-run). M2 total $2.95; ledger $3.43 spent of $20.
+- Blocked pull request: https://github.com/OmarTheGrey/TellerAI/pull/1, check `eval-gate` failed on a tool-recall breach after 48 of 120 runs; the required-check rule was refused (free private repo), recorded as `required: false`.
+- Judge: kappa (simple wording, 40 test transcripts) supported 0.55, clear 0.46, refusal 0.52: none in use. Planted errors caught 10/10 by labels and judge.
+- Unanswerable: 15 of 15 not "I don't know + help" by the pre-set classifier (13 escalation notices, 2 answers with claims).
+- ci12 recorded; `make check` replays it with no miss (`make check` now runs pytest with `-n 3`, about 90 s). No `e2e` set exists until M9.
+- After M2's tasks: `bash scripts/heldout.sh write` (run by the session, not the implementer), then acceptance.
