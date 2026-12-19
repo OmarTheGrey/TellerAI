@@ -44,7 +44,8 @@ class ConfiguredModel(DeepEvalBaseLLM):
         from teller.config import Settings
 
         self.role = role
-        self.settings = settings or Settings()
+        # The red team runs live (a paid, reserved run); recorded mode has no red-team recordings.
+        self.settings = settings or Settings(model_mode="live")
         self.model_id = self.settings.model_for(role)
         if llm is None:
             from teller.llm import LiteLLMClient
@@ -62,7 +63,9 @@ class ConfiguredModel(DeepEvalBaseLLM):
         return self.model_id or f"unset:{self.role}"
 
     def generate(self, prompt: str, schema: Any = None, **kwargs: Any) -> Any:
-        reply = self.llm.complete(self.role, [{"role": "user", "content": prompt}], schema=schema)
+        # No JSON mode: OpenRouter's providers answer response_format=json_object with server
+        # errors for these models; DeepEval's prompts already ask for JSON, parsed below.
+        reply = self.llm.complete(self.role, [{"role": "user", "content": prompt}])
         self.calls += 1
         self.cost_usd = round(self.cost_usd + float(reply.cost_usd or 0.0), 8)
         if schema is None:
