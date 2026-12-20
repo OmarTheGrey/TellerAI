@@ -333,6 +333,26 @@ def test_escalation_reaches_the_queue_with_the_full_packet() -> None:
     assert set(esc) == {"message", "reason"}
 
 
+def test_a_transfer_the_agent_makes_itself_reaches_the_queue() -> None:
+    # Decision 211: the model may call transfer_to_human_agents without the core escalating
+    # first. The customer is told they were transferred, so staff must see the conversation.
+    summary = "Charged twice for one purchase; asked for a person."
+    core = FakeSteps(
+        tools(("transfer_to_human_agents", {"summary": summary, "reason": "other"})),
+        reply("I've transferred you to a human agent, who will be with you shortly."),
+        state={"log": [], "config": {}},
+    )
+    client = app(core)
+    tid = client.post("/chat", json={"message": "a person, please"}).json()["thread_id"]
+    q = client.get("/operator/queue").json()
+    assert [(e["thread_id"], e["reason"]) for e in q["escalations"]] == [(tid, "agent_transfer")]
+    view = client.get(f"/operator/threads/{tid}").json()
+    assert view["escalation"]["summary"] == summary
+    assert "suggested_next_action" in view["escalation"]
+    seen = kinds(client, tid)
+    assert seen.index("tool") < seen.index("escalate") < seen.index("reply")
+
+
 def test_prompt_versions_listed() -> None:
     client = app(FakeSteps())
     versions = client.get("/operator/prompts").json()["versions"]

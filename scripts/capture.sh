@@ -23,9 +23,13 @@ else
   [ "$mode" = recorded ] || { echo "capture: the api runs in mode '$mode', not recorded; refusing (it would spend money; pass LIVE=1 after make budget-reserve ROW=media_capture)" >&2; exit 2; }
 fi
 export CAPTURE_MODE="$mode"
+# The agent's model as the api resolves it, so the opening caption names the model really used.
+CAPTURE_AGENT_MODEL="$(docker compose exec -T api /opt/venv/bin/python -c \
+  'from teller.config import Settings; print(Settings().model_for("single"))' | tr -d '\r')"
+export CAPTURE_AGENT_MODEL
 
 key="$(docker compose exec -T api cat /run/teller-secrets/operator_password 2> /dev/null || true)"
 mkdir -p docs/media build/capture-tmp
-docker compose run --rm -T -e E2E_BASE_URL=http://web:3000 -e E2E_OPERATOR_KEY="$key" -e CAPTURE_MODE dev \
+docker compose run --rm -T -e E2E_BASE_URL=http://web:3000 -e E2E_OPERATOR_KEY="$key" -e CAPTURE_MODE -e CAPTURE_AGENT_MODEL dev \
   sh -c "cd web && pnpm install --frozen-lockfile --prefer-offline > /dev/null && pnpm exec playwright test --config playwright.capture.config.ts ${GREP:+--grep \"$GREP\"}"
 ls -la docs/media

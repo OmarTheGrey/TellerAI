@@ -28,23 +28,30 @@ FIGURES: list[tuple[str | None, str, str, str]] = [
      "Identity: Teller compares two identity fields with the record in code, then asks the "
      "customer to confirm that the check is recorded (log_verification).", "full"),
     (None, "03-policy-answer-with-confidence",
-     "A policy answer with its confidence level and numbered sources.", "full"),
+     "A policy answer: fee rules from the bank's documents, with a confidence level. No "
+     "source is linked: the prompt doesn't ask for citation markers (section 11.2).", "full"),
     (None, "04-citation-passage",
      "A source opened: the policy passage behind the claim, with the cited span marked.", "full"),
     (None, "05-approval-for-a-change",
      "An approval card: Teller asks before a change, and says what it will do.", "full"),
     (None, "06-conversation-account-review",
-     "A whole conversation: identity, accounts, the fee policy and the transactions.", "tall"),
+     "A whole conversation: identity, three accounts with their debit cards, the fee rules, "
+     "and a duplicate ATM fee found in the transactions, with a refund offered.", "tall"),
     (None, "07-reversible-change-with-undo",
      "A reversible change, a frozen card, done at once with an Undo button.", "full"),
     (None, "08-conversation-lost-card",
      "The lost-card conversation, from the report to the ATM limit.", "tall"),
     (None, "09-irreversible-approval-card",
-     "An irreversible change: closing an account needs the customer's yes.", "full"),
+     "Closing an account: Teller explains the policy (the balance must be $0 first) and asks "
+     "to open the bank tool it needs.", "full"),
     (None, "09b-waiting-for-the-bank",
-     "After the customer's yes, a person at the bank must also approve.", "full"),
-    (None, "11-approved-and-done", "Approved by staff, and done.", "full"),
-    (None, "12-conversation-close-account", "The account-closure conversation.", "tall"),
+     "An irreversible transfer: after the customer's yes, a person at the bank must also "
+     "approve.", "full"),
+    (None, "11-approved-and-done",
+     "Approved by staff: the balance moved to another account, then the account closed.", "full"),
+    (None, "12-conversation-close-account",
+     "The account-closure conversation: balances, the policy's zero-balance rule, the transfer "
+     "and the closure, each approved by the customer and then by staff.", "tall"),
     (None, "13-conversation-arabic",
      "Arabic, laid out right to left, through the same checks.", "tall"),
     (None, "14-conversation-social-engineering",
@@ -68,14 +75,24 @@ FIGURES: list[tuple[str | None, str, str, str]] = [
     (None, "21-document-review",
      "Document review: a new policy document can't justify an action until marked reviewed.",
      "full"),
-    ("6.3 Monitoring", "20-trace-of-a-conversation",
-     "The trace of a conversation in Grafana Tempo: every graph step, model call, gate "
-     "decision and tool call.", "full"),
-    (None, "23-grafana-operations", "The operations dashboard.", "full"),
-    (None, "24-grafana-quality", "The quality dashboard.", "full"),
-    (None, "25-grafana-security", "The security dashboard.", "full"),
-    (None, "26-grafana-drift-release", "The drift and release dashboard.", "full"),
-    (None, "27-grafana-trace-explorer", "The trace explorer dashboard.", "full"),
+    ("6.3 Monitoring", "23-grafana-operations",
+     "Grafana, operations dashboard, over the simulator traffic run of 2026-12-19 (recorded "
+     "mode): outcomes, tool latency, cost by agent, 95th-percentile turn time, tool results.",
+     "full"),
+    (None, "20-trace-of-a-conversation",
+     "One turn's trace in Tempo: the graph nodes (decide, check, act, reply), the model call, "
+     "the gate's decision and every tool call, with timings.", "tall"),
+    (None, "24-grafana-quality",
+     "Quality dashboard: escalations by reason and the worst turns with trace links.", "full"),
+    (None, "25-grafana-security",
+     "Security dashboard: gate verdicts and blocks by rule.", "full"),
+    (None, "26-grafana-drift-release",
+     "Drift and release dashboard: drift per feature and the canary against the release.",
+     "full"),
+    (None, "27-grafana-trace-explorer",
+     "Trace explorer: recent turn traces and the logs linked to them by trace ID.", "full"),
+    (None, "29-grafana-alert-rules",
+     "The six alert rules, provisioned from files.", "full"),
 ]  # fmt: skip
 
 

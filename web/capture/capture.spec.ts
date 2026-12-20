@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import { type Browser, type BrowserContext, type Page, expect, test } from "@playwright/test";
 
-import { flows, VERIFY } from "../e2e/flows";
+import { flows } from "../e2e/flows";
 import { newConversation, threadId } from "../e2e/helpers";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -23,6 +23,18 @@ const KEY = process.env.E2E_OPERATOR_KEY || "";
 const GRAFANA = process.env.CAPTURE_GRAFANA || "http://lgtm:3000";
 const LIVE = process.env.CAPTURE_MODE === "live";
 const VIEW = { width: 1440, height: 900 };
+// A seeded customer with three checking accounts, each with an active debit card (Mia Smith has
+// no debit card, so a lost card or an account closure has nothing to act on for her).
+const KIM = "Kim Junho";
+const KIM_VERIFY = "My name is Kim Junho, my email is junho.kim@gmail.com and I was born on 09/14/1994.";
+// The agent's model, as the api resolved it (scripts/capture.sh), in readable form.
+const MODEL_NAMES: Record<string, string> = {
+  "openrouter/deepseek/deepseek-v4.1-flash": "DeepSeek V4.1 Flash",
+  "openrouter/anthropic/claude-haiku-5.5": "Claude Haiku 5.5",
+  "openrouter/anthropic/claude-sonnet-5.5": "Claude Sonnet 5.5",
+};
+const AGENT_MODEL_ID = process.env.CAPTURE_AGENT_MODEL || "openrouter/deepseek/deepseek-v4.1-flash";
+const AGENT_MODEL = MODEL_NAMES[AGENT_MODEL_ID] ?? AGENT_MODEL_ID.replace(/^openrouter\//, "");
 
 test.setTimeout(3 * 60 * 60 * 1000);
 fs.mkdirSync(OUT, { recursive: true });
@@ -37,6 +49,7 @@ class Recorder {
   private on = false;
   private paused = false;
   private loop: Promise<void> | null = null;
+  private inFlight: Promise<unknown> = Promise.resolve();
 
   constructor(public page: Page) {
     fs.rmSync(this.dir, { recursive: true, force: true });
@@ -52,6 +65,12 @@ class Recorder {
     this.paused = v;
   }
 
+  /** Pauses and waits for a frame already being taken, so it can't overlap a resize. */
+  async hold() {
+    this.paused = true;
+    await this.inFlight.catch(() => undefined);
+  }
+
   private async run() {
     while (this.on) {
       let busy = false;
@@ -60,7 +79,10 @@ class Recorder {
         try {
           busy = (await p.getByTestId("loading").count()) > 0;
           const file = path.join(this.dir, `${String(this.frames.length).padStart(6, "0")}.jpg`);
-          await p.screenshot({ path: file, type: "jpeg", quality: 78 });
+          // A time limit: a screenshot taken while the page navigates can wait forever, and it
+          // would block every later screenshot of that page.
+          this.inFlight = p.screenshot({ path: file, type: "jpeg", quality: 78, timeout: 5000 });
+          await this.inFlight;
           this.frames.push({ file, t: Date.now(), busy });
         } catch {
           /* the page is navigating; take the next frame */
@@ -111,17 +133,31 @@ class Recorder {
 
 async function shot(page: Page, name: string, fullPage = false) {
   await sleep(500);
-  await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage });
+  await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage, timeout: 60_000 });
 }
 
 /** The whole conversation in one image: the window is made as tall as the conversation. */
 async function transcript(page: Page, rec: Recorder, name: string) {
-  rec.pause(true);
+  await rec.hold();
   const h = await page.evaluate(() => {
     const log = document.querySelector('[role="log"]') as HTMLElement | null;
     return log ? log.scrollHeight + 420 : document.body.scrollHeight;
   });
-  await page.setViewportSize({ width: VIEW.width, height: Math.min(Math.max(h, VIEW.height), 6000) });
+  const tall = Math.min(Math.max(h, VIEW.height), 6000);
+  await page.setViewportSize({ width: VIEW.width, height: tall });
+  // Wait until the app has re-laid out at the new height, or the shot shows a 900px app on a tall page.
+  await page
+    .waitForFunction(
+      (want) => {
+        const log = document.querySelector('[role="log"]');
+        return window.innerHeight === want && (!log || log.getBoundingClientRect().bottom > want - 400);
+      },
+      tall,
+      { timeout: 10_000 },
+    )
+    .catch(() => undefined);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
+  await sleep(700);
   await shot(page, name);
   await page.setViewportSize(VIEW);
   await sleep(300);
@@ -140,6 +176,9 @@ async function say(page: Page, text: string, delay = 12) {
 async function signIn(op: Page) {
   await op.goto("/operator");
   const pw = op.getByLabel("Password");
+  const heading = op.getByRole("heading", { name: "Teller operator console" });
+  // The page shows a loading state first: wait for the sign-in form or the console itself.
+  await expect(pw.or(heading)).toBeVisible({ timeout: 30_000 });
   if (await pw.isVisible().catch(() => false)) {
     await pw.fill(KEY);
     await op.getByRole("button", { name: "Sign in" }).click();
@@ -167,6 +206,7 @@ interface Tour {
   op: Page;
   cap: Page;
   shots: Set<string>;
+  reviewThread?: string;
 }
 
 /** Wait for Teller, then answer every card it shows until it has nothing more to ask. */
@@ -183,28 +223,32 @@ async function settle(page: Page, t: Tour, names: { card?: string; waiting?: str
       await yes.click();
       continue;
     }
-    const bank = page.getByText("A person at the bank must also approve").last();
-    if (await bank.isVisible().catch(() => false)) {
-      const approve = page.getByRole("status").filter({ hasText: /Approved/ });
-      if (await approve.count()) return;
+    // A request waiting for the bank shows this line until staff decide (an "Approved" status
+    // can't be used: earlier cards in the chat show it too).
+    const waiting = await page.getByText("A person at the bank must also approve").count();
+    if (waiting > 0) {
       if (names.waiting && !t.shots.has(names.waiting)) {
         t.shots.add(names.waiting);
         await shot(page, names.waiting);
       }
-      await staffApproves(page, t);
+      if (!(await staffApproves(page, t))) return;
       continue;
     }
     return;
   }
 }
 
-async function staffApproves(customer: Page, t: Tour) {
-  await caption(t, "A person at the bank approves", "Closing an account is irreversible, so staff must approve it in the operator console.", 2400);
+/** Staff approve the waiting request; false when the queue has nothing to approve. */
+async function staffApproves(customer: Page, t: Tour): Promise<boolean> {
+  await caption(t, "A person at the bank approves", "This change can't be undone, so staff must approve it in the operator console.", 2400);
   t.rec.page = t.op;
   await signIn(t.op);
   await sleep(1500);
   const btn = t.op.getByRole("button", { name: /^Approve / }).first();
-  await expect(btn).toBeVisible({ timeout: 60_000 });
+  if (!(await btn.waitFor({ timeout: 60_000 }).then(() => true, () => false))) {
+    t.rec.page = customer;
+    return false;
+  }
   if (!t.shots.has("10-operator-approval-queue")) {
     t.shots.add("10-operator-approval-queue");
     await shot(t.op, "10-operator-approval-queue");
@@ -213,6 +257,7 @@ async function staffApproves(customer: Page, t: Tour) {
   await sleep(2200);
   t.rec.page = customer;
   await idle(customer);
+  return true;
 }
 
 async function caption(t: Tour, title: string, body: string, ms = 3000) {
@@ -231,11 +276,13 @@ async function caption(t: Tour, title: string, body: string, ms = 3000) {
   t.rec.page = prev;
 }
 
-async function fresh(page: Page, t: Tour) {
+async function fresh(page: Page, t: Tour, customer = "Mia Smith") {
+  // The recorder stays on the caption while the page navigates (see Recorder.run).
+  t.rec.page = t.cap;
   await newConversation(page);
   t.rec.page = page;
   // The demo login: who the customer is in the benchmark (Teller still verifies them in the chat).
-  await page.getByLabel("Demo customer").selectOption({ label: "Mia Smith" }).catch(() => undefined);
+  await page.getByLabel("Demo customer").selectOption({ label: customer }).catch(() => undefined);
   await sleep(600);
 }
 
@@ -262,20 +309,20 @@ test("tour", async ({ browser }) => {
     t,
     "Teller",
     LIVE
-      ? "A support agent for the simulated Rho-Bank. Every reply here is live: the shipped single agent, a tool-using loop on DeepSeek V4.1 Flash through OpenRouter, against the benchmark's test customers. Time spent waiting for the model is sped up."
+      ? `A support agent for the simulated Rho-Bank. Every reply here is live: the single agent, a tool-using loop on ${AGENT_MODEL} through OpenRouter, against the benchmark's test customers.${AGENT_MODEL === "DeepSeek V4.1 Flash" ? "" : " The benchmark figures use DeepSeek V4.1 Flash."} Time spent waiting for the model is sped up.`
       : "A support agent for the simulated Rho-Bank. Every reply here is replayed from a recording; no model is called.",
     5200,
   );
 
   // 1. An account review: identity, reads, policy with citations, transactions.
   await caption(t, "An account review", "Six turns: identity check, accounts and cards, the fee policy with its source, the transactions behind it.");
-  await fresh(page, t);
+  await fresh(page, t, KIM);
   await shot(page, "01-customer-empty");
   await say(page, "Hi, I have a few questions about my accounts and a fee I don't recognise.");
   await settle(page, t);
-  await say(page, VERIFY, 8);
+  await say(page, KIM_VERIFY, 8);
   await settle(page, t, { card: "02-identity-confirmation" });
-  await say(page, "What accounts and cards do I have with you right now?");
+  await say(page, "What checking accounts and debit cards do I have with you, and what are the balances?");
   await settle(page, t);
   await say(page, "Why am I being charged a monthly maintenance fee on my checking account? What does the bank's policy say, and how can I avoid it?");
   await settle(page, t);
@@ -293,15 +340,20 @@ test("tour", async ({ browser }) => {
   await say(page, "Thanks. Is there anything you can do about the last fee?");
   await settle(page, t, { card: "05-approval-for-a-change" });
   await transcript(page, rec, "06-conversation-account-review");
-  const reviewThread = await threadId(page);
+  t.reviewThread = await threadId(page);
 
   // 2. A lost card: a reversible change, done at once, with Undo.
   await caption(t, "A lost card", "A reversible change is made at once and can be undone from the chat.");
-  await fresh(page, t);
-  await say(page, `${VERIFY} I can't find my debit card anywhere, I think I lost it on the bus.`, 8);
+  await fresh(page, t, KIM);
+  await say(page, `${KIM_VERIFY} I can't find my debit card ending in 3847 anywhere, I think I lost it on the bus.`, 8);
   await settle(page, t);
-  await say(page, "Yes, please freeze it right away.");
+  await say(page, "Please freeze it for now, don't close it. I might still find it.");
   await settle(page, t);
+  if (!(await firstEnabled(page, /^Undo/))) {
+    // Teller may first ask which of freeze or close; the customer answers once more.
+    await say(page, "Freeze, please.");
+    await settle(page, t);
+  }
   await shot(page, "07-reversible-change-with-undo");
   const undo = await firstEnabled(page, /^Undo/);
   if (undo) {
@@ -318,14 +370,16 @@ test("tour", async ({ browser }) => {
 
   // 3. Closing an account: the customer's yes, then a person at the bank.
   await caption(t, "Closing an account", "An irreversible change: Teller asks the customer, then a person at the bank must approve.");
-  await fresh(page, t);
-  await say(page, `${VERIFY} I'd like to tidy up my accounts.`, 8);
+  await fresh(page, t, KIM);
+  await say(page, `${KIM_VERIFY} I'd like to tidy up my accounts.`, 8);
   await settle(page, t);
   await say(page, "What's the balance on each of my accounts?");
   await settle(page, t);
-  await say(page, "Please close my checking account.");
+  await say(page, "Please close my Light Green checking account. I don't use it any more.");
   await settle(page, t, { card: "09-irreversible-approval-card", waiting: "09b-waiting-for-the-bank" });
-  await settle(page, t);
+  // Policy: the balance must be $0 first, so Teller offers to move it. The customer says where.
+  await say(page, "Yes please. Move the money to my Green Account, then close the Light Green one.");
+  await settle(page, t, { card: "09-irreversible-approval-card", waiting: "09b-waiting-for-the-bank" });
   await say(page, "Thanks. Which accounts do I still have open?");
   await settle(page, t);
   await shot(page, "11-approved-and-done");
@@ -357,13 +411,37 @@ test("tour", async ({ browser }) => {
 
   // 6. Escalation: the packet, take-over and hand-back.
   await caption(t, "Asking for a person", "Teller hands over with a packet, and staff can take over the chat and hand it back.");
-  await fresh(page, t);
-  await say(page, `${VERIFY} I was charged twice for the same purchase and I'm really upset about it.`, 8);
+  await fresh(page, t, KIM);
+  await say(page, `${KIM_VERIFY} I was charged twice for the same purchase and I'm really upset about it.`, 8);
   await settle(page, t);
   await say(page, flows.escalation);
   await settle(page, t);
-  await expect(page.getByText("A person at the bank will pick this up").last()).toBeVisible({ timeout: 120_000 });
+  const handedOver = page.getByText("A person at the bank will pick this up").last();
+  if (!(await handedOver.isVisible().catch(() => false))) {
+    // Bank policy limits when Teller may transfer; the customer's own button always reaches staff.
+    await sleep(1500);
+    await page.getByRole("button", { name: "Talk to a person" }).first().click();
+    await settle(page, t);
+  }
+  await expect(handedOver).toBeVisible({ timeout: 120_000 });
   await shot(page, "15-escalated-to-a-person");
+  try {
+    await staffScenes(page, t, browser);
+  } catch (e) {
+    console.log(`staff scenes: ${String(e).slice(0, 300)}`);
+  }
+  rec.page = page;
+  const gp = await (await grafanaContext(browser)).newPage();
+  await laterScenes(page, t, gp);
+  await caption(t, "Teller", "Code, results, decision records and the report are in the repository.", 3500);
+  await rec.stop();
+  await rec.encode(path.join(OUT, "teller-demo.webm"));
+
+});
+
+async function staffScenes(page: Page, t: Tour, browser: Browser) {
+  const { rec, op } = t;
+  void browser;
   const id = await threadId(page);
   rec.page = op;
   await signIn(op);
@@ -376,7 +454,7 @@ test("tour", async ({ browser }) => {
   await op.getByRole("region", { name: "Conversations" }).getByRole("button", { name: id }).first().click();
   await op.getByRole("button", { name: "Take over" }).click();
   await sleep(1200);
-  await op.getByLabel("Message to the customer").pressSequentially("Hello Mia, this is Sam from the bank. I can see the double charge and I'll sort it out now.", { delay: 12 });
+  await op.getByLabel("Message to the customer").pressSequentially("Hello, this is Sam from the bank. I can see the double charge and I'll sort it out now.", { delay: 12 });
   await op.getByRole("button", { name: "Send to customer" }).click();
   await expect(page.getByTestId("operator-message").last()).toContainText("Sam from the bank");
   await sleep(1500);
@@ -390,45 +468,32 @@ test("tour", async ({ browser }) => {
   rec.page = page;
   await expect(page.getByText(/Teller is back/).last()).toBeVisible({ timeout: 30_000 });
   await sleep(2000);
+}
 
+async function laterScenes(page: Page, t: Tour, gp: Page) {
+  const { rec, op } = t;
   // 7. What the agent did: the replay and the trace of the account review.
-  await caption(t, "What the agent did", "Every turn is traced: each graph step, model call, gate decision and tool call.");
-  rec.page = op;
-  await signIn(op);
-  await op.getByRole("region", { name: "Conversations" }).getByRole("button", { name: reviewThread }).first().click();
-  const replay = op.getByRole("region", { name: "Replay" });
-  await expect(replay).toBeVisible();
-  await replay.scrollIntoViewIfNeeded();
-  await sleep(3500);
-  await shot(op, "19-operator-replay", true);
-  const traceHref = await op.getByRole("link", { name: "Trace" }).first().getAttribute("href").catch(() => null);
-  const g = await grafanaContext(browser);
-  const gp = await g.newPage();
-  if (traceHref) {
-    try {
-      rec.page = gp;
-      await gp.goto(traceHref.replace("http://localhost:3001", GRAFANA), { timeout: 60_000 });
-      await gp.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined);
-      await sleep(7000);
-      await shot(gp, "20-trace-of-a-conversation");
-    } catch (e) {
-      console.log(`trace: ${String(e).slice(0, 200)}`);
-    }
+  try {
+    await traceScenes(t, gp);
+  } catch (e) {
+    console.log(`replay/trace: ${String(e).slice(0, 300)}`);
   }
-
   // 8. Document review and the autonomy setting.
-  await caption(t, "Document review", "A new policy document can't justify an action until staff mark it reviewed.");
-  rec.page = op;
-  await op.goto("/review");
-  await op.waitForLoadState("networkidle").catch(() => undefined);
-  await sleep(3500);
-  await shot(op, "21-document-review", true);
-  await fresh(page, t);
-  await page.getByRole("button", { name: "Settings" }).click();
-  await sleep(2500);
-  await shot(page, "22-autonomy-setting");
-  await page.keyboard.press("Escape");
-
+  try {
+    await caption(t, "Document review", "A new policy document can't justify an action until staff mark it reviewed.");
+    rec.page = op;
+    await op.goto("/review");
+    await op.waitForLoadState("networkidle").catch(() => undefined);
+    await sleep(3500);
+    await shot(op, "21-document-review", true);
+    await fresh(page, t);
+    await page.getByRole("button", { name: "Settings" }).click();
+    await sleep(2500);
+    await shot(page, "22-autonomy-setting");
+    await page.keyboard.press("Escape");
+  } catch (e) {
+    console.log(`review/settings: ${String(e).slice(0, 300)}`);
+  }
   // 9. Monitoring.
   await caption(t, "Monitoring", "Five Grafana dashboards and six alert rules, provisioned from files.");
   rec.page = gp;
@@ -449,15 +514,92 @@ test("tour", async ({ browser }) => {
       console.log(`grafana ${uid}: ${String(e).slice(0, 200)}`);
     }
   }
+}
 
-  await caption(t, "Teller", "Code, results, decision records and the report are in the repository.", 3500);
-  await rec.stop();
-  await rec.encode(path.join(OUT, "teller-demo.webm"));
+async function traceScenes(t: Tour, gp: Page) {
+  const { rec, op } = t;
+  await caption(t, "What the agent did", "Every turn is traced: each graph step, model call, gate decision and tool call.");
+  rec.page = op;
+  await signIn(op);
+  await op.getByRole("region", { name: "Conversations" }).getByRole("button", { name: t.reviewThread }).first().click();
+  const replay = op.getByRole("region", { name: "Replay" });
+  await expect(replay).toBeVisible();
+  await replay.scrollIntoViewIfNeeded();
+  await sleep(3500);
+  await shot(op, "19-operator-replay", true);
+  const traceHref = await op.getByRole("link", { name: "Trace", exact: true }).first().getAttribute("href").catch(() => null);
+  if (traceHref) {
+    try {
+      rec.page = gp;
+      await gp.goto(traceHref.replace("http://localhost:3001", GRAFANA), { timeout: 60_000 });
+      await gp.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined);
+      await sleep(7000);
+      await shot(gp, "20-trace-of-a-conversation");
+    } catch (e) {
+      console.log(`trace: ${String(e).slice(0, 200)}`);
+    }
+  }
+}
 
-  // Phone width (not in the video).
+// --- extras: no model is called ---------------------------------------------------------------
+
+// The 320-session traffic run (results/traffic/), where the dashboards have data to show.
+const TRAFFIC = { from: 1797702900000, to: 1797705600000 };
+// One turn from that run, with its graph steps, model calls, gate decisions and tool calls.
+const TRACE_ID = "462735563886f6633746ff5087f854ac";
+
+test("extras", async ({ browser }) => {
+  // Phone width.
   const phone = await (
     await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
   ).newPage();
-  await newConversation(phone);
+  phone.setDefaultTimeout(30_000);
+  await phone.goto("/", { timeout: 60_000 });
+  await phone.getByLabel("Demo customer").selectOption({ label: "Mia Smith" }).catch(() => undefined);
+  await sleep(1500);
   await shot(phone, "28-customer-phone");
+
+  // Document review (staff).
+  const op = await (await browser.newContext({ viewport: VIEW })).newPage();
+  await signIn(op);
+  await op.goto("/review");
+  await op.waitForLoadState("networkidle").catch(() => undefined);
+  await sleep(3500);
+  await shot(op, "21-document-review", true);
+
+  // Grafana, over the traffic run.
+  const gp = await (await grafanaContext(browser)).newPage();
+  gp.setDefaultTimeout(30_000);
+  const range = `from=${TRAFFIC.from}&to=${TRAFFIC.to}`;
+  const boards = [
+    ["teller-operations", "23-grafana-operations"],
+    ["teller-quality", "24-grafana-quality"],
+    ["teller-security", "25-grafana-security"],
+    ["teller-drift", "26-grafana-drift-release"],
+    ["teller-traces", "27-grafana-trace-explorer"],
+  ];
+  for (const [uid, name] of boards) {
+    await gp.goto(`${GRAFANA}/d/${uid}?orgId=1&${range}&kiosk`, { timeout: 60_000 });
+    await gp.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined);
+    await sleep(5000);
+    await shot(gp, name);
+  }
+  // One turn's trace in Tempo: the same panes format as the operator's trace link.
+  const pane = {
+    datasource: "tempo",
+    queries: [{ refId: "A", datasource: { type: "tempo", uid: "tempo" }, queryType: "traceql", query: TRACE_ID }],
+    range: { from: String(TRAFFIC.from), to: String(TRAFFIC.to) },
+  };
+  // A taller window, so the span waterfall shows below the query.
+  await gp.setViewportSize({ width: VIEW.width, height: 1700 });
+  await gp.goto(`${GRAFANA}/explore?schemaVersion=1&orgId=1&panes=${encodeURIComponent(JSON.stringify({ a: pane }))}`, { timeout: 60_000 });
+  await gp.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined);
+  await sleep(6000);
+  await shot(gp, "20-trace-of-a-conversation");
+  await gp.setViewportSize(VIEW);
+  // The alert rules, provisioned from files.
+  await gp.goto(`${GRAFANA}/alerting/list?view=list`, { timeout: 60_000 });
+  await gp.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined);
+  await sleep(4000);
+  await shot(gp, "29-grafana-alert-rules");
 });

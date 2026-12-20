@@ -98,6 +98,16 @@ CONVERSATION_TOOLS = frozenset(
     }
 )
 SEARCH_TOOLS = (SEARCH_POLICY, "KB_search")
+# Bank tools that hand the customer to a person; when the agent calls one, staff must hear of it.
+TRANSFER_TOOLS = frozenset(
+    {
+        "transfer_to_human_agents",
+        "initial_transfer_to_human_agent_0218",
+        "initial_transfer_to_human_agent_1822",
+    }
+)
+AGENT_TRANSFER = "agent_transfer"
+TRANSFER_MESSAGE = "You're being passed to a person at the bank."
 Documents = Callable[[str], dict[str, str] | None]
 
 
@@ -205,7 +215,7 @@ def trace_url(trace_id: str) -> str:
 
     base = os.environ.get("TELLER_GRAFANA_URL", "http://localhost:3001").rstrip("/")
     query = '{ span.thread_id = "' + trace_id.replace('"', "") + '" }'
-    left = {
+    pane = {
         "datasource": "tempo",
         "queries": [
             {
@@ -219,7 +229,7 @@ def trace_url(trace_id: str) -> str:
         "range": {"from": "now-24h", "to": "now"},
     }
     return str(web_limits()["trace_url"]).format(
-        grafana=base, left=quote(json.dumps(left, separators=(",", ":")), safe="")
+        grafana=base, panes=quote(json.dumps({"a": pane}, separators=(",", ":")), safe="")
     )
 
 
@@ -291,7 +301,25 @@ class WebHandler:
                 self.thread.tool_events[seq] = event
             if res.ok and c["tool"] == GIVE:
                 self._handover(c["args"])
+            if res.ok and tool in TRANSFER_TOOLS:
+                self._transferred(c["args"])
         return results
+
+    def _transferred(self, args: dict[str, Any]) -> None:
+        """The agent transferred the customer itself (decision 211). The core escalates only when
+        its own code decides to, so the operator's queue hears of this transfer here, with the
+        same packet."""
+        from teller.core.escalation import build_packet
+
+        if self.thread.escalation is not None:
+            return  # an escalation already holds the packet; this transfer completes it
+        state = self.app.state_of(self.thread.thread_id) or {}
+        summary = str(args.get("summary") or "The agent transferred the customer to a person.")
+        packet = build_packet(state, AGENT_TRANSFER, summary).model_dump()
+        packet["suggested_next_action"] = packet.pop("suggested_action")
+        with self.thread.lock:
+            self.thread.escalation = {**packet, "detail": "", "at": self.hub.clock()}
+        self._publish("escalate", {"message": TRANSFER_MESSAGE, "reason": AGENT_TRANSFER})
 
     def _handover(self, args: dict[str, Any]) -> None:
         try:
@@ -1219,6 +1247,6 @@ def _tau_customers() -> list[dict[str, str]]:  # pragma: no cover - needs the be
     rows = table.get("data", table) if isinstance(table, dict) else {}
     return [
         {"user_id": str(uid), "name": str(u.get("name") or uid)}
-        for uid, u in list(rows.items())[:12]
+        for uid, u in rows.items()
         if isinstance(u, dict)
     ]

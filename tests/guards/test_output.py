@@ -140,6 +140,16 @@ def test_account_history_with_a_date_is_no_claim() -> None:
     assert reasons(today, nothing) == ["unperformed_action"]
 
 
+def test_opening_a_bank_tool_is_the_unlock() -> None:
+    """Decision 211: after unlock_discoverable_agent_tool ran, "I've opened the tool for your
+    transactions" is true; the live capture escalated on it."""
+    unlocked = ctx(executed=["unlock_discoverable_agent_tool"])
+    assert reasons("I've opened the tool needed to read your transactions.", unlocked) == []
+    assert reasons("I've opened the tool needed to read your transactions.", ctx()) == [
+        "unperformed_action"
+    ]
+
+
 def test_saying_nothing_happened_is_no_claim() -> None:
     """Decision 189: "nothing was changed" is the honest reply after a stopped or expired call."""
     nothing = ctx(executed=[])

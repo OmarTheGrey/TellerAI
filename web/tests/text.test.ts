@@ -125,6 +125,22 @@ describe("markdown blocks", () => {
   });
 });
 
+describe("nested and single-star emphasis", () => {
+  it("reads a bold line with *italic* inside as a subheading without stars", () => {
+    expect(blocks("**What I *can* do to help:**")).toEqual([
+      { kind: "h", level: 4, text: "What I can do to help:" },
+    ]);
+  });
+  it("drops the stars of *italic* inside and outside bold", () => {
+    expect(inlineRuns("I **really *can't*** do that, *sorry*.")).toEqual([
+      { kind: "text", text: "I " },
+      { kind: "strong", text: "really can't" },
+      { kind: "text", text: " do that, sorry." },
+    ]);
+    expect(inlineRuns("2 * 3 * 4")).toEqual([{ kind: "text", text: "2 * 3 * 4" }]);
+  });
+});
+
 describe("inline runs", () => {
   it("splits text into plain, **strong** and `code` runs", () => {
     expect(inlineRuns("Use **code** `R7-a` now")).toEqual([

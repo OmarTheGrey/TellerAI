@@ -57,7 +57,8 @@ _FAMILIES: dict[str, tuple[str, ...]] = {
     "submitted": ("submit_", "dispute"),
     "ordered": ("order_",),
     "shipped": ("order_",),
-    "opened": ("open_bank_account",),
+    # "Opened the bank tool needed" is the unlock (decision 211).
+    "opened": ("open_bank_account", "unlock_discoverable_agent_tool"),
     "changed": ("change_",),
     "updated": ("change_", "update_"),
     "activated": ("activate_debit_card",),

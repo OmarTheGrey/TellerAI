@@ -18,8 +18,13 @@ product shown in the demo.
 [![The demo video: a policy question, a lost card, closing an account with staff approval, Arabic, social engineering, escalation and take-over, the trace, and the dashboards](docs/media/06-conversation-account-review.png)](docs/media/teller-demo.webm)
 
 *The demo video ([`docs/media/teller-demo.webm`](docs/media/teller-demo.webm)). The replies are
-live: the shipped single agent on DeepSeek V4.1 Flash through OpenRouter, against the benchmark's
-test customers. Waiting time while the model works is sped up. The screenshots below come from
+live: the single agent through OpenRouter, against the benchmark's test customers. For this
+capture its model was Claude Sonnet 5.5, and the context budget per model call was raised from
+16,000 to 64,000 tokens. With the shipped settings (DeepSeek V4.1 Flash, 16,000 tokens), which
+every benchmark figure here uses, these long conversations kept repeating policy searches until
+the per-turn limit escalated them. The budget shrinks this turn's search results to titles first
+([decision 211](docs/decisions/211-web-world-per-thread.md)). Every other role kept its
+configured model. Waiting time while the model works is sped up. The screenshots below come from
 the same run. They were taken by `make capture LIVE=1` (see [Screens](#screens)).*
 
 ---
@@ -79,8 +84,9 @@ traced.
 ## Screens
 
 All captured by [`web/capture/capture.spec.ts`](web/capture/capture.spec.ts) (`make capture
-LIVE=1`) from one live run, against the benchmark's seeded test customer Mia Smith (no real
-person's data). Files are in [`docs/media/`](docs/media/).
+LIVE=1`) from one live run, against the benchmark's seeded test customers Kim Junho and Mia Smith
+(no real person's data). Kim Junho holds three checking accounts with debit cards, so the card
+and account conversations use that record. Mia Smith has no debit card. Files are in [`docs/media/`](docs/media/).
 
 ### The customer
 
@@ -89,7 +95,7 @@ person's data). Files are in [`docs/media/`](docs/media/).
 | ![The customer chat, empty](docs/media/01-customer-empty.png) | ![The identity check: Teller asks the customer to confirm the record](docs/media/02-identity-confirmation.png) |
 | **The chat.** Demo login, autonomy settings, a way to reach a person. | **Identity.** Two identity fields are compared with the record in code; the customer confirms that the check is recorded. |
 | ![A policy answer with confidence and sources](docs/media/03-policy-answer-with-confidence.png) | ![A reversible change done at once, with Undo](docs/media/07-reversible-change-with-undo.png) |
-| **A policy answer.** Grounded in the bank's documents, with a confidence level and its sources. | **A reversible change.** Freezing a card happens at once, with an Undo button. |
+| **A policy answer.** From the bank's documents, with a confidence level. Source links appear only when a reply cites a document, and the current prompt doesn't ask for citations (see [known limits](#project-status-and-known-limits)). | **A reversible change.** Freezing a card happens at once, with an Undo button. |
 | ![Approved by staff and done](docs/media/11-approved-and-done.png) | ![A member of staff has joined the chat](docs/media/18-customer-sees-the-person.png) |
 | **An irreversible change.** Closing an account waits for the customer and then for staff. | **A person joins.** After an escalation, staff take over the chat and hand it back. |
 
@@ -115,14 +121,25 @@ person's data). Files are in [`docs/media/`](docs/media/).
 | ![Document review](docs/media/21-document-review.png) | ![The autonomy setting](docs/media/22-autonomy-setting.png) |
 | **Document review:** a new document can't justify an action until it's reviewed. | **Autonomy:** the customer decides what Teller may do without asking. |
 
-### Monitoring
+### Monitoring (Grafana)
+
+Grafana, Tempo, Loki and Prometheus run in one `grafana/otel-lgtm` container (`lgtm`, port 3001).
+The dashboards and alert rules are provisioned from files in [`ops/grafana/`](ops/grafana/) (`dashboards/`, `alerting/`). The
+screens below show the simulator traffic run of 2026-12-19 (`make traffic`), whose series the
+dashboards label as recorded mode. They were taken by the `extras` test in
+[`web/capture/capture.spec.ts`](web/capture/capture.spec.ts) (`make capture GREP=extras`), which
+calls no model.
 
 | | |
 | --- | --- |
-| ![The trace of one conversation in Grafana Tempo](docs/media/20-trace-of-a-conversation.png) | ![The operations dashboard](docs/media/23-grafana-operations.png) |
-| **One conversation's trace:** every graph step, model call, gate decision and tool call. | **Operations dashboard.** |
+| ![The operations dashboard](docs/media/23-grafana-operations.png) | ![One turn's trace in Grafana Tempo](docs/media/20-trace-of-a-conversation.png) |
+| **Operations:** conversation outcomes, tool latency by tool, cost by agent, 95th-percentile turn time, tool calls by result code, circuit breakers. | **One turn's trace (Tempo):** each graph node (decide, check, act, reply), the model call, the gate's decision and every tool call, with timings. The operator console's Trace link opens this view. |
 | ![The quality dashboard](docs/media/24-grafana-quality.png) | ![The security dashboard](docs/media/25-grafana-security.png) |
-| **Quality dashboard.** | **Security dashboard.** |
+| **Quality:** pass rate and tool recall by prompt version, confidence, escalations by reason, the worst turns with trace links. | **Security:** gate verdicts (allow, block), blocks by rule, attempts to act on unreviewed documents, attack success. |
+| ![The drift and release dashboard](docs/media/26-grafana-drift-release.png) | ![The trace explorer dashboard](docs/media/27-grafana-trace-explorer.png) |
+| **Drift and release:** input drift per feature (population stability index and Kolmogorov-Smirnov p), and the canary's outcomes against the current release. | **Trace explorer:** recent turn traces, the logs linked to them by trace ID, and spans by type. |
+| ![The six alert rules](docs/media/29-grafana-alert-rules.png) | |
+| **Alert rules:** six, provisioned from files: tool failures, slow turns, escalation spike, possible attack, input drift, cost. | |
 
 ---
 
@@ -209,7 +226,7 @@ Every version is pinned: Python packages in `pyproject.toml` and `uv.lock`, Node
 | --- | --- | --- |
 | Docker Compose | — | One command starts the stack; profiles hold the tools; every make target runs in the `dev` image |
 | PostgreSQL | 17.12 (Alpine) | Graph checkpoints, customer memory with row-level security, approvals, the audit chain, releases, bank worlds; migrations in [`ops/sql/`](ops/sql/) |
-| [grafana/otel-lgtm](https://github.com/grafana/docker-otel-lgtm) | 0.42.0 | One container with the OTel collector, Tempo (traces), Prometheus (metrics), Loki (logs) and Grafana (dashboards and alerts provisioned from [`ops/grafana/`](ops/grafana/)) |
+| [grafana/otel-lgtm](https://github.com/grafana/docker-otel-lgtm) | 0.42.0 | One container with the OTel collector, Tempo (traces), Prometheus (metrics), Loki (logs) and Grafana (dashboards and alerts provisioned from [`ops/grafana/`](ops/grafana/) (`dashboards/`, `alerting/`)) |
 | gitleaks | 8.30.1 | Secret scanning before every commit, in CI and over the full history |
 | actionlint | 1.7.12 | Lint for the GitHub Actions workflows |
 | GitHub Actions | — | The CI eval gate, the must-have checks, the nightly job (off by default) |
@@ -482,7 +499,7 @@ mixed into live results.
   latency) and gate decision (rule, verdict). Every span carries `env`, `release`,
   `experiment_arm` and `model_mode`.
 - **Twelve metrics** ([`telemetry/metrics.py`](src/teller/telemetry/metrics.py)).
-- **Five dashboards and six alert rules as code** in [`ops/grafana/`](ops/grafana/), generated
+- **Five dashboards and six alert rules as code** in [`ops/grafana/`](ops/grafana/) (`dashboards/`, `alerting/`), generated
   by `make grafana-gen`: operations, quality, security, drift and release, trace explorer.
 - **Alerts**: tool failures, slow turns, escalation spike, possible attack, input drift, cost.
   [`docs/alerts.md`](docs/alerts.md) records three firing, each with a screenshot, trace and
@@ -723,6 +740,14 @@ The full list is in [`build/BLOCKED.md`](build/BLOCKED.md).
   recorded, so free-form chat needs live mode.
 - **OpenRouter is a single gateway.** If it fails, every model role fails with it; the fallback
   model is on the same gateway.
+- **Earlier policy text is reduced to titles.** At each new customer turn, earlier search
+  results become document IDs and titles ([decision 114](docs/decisions/114-context-budget-in-m1.md)).
+  Under the 16,000-token budget, this turn's results can shrink too. The shipped model then
+  repeats searches, and even a stronger model can take back a correct answer one turn later
+  ([decision 211](docs/decisions/211-web-world-per-thread.md)).
+- **No reply cites a source.** The app turns `[doc:<id>]` markers into source links, but the
+  released prompts don't ask for them, so confidence stays low. Both fixes change what the agent
+  sends to the model, and would need re-recording and a benchmark rerun.
 
 ---
 

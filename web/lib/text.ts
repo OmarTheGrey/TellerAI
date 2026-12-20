@@ -45,7 +45,7 @@ const RULE = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
 const BULLET = /^\s*[-*•]\s+(.*)$/;
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
 const HEADING = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
-const BOLD_LINE = /^\s*\*\*([^*]+?)\*\*(:?)\s*$/;
+const BOLD_LINE = /^\s*\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)(:?)\s*$/;
 const SEPARATOR = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
 function cells(line: string): string[] {
@@ -102,7 +102,7 @@ export function blocks(text: string): Block[] {
     if (h || bold) {
       flush();
       if (h) out.push({ kind: "h", level: Math.min(h[1].length, 3) as 1 | 2 | 3, text: h[2] });
-      else out.push({ kind: "h", level: 4, text: bold![1] + bold![2] });
+      else out.push({ kind: "h", level: 4, text: plainItalics(bold![1]) + bold![2] });
       continue;
     }
     const b = line.match(BULLET);
@@ -124,16 +124,24 @@ export function blocks(text: string): Block[] {
   return out;
 }
 
+// *italic*: shown without its stars (no italics in the chat). "2 * 3" is left alone.
+const ITALIC = /(?<![*\w])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![*\w])/g;
+const BOLD = /\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)/g;
+
+export function plainItalics(text: string): string {
+  return text.replace(ITALIC, "$1");
+}
+
 /** Splits text into plain and **strong** runs; an unmatched marker stays as text. */
 export function emphasis(text: string): { strong: boolean; text: string }[] {
   const out: { strong: boolean; text: string }[] = [];
   let last = 0;
-  for (const m of text.matchAll(/\*\*([^*]+?)\*\*/g)) {
-    if (m.index! > last) out.push({ strong: false, text: text.slice(last, m.index) });
-    out.push({ strong: true, text: m[1] });
+  for (const m of text.matchAll(BOLD)) {
+    if (m.index! > last) out.push({ strong: false, text: plainItalics(text.slice(last, m.index)) });
+    out.push({ strong: true, text: plainItalics(m[1]) });
     last = m.index! + m[0].length;
   }
-  if (last < text.length) out.push({ strong: false, text: text.slice(last) });
+  if (last < text.length) out.push({ strong: false, text: plainItalics(text.slice(last)) });
   return out;
 }
 

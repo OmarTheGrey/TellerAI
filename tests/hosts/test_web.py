@@ -72,11 +72,14 @@ def test_trace_link_searches_tempo_for_the_thread() -> None:
     from teller.hosts.web import trace_url
 
     url = trace_url("web-abc123")
-    left = json.loads(parse_qs(urlparse(url).query)["left"][0])
-    q = left["queries"][0]
+    # Grafana 10+ reads Explore's state from `panes` (one entry per pane); `left` is ignored and
+    # opens an empty Prometheus query, as the capture showed.
+    panes = json.loads(parse_qs(urlparse(url).query)["panes"][0])
+    (pane,) = panes.values()
+    q = pane["queries"][0]
     assert q["queryType"] == "traceql"
     assert q["query"] == '{ span.thread_id = "web-abc123" }'
-    assert left["datasource"] == "tempo"
+    assert pane["datasource"] == "tempo"
 
 
 def test_each_thread_gets_its_own_bank_world() -> None:

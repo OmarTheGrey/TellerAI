@@ -587,8 +587,13 @@ few that need it.</p>
      ========================================================================================= -->
 <h2 class="chapter" id="s6"><span class="n">Chapter 6</span>Product walkthrough</h2>
 <p>All screens below come from one live run captured by <code>make capture LIVE=1</code>
-(<code>web/capture/capture.spec.ts</code>): the shipped single agent on DeepSeek V4.1 Flash, talking to
-the benchmark's seeded test customer Mia Smith, with no real person's data. The same run produced the
+(<code>web/capture/capture.spec.ts</code>). It shows the single agent talking to the benchmark's seeded
+test customers Kim Junho and Mia Smith, with no real person's data. Kim Junho, who holds three checking
+accounts with debit cards, is the customer in the card and account conversations. For this capture the agent's model was Claude
+Sonnet 5.5, through OpenRouter, and the context budget per model call was raised from 16,000 to 64,000
+tokens; every other role kept its configured model. The shipped DeepSeek V4.1
+Flash, which every figure in this report uses, kept repeating policy searches in these long
+conversations until the per-turn limit escalated them (section 11.2, decision 211). The same run produced the
 demo video, <code>docs/media/teller-demo.webm</code>. Each conversation was driven turn by turn; the
 driver answered whatever card Teller showed and signed in as staff when the bank had to approve.</p>
 
@@ -886,9 +891,22 @@ and the agent ecosystem, plus threats that cross layers. Each control names the 
   <li><b>Behaviour seen in the live capture.</b> Capturing chapter 6 found four defects, now fixed
     (decision 211). The web app shared one bank world, so a customer's second identity check failed.
     Replies showed raw Markdown. The output guard read dated account history as a claimed action.
-    The operator's trace link was malformed. It also showed one conversation repeating policy
-    searches until the 40-calls-per-turn limit escalated it. That limit did its job, but the
-    behaviour itself is not fixed.</li>
+    The operator's trace link was malformed. On DeepSeek V4.1 Flash, conversations kept repeating
+    policy searches until the 40-calls-per-turn limit escalated them, even though each search
+    returned relevant documents. The likely cause is in the context
+    budget (decision 114). At each new customer turn, earlier turns' search results become document
+    IDs and titles. When a call is still over budget, this turn's results shrink to titles too, before
+    earlier turns are left out. In a long conversation the model often sees only titles, so it
+    searches again, cites nothing and reports low confidence. In the capture, even Claude Sonnet 5.5
+    took back a correct fee answer one turn later: by then it could see only the titles.
+    The limit did its job, but the behaviour is not fixed. A fix changes what the agent sends to the
+    model, so the recordings and the benchmarks would have to be rerun. The screenshots were
+    therefore captured with Claude Sonnet 5.5 as the agent's model and a larger context budget.</li>
+  <li><b>No citation markers asked for.</b> Replies cite a document with a <code>[doc:&lt;id&gt;]</code>
+    marker, which the app turns into a source link. Neither the single agent's prompt nor the
+    executor's (<code>prompts/v006</code>) asks for that marker. Search results show documents as
+    <code>[&lt;id&gt;] &lt;title&gt;</code>, so the screenshots show "No policy was cited" under answers
+    that do use the policy. Fixing it needs a new prompt version, re-recording and a benchmark rerun.</li>
   <li><b>A fixed clock.</b> The bank's clock is fixed in 2025, so time-dependent policy is tested only at
     that moment.</li>
 </ul>
