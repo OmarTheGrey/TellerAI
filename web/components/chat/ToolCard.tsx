@@ -1,11 +1,12 @@
-// What a tool call means to the customer. Reads that worked are not shown. A change that worked is
-// reported (with Undo only when it can be undone); a failure says what couldn't be done, that
-// nothing changed, and the next step.
-import { Undo2 } from "lucide-react";
+// What a tool call means to the customer. Reads that worked are not shown here (the "What Teller
+// did" timeline lists them). A change that worked is reported (with Undo only when it can be
+// undone); a failure says what couldn't be done, that nothing changed, and the next step.
+import { CheckCircle2, Lock, Undo2 } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { Autonomy, ToolData } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { actionName, words } from "@/lib/words";
 
 export function ToolCard({
@@ -37,28 +38,41 @@ export function ToolCard({
   const summary = autonomy === "handle_it";
   return (
     <div
-      className={
+      className={cn(
+        "flex flex-wrap items-center gap-x-3 gap-y-2",
         summary
-          ? "flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
-          : "flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-2 text-sm"
-      }
+          ? "text-xs text-muted-foreground"
+          : "rounded-xl border border-[#c6ead4] bg-gradient-to-r from-success-soft to-card px-3.5 py-2.5 text-sm shadow-card",
+      )}
       role="status"
     >
-      <span>
+      {summary ? (
+        <CheckCircle2 className="size-3.5 text-success" aria-hidden />
+      ) : (
+        <span className="flex size-7 items-center justify-center rounded-full bg-success text-white">
+          <CheckCircle2 className="size-4" aria-hidden />
+        </span>
+      )}
+      <span className={cn("min-w-0 flex-1", summary ? "" : "font-medium text-foreground")}>
         Done: {action}.{data.reversible ? "" : " This can't be undone."}
       </span>
+      {!data.reversible && !summary ? <Lock className="size-4 text-muted-foreground" aria-hidden /> : null}
       {data.reversible && !undone ? (
         <Button
           variant="outline"
-          size="sm"
+          size={summary ? "xs" : "sm"}
           disabled={busy}
           aria-label={`Undo ${action}`}
           onClick={() => onUndo(seq, data.tool)}
         >
-          <Undo2 className="h-4 w-4" aria-hidden /> Undo
+          <Undo2 aria-hidden /> Undo
         </Button>
       ) : null}
-      {undone ? <span>Undo asked for.</span> : null}
+      {undone ? (
+        <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+          Undo asked for.
+        </span>
+      ) : null}
     </div>
   );
 }

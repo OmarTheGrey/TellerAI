@@ -47,8 +47,9 @@ import json
 import os
 import secrets
 import time
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager, contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Literal
 
@@ -172,14 +173,54 @@ def progress_of(state: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+# The bank world of the thread the host is driving right now (contracts section 6: one copy of the
+# bank's database per conversation; decision 211). The gate's signer and the customer's session
+# read it, because a token is bound to its world and the core doesn't know which thread it serves.
+_WORLD: ContextVar[str | None] = ContextVar("teller_world", default=None)
+
+
+def current_world(default: str = "demo") -> str:
+    """The world of the thread being driven; outside a thread, TELLER_WORLD or `default`."""
+    return _WORLD.get() or os.environ.get("TELLER_WORLD", default)
+
+
+@contextmanager
+def in_world(world: str) -> Iterator[None]:
+    token = _WORLD.set(world)
+    try:
+        yield
+    finally:
+        _WORLD.reset(token)
+
+
 def thread_token(key: bytes, thread_id: str) -> str:
     """The customer's proof that a thread is theirs: an HMAC of its ID (decision 177)."""
     return hmac.new(key, f"thread:{thread_id}".encode(), hashlib.sha256).hexdigest()[:40]
 
 
 def trace_url(trace_id: str) -> str:
+    """Grafana Explore on Tempo, searching for the conversation's turns (their spans carry
+    `thread_id`; the web host uses the thread ID as the trace ID)."""
+    from urllib.parse import quote
+
     base = os.environ.get("TELLER_GRAFANA_URL", "http://localhost:3001").rstrip("/")
-    return str(web_limits()["trace_url"]).format(grafana=base, trace_id=trace_id)
+    query = '{ span.thread_id = "' + trace_id.replace('"', "") + '" }'
+    left = {
+        "datasource": "tempo",
+        "queries": [
+            {
+                "refId": "A",
+                "datasource": {"type": "tempo", "uid": "tempo"},
+                "queryType": "traceql",
+                "query": query,
+                "limit": 20,
+            }
+        ],
+        "range": {"from": "now-24h", "to": "now"},
+    }
+    return str(web_limits()["trace_url"]).format(
+        grafana=base, left=quote(json.dumps(left, separators=(",", ":")), safe="")
+    )
 
 
 class WebHandler:
@@ -201,7 +242,7 @@ class WebHandler:
             meta = CallMeta(
                 idempotency_key=c.get("idempotency_key"),
                 gate_token=c.get("gate_token"),
-                world_id=self.app.world_id,
+                world_id=self.app.world_of(self.thread),
                 customer_id=customer,
             )
             res = anyio.from_thread.run(self.app.runtime.execute, call, meta)
@@ -336,8 +377,13 @@ class WebApp:
         catalogue: dict[str, ToolSpec],
         approvals: ApprovalStore | None,
         thread_key: bytes | None = None,
+        world_per_thread: bool = False,
+        new_world: Callable[[str], Any] | None = None,
     ) -> None:
         self.session, self.runtime, self.world_id = session, runtime, world_id
+        # With world_per_thread each conversation has its own bank world, named after the thread
+        # and created by `new_world` when the thread starts (decision 211); else all share world_id.
+        self.world_per_thread, self.new_world = world_per_thread, new_world
         # Signs each thread's customer token; the default wiring passes the gate key, so a token
         # still works after a restart. Without one, a key for this process only.
         self.thread_key = thread_key or secrets.token_bytes(32)
@@ -397,6 +443,9 @@ class WebApp:
             if not taken and not self.has_thread(candidate):
                 return candidate
 
+    def world_of(self, t: Thread) -> str:
+        return t.thread_id if self.world_per_thread else self.world_id
+
     def config(self, t: Thread) -> SessionConfig:
         return SessionConfig(
             thread_id=t.thread_id,
@@ -427,15 +476,22 @@ class WebApp:
         if step is None or step.kind != "tools":
             return None
         self.hub.publish(t.thread_id, "recovered", {"calls": len(step.payload["calls"])})
-        return drive(self.session, cfg, handler, resume=handler.on_tools(step))
+        with in_world(self.world_of(t)):
+            return drive(self.session, cfg, handler, resume=handler.on_tools(step))
 
     def drive(self, t: Thread, message: str | None, resume: Any) -> HostStep:
         """Start or resume the core for `t` (the caller holds `t.lock`). A thread the checkpointer
         already holds is never started again; a `tools` step left by a restart runs first."""
+        with in_world(self.world_of(t)):
+            return self._drive(t, message, resume)
+
+    def _drive(self, t: Thread, message: str | None, resume: Any) -> HostStep:
         cfg = self.config(t)
         handler = WebHandler(self, t, cfg)
         if not t.started and not self.has_thread(t.thread_id):
             t.started = True
+            if self.world_per_thread and self.new_world is not None:
+                self.new_world(self.world_of(t))
             step = drive(self.session, cfg, handler, message=message)
         else:
             t.started = True
@@ -509,6 +565,8 @@ def create_app(
     defenses: bool = True,
     thread_key: bytes | None = None,
     sweep_interval_s: float | None = None,
+    world_per_thread: bool | None = None,
+    new_world: Callable[[str], Any] | None = None,
 ) -> FastAPI:
     """The web host. Without a session and runtime it builds the agent (`Settings().pattern`)
     behind the rule gate, and runtimes against the bank server named by TELLER_BANK_URL (M6
@@ -526,6 +584,11 @@ def create_app(
         operator_key = operator_key or wired["operator_key"]
         thread_key = thread_key or wired["thread_key"]
         calibrator = calibrator or confidence.load_default()
+        # The product gives each conversation its own bank world (decision 211), unless
+        # TELLER_WEB_WORLDS=shared keeps the one long-lived world.
+        if world_per_thread is None:
+            world_per_thread = os.environ.get("TELLER_WEB_WORLDS", "thread") != "shared"
+        new_world = new_world or wired["new_world"]
     assert session is not None
     w = WebApp(
         session=session,
@@ -542,6 +605,8 @@ def create_app(
         catalogue=load_catalogue(),
         approvals=approvals,
         thread_key=thread_key,
+        world_per_thread=bool(world_per_thread),
+        new_world=new_world,
     )
     w.defenses = defenses
     hub = w.hub
@@ -789,12 +854,15 @@ def create_app(
                     raise HTTPException(status_code=503, detail="the customer path is not set up")
                 card["status"] = "running"
                 call = ToolCall.make(handover_id, card["tool"], card["arguments"], customer)
+                world = w.world_of(t)
+                with in_world(world):
+                    session_token = w.open_session(str(customer))
                 meta = CallMeta(
                     idempotency_key=idempotency_key(thread_id, "handover", call.call_hash, 0),
                     gate_token=None,
-                    world_id=w.world_id,
+                    world_id=world,
                     customer_id=customer,
-                    customer_session=w.open_session(str(customer)),
+                    customer_session=session_token,
                 )
                 res = anyio.from_thread.run(w.customer_runtime.execute, call, meta)
                 card["status"] = "done" if res.ok else "failed"
@@ -1067,11 +1135,11 @@ def _default_wiring(session: Any, runtime: Any) -> tuple[Any, Any]:
     from teller.gate.token import sign_token
     from teller.tools.runtime import PerCallMcpTransport, ToolRuntime
 
-    world = os.environ.get("TELLER_WORLD", "demo")
     key = _gate_key()
 
     def signer(call: ToolCall, customer: str | None) -> str:
-        return sign_token(key, call.tool, call.args, customer, world, time.time())
+        # Bound to the world of the thread being driven (decision 211).
+        return sign_token(key, call.tool, call.args, customer, current_world(), time.time())
 
     if session is None:
         from teller.config import Settings
@@ -1102,9 +1170,28 @@ def _default_extras(world: str) -> dict[str, Any]:
     base = os.environ.get("TELLER_BANK_URL", "http://mcp-bank:8080").rstrip("/")
     op_path = os.environ.get("TELLER_OPERATOR_KEY_FILE", "/run/teller-secrets/operator_password")
     op_key = Path(op_path).read_text(encoding="utf-8").strip() if Path(op_path).is_file() else None
+
+    def new_world(world_id: str) -> None:
+        """Create the thread's bank world from the benchmark's seed (POST /host/worlds, signed
+        with the host key, as mcp_server/admin.py does)."""
+        import urllib.request
+
+        from teller.gate.token import sign_request
+
+        path = "/host/worlds"
+        raw = json.dumps({"world_id": world_id, "seed": None}, sort_keys=True).encode("utf-8")
+        ts = int(time.time())
+        req = urllib.request.Request(base + path, data=raw, method="POST")
+        req.add_header("content-type", "application/json")
+        req.add_header("x-teller-ts", str(ts))
+        req.add_header("x-teller-signature", sign_request(key, "POST", path, raw, ts))
+        with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 - the bank server
+            resp.read()
+
     return {
         "customer_runtime": ToolRuntime(PerCallMcpTransport(base + "/customer/mcp/")),
-        "open_session": lambda user_id: sign_session(key, world, user_id),
+        "open_session": lambda user_id: sign_session(key, current_world(world), user_id),
+        "new_world": new_world,
         "documents": _tau_document,
         "customers": _tau_customers,
         "operator_key": op_key,

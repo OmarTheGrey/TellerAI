@@ -77,7 +77,8 @@ web:                       # M9: the web host (decision 172)
   # Only tools whose whole effect is a record about this conversation belong here.
   customer_confirms_only: [log_verification, unlock_discoverable_agent_tool]  # decisions 177, 198
   # The operator console's trace link: Grafana Explore on Tempo, for one trace ID.
-  trace_url: '{grafana}/explore?left=%7B%22datasource%22:%22tempo%22,%22queries%22:%5B%7B%22query%22:%22{trace_id}%22%7D%5D%7D'
+  # {left} is Grafana Explore's state: a TraceQL search on the turn spans' thread_id (decision 211).
+  trace_url: '{grafana}/explore?schemaVersion=1&left={left}'
 
 search:
   default_k: 5             # documents search_policy returns when the model doesn't say

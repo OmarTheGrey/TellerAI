@@ -206,6 +206,12 @@ web-pnpm: dev-image ; $(DEV) sh -c 'cd web && pnpm $(ARGS)'
 .PHONY: check-e2e a11y
 check-e2e: dev-image ; bash scripts/check_e2e.sh
 a11y: dev-image ; SPEC=a11y bash scripts/check_e2e.sh
+# Screenshots and the demo video for the README, PDF and deck (docs/media/), from the replay stack.
+.PHONY: capture
+capture: dev-image ; GREP="$(GREP)" LIVE="$(LIVE)" bash scripts/capture.sh
+# The project report as a PDF (docs/report-pdf/ -> docs/teller-project-report.pdf), from docs/media/.
+.PHONY: docs-pdf
+docs-pdf: dev-image ; $(DEV) uv run python scripts/report_pdf.py && $(DEV) sh -c 'cd web && node scripts/report-pdf.mjs'
 # make browse S=<session> DO='open <url>' | 'read' | 'click "<name>"' | 'type "<name>" "<text>"' |
 # 'wait <seconds>': one command in the named browser session (the browse service keeps it).
 .PHONY: browse browse-stop

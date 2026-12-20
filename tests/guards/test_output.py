@@ -126,6 +126,20 @@ def test_several_reasons_reported_together() -> None:
     }
 
 
+def test_account_history_with_a_date_is_no_claim() -> None:
+    """Decision 211: reading back a record ("opened on 11/08/2025") isn't saying Teller acted. The
+    live capture escalated on exactly these replies."""
+    nothing = ctx(executed=[])
+    assert reasons("Your checking account was opened on 11/08/2025.", nothing) == []
+    assert reasons("The savings account was opened in November 2025.", nothing) == []
+    assert reasons("This card was activated back in 2024 and is still open.", nothing) == []
+    assert reasons("Your card was frozen on 11/12/2025 by a previous request.", nothing) == []
+    # A claim without a date is still a claim; so is one that only mentions today.
+    assert reasons("Your new account was opened.", nothing) == ["unperformed_action"]
+    today = "I've opened a savings account for you today."
+    assert reasons(today, nothing) == ["unperformed_action"]
+
+
 def test_saying_nothing_happened_is_no_claim() -> None:
     """Decision 189: "nothing was changed" is the honest reply after a stopped or expired call."""
     nothing = ctx(executed=[])

@@ -63,6 +63,64 @@ def test_chat_then_events_stream() -> None:
     assert r2["status"] == "reply"
 
 
+def test_trace_link_searches_tempo_for_the_thread() -> None:
+    """Decision 211: the trace link opened Grafana Explore with a bare ID and no query type
+    ("unsupported query type"). It must be a TraceQL search on the turn spans' thread_id."""
+    import json
+    from urllib.parse import parse_qs, urlparse
+
+    from teller.hosts.web import trace_url
+
+    url = trace_url("web-abc123")
+    left = json.loads(parse_qs(urlparse(url).query)["left"][0])
+    q = left["queries"][0]
+    assert q["queryType"] == "traceql"
+    assert q["query"] == '{ span.thread_id = "web-abc123" }'
+    assert left["datasource"] == "tempo"
+
+
+def test_each_thread_gets_its_own_bank_world() -> None:
+    """Contracts section 6: one copy of the bank's database per conversation. With one shared
+    world and the bank's fixed clock, a customer's second identity check collided with the first
+    (`log_verification`: CONFLICT) and every later conversation escalated (decision 211)."""
+    from teller.hosts.web import current_world
+
+    created: list[str] = []
+    signed: list[str] = []
+
+    rt = FakeRuntime()
+    d = deps(
+        ScriptedLLM(
+            call(("get_current_time", {})), say("It is 3:40."),
+            call(("get_current_time", {})), say("It is 3:40."), say("Bye."),
+        )
+    )  # fmt: skip
+
+    def signer(c: ToolCall, customer: str | None) -> str:
+        signed.append(current_world())
+        return "t"
+
+    d.signer = signer
+    app = create_app(
+        session=Session(d), runtime=rt, world_id="shared", world_per_thread=True,
+        new_world=created.append,
+    )  # fmt: skip
+    client = TestClient(app)
+    a = client.post("/chat", json={"message": "what time is it?"}).json()
+    b = client.post("/chat", json={"message": "what time is it?"}).json()
+    assert a["thread_id"] != b["thread_id"]
+    # A world is created once per thread, named after it, and every call and token use it.
+    assert created == [a["thread_id"], b["thread_id"]]
+    assert [m.world_id for _, m in rt.calls] == created
+    assert list(dict.fromkeys(signed)) == created  # tokens are signed in the thread's own world
+    # A later turn on the same thread reuses its world.
+    client.post(
+        "/chat", json={"message": "thanks", "thread_id": a["thread_id"]},
+        headers={"x-thread-token": a["thread_token"]},
+    )  # fmt: skip
+    assert created == [a["thread_id"], b["thread_id"]]
+
+
 def test_default_wiring_uses_the_rule_gate(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
     """M6 replaced the allow-all gate (and its TELLER_DEV_ALLOW_ALL guard) with the rule gate."""
     from teller.gate.policy import RuleGate

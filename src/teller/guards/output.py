@@ -113,6 +113,13 @@ _CONDITION = re.compile(r"\b(once|after|when|if|until|before|unless)\b[^.!?\n]{0
 # changed nothing" (decision 189).
 _NOTHING_BEFORE = re.compile(r"\b(nothing|no|none|neither|nor|never|not)\b[^.!?\n,;]{0,25}$", re.I)
 _NOTHING_AFTER = re.compile(r"^\s+(nothing|none|no\b)", re.I)
+# Reading back a record's history ("was opened on 11/08/2025", "activated back in 2024") is no
+# claim that Teller just acted (decision 211). "today" or "now" keeps it a claim.
+_MONTHS = r"jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec"
+_HISTORY_AFTER = re.compile(
+    r"^\s+(?:back\s+)?(?:on|in|since|during)\s+(?:\d|(?:" + _MONTHS + r")[a-z]*\b|the\s+\d)",
+    re.I,
+)
 
 
 class OutputContext(BaseModel):
@@ -229,6 +236,7 @@ def _unperformed(reply: str, ctx: OutputContext) -> list[str]:
             or _CONDITION.search(reply[: m.start()][-40:])
             or _NOTHING_BEFORE.search(reply[: m.start()][-40:])
             or _NOTHING_AFTER.search(reply[m.end() :])
+            or _HISTORY_AFTER.search(reply[m.end() :])
         ):
             continue
         verb = m.group("verb").lower()

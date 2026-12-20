@@ -1,29 +1,116 @@
 @import "tailwindcss";
 
-/* Colours chosen for at least 4.5:1 contrast on their backgrounds (the accessibility scan). */
+/* Rho-Bank design tokens. Every text colour is at least 4.5:1 on the surface it sits on (the
+   accessibility scan); the teal accent is decorative only, never text on a light surface. */
 @theme {
   --color-background: #ffffff;
-  --color-foreground: #111827;
+  --color-foreground: #0b1324;
+  --color-canvas: #f4f6fa;
   --color-card: #ffffff;
-  --color-card-foreground: #111827;
-  --color-muted: #f3f4f6;
-  --color-muted-foreground: #4b5563;
-  --color-primary: #1d4ed8;
+  --color-card-foreground: #0b1324;
+  --color-muted: #eef1f6;
+  --color-muted-foreground: #52607a;
+  --color-subtle: #f7f9fc;
+  --color-primary: #0f62fe;
+  --color-primary-hover: #0050e6;
+  --color-primary-strong: #0043ce;
   --color-primary-foreground: #ffffff;
-  --color-secondary: #e5e7eb;
-  --color-secondary-foreground: #111827;
+  --color-primary-soft: #edf3ff;
+  --color-secondary: #e9eef6;
+  --color-secondary-foreground: #0b1324;
+  --color-ink: #071a3a;
+  --color-ink-2: #0c2652;
+  --color-ink-muted: #b4c2da;
+  --color-teal: #14b8a6;
   --color-destructive: #b91c1c;
   --color-destructive-foreground: #ffffff;
+  --color-destructive-soft: #fdecec;
+  --color-destructive-text: #9f1239;
   --color-warning: #b45309;
   --color-warning-foreground: #ffffff;
+  --color-warning-soft: #fff6e0;
+  --color-warning-text: #8a3c00;
   --color-success: #15803d;
   --color-success-foreground: #ffffff;
-  --color-border: #d1d5db;
-  --color-ring: #1d4ed8;
+  --color-success-soft: #e8f7ee;
+  --color-success-text: #11643a;
+  --color-violet-soft: #f2efff;
+  --color-violet-text: #4c2fb3;
+  --color-border: #dfe4ec;
+  --color-border-strong: #c5cdd9;
+  --color-ring: #0f62fe;
+
+  --shadow-card: 0 1px 2px rgb(11 19 36 / 0.05), 0 1px 1px rgb(11 19 36 / 0.03);
+  --shadow-raised: 0 1px 2px rgb(11 19 36 / 0.06), 0 8px 24px -6px rgb(11 19 36 / 0.12);
+  --shadow-pop: 0 24px 48px -12px rgb(7 26 58 / 0.35);
+
+  --animate-blink: blink 1.2s ease-in-out infinite;
+  --animate-rise: rise 0.24s ease-out both;
+
+  @keyframes blink {
+    0%,
+    80%,
+    100% {
+      opacity: 0.25;
+      transform: translateY(0);
+    }
+    40% {
+      opacity: 1;
+      transform: translateY(-2px);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, "Segoe UI", "Noto Sans", "Noto Sans Arabic",
+    Tahoma, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 body {
-  background: var(--color-background);
+  background: var(--color-canvas);
   color: var(--color-foreground);
-  font-family: system-ui, "Segoe UI", "Noto Sans", "Noto Sans Arabic", Tahoma, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+}
+
+/* Arabic reads best in a font made for it; Inter has no Arabic letters. */
+[lang="ar"] {
+  font-family: "Noto Sans Arabic", "Segoe UI", Tahoma, var(--font-sans);
+}
+
+::selection {
+  background: #cfe0ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Thin, quiet scrollbars inside panels. */
+.scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: #c5cdd9 transparent;
 }

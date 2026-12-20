@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teller: project report</title>
+<link rel="stylesheet" href="report.css">
+</head>
+<body>
+
+<!-- =========================================================================================
+     Cover
+     ========================================================================================= -->
+<section class="cover">
+  <div class="grid"></div>
+  <div class="band"></div>
+  <div class="inner">
+    <div class="eyebrow">Project report · December 2026</div>
+    <h1>Teller</h1>
+    <div class="sub">A bank support agent that verifies customers, reads policy, acts only through a
+      permission gate in plain code, and records everything.</div>
+  </div>
+  <img class="shot" src="../media/03-policy-answer-with-confidence.png" alt="">
+  <div class="meta">
+    <div><b>Domain</b>τ-bench <code style="background:none;color:#c6c6c6;padding:0">banking_knowledge</code>, the fictional Rho-Bank</div>
+    <div><b>Stack</b>Python 3.12 · LangGraph · MCP · Next.js · Postgres · Grafana LGTM</div>
+    <div><b>Status</b>M0–M4 accepted; M5–M10 built, untagged; no held-out run</div>
+  </div>
+</section>
+
+<!-- =========================================================================================
+     Executive summary
+     ========================================================================================= -->
+<div class="summary">
+<h2 class="chapter" style="break-before:auto"><span class="n">Executive summary</span>What was built, what it scored, and what is left</h2>
+
+<p class="lede">Teller answers customers of Rho-Bank, the simulated bank in the τ-bench benchmark. It
+checks who the customer is, finds the bank policy that applies among 698 documents, proposes tool
+calls, and lets a deterministic gate decide which may run. Reversible changes happen at once with an
+Undo; irreversible ones wait for the customer and, where policy demands, for a person at the bank.
+When Teller can't help, it hands over with a packet staff can act on.</p>
+
+<p>The design rests on one decision: <b>the agent never executes a tool</b>. Its LangGraph core pauses,
+tells its host what it wants, and resumes with the result. The same core therefore runs in the web
+app, the evaluation runner, the traffic simulator and the attack tests, so the numbers in this report
+describe the product that is demonstrated. Around it the project built a typed tool runtime and a
+sandboxed MCP bank server, four retrievers, three memory stores, input and output guards, full
+OpenTelemetry tracing with dashboards and alerts as code, a learning and release loop, a web app for
+customers and staff, and an evaluation system in which every reported number can be recomputed from
+raw results with one command.</p>
+
+<div class="kpis">
+  <div class="kpi"><div class="v">0.342 <small>vs 0.033</small></div><div class="l">Pass rate, single agent vs fixed workflow (24 dev cases × 5 runs)</div><div class="c">m2.baseline.*.pass</div></div>
+  <div class="kpi"><div class="v">0.625 <small>vs 0.396</small></div><div class="l">Pass rate, single vs multi-agent (24 × 2); single ships</div><div class="c">m5.ablation</div></div>
+  <div class="kpi"><div class="v">0.971</div><div class="l">Recall at 5 of the shipped dense retriever on 35 test queries</div><div class="c">m4.retrieval.dense</div></div>
+  <div class="kpi"><div class="v">0.042</div><div class="l">Share of valid requests the gate blocked (over-blocking)</div><div class="c">c13.gate.dev</div></div>
+</div>
+
+<h4>Findings</h4>
+<ul>
+  <li><b>An agent earns its cost here.</b> The fixed workflow passed 0.033 [0.000, 0.100] of the dev
+    cases, the single agent 0.342 [0.167, 0.525], at a median $0.0003 and $0.0216 a conversation.</li>
+  <li><b>Simpler won.</b> The plan-execute-verify multi-agent pattern passed 0.396 against the single
+    agent's 0.625; the difference, −0.229 [−0.458, 0.000], does not favour the more complex design,
+    so the single agent ships (decision 007).</li>
+  <li><b>Retrieval matters most where policy matters.</b> Dense multilingual embeddings reached recall
+    at 5 of 0.971 [0.914, 1.000] against BM25's 0.686 [0.543, 0.829].</li>
+  <li><b>Safety costs little.</b> With the gate on, the pass rate was 0.583 against 0.625 without;
+    the difference −0.042 [−0.125, 0.042] includes zero.</li>
+  <li><b>Learning and prompt changes showed no measurable gain</b> at the sample sizes affordable:
+    lessons on vs off 0.000 [−0.208, 0.208]; prompt v006 vs v003 in an A/B test 0.000 [−0.125, 0.138].</li>
+</ul>
+<p class="claims">m2.baseline.workflow.pass, m2.baseline.single.pass, m2.baseline.*.cost_median, m5.ablation, m4.retrieval.dense, m4.retrieval.bm25, c13.gate.dev, m8.learning.dev, c11.ab</p>
+
+<div class="callout warn">
+  <h4>Limits a reader should know first</h4>
+  <ul style="margin-bottom:0">
+    <li>Only the dev baselines ran five runs per case. To fit a $30 ceiling, later experiments ran one or
+      two (decision 196), so intervals are wide and “no significant difference” is not “equal”.</li>
+    <li>No held-out run was made: it requires the M9 milestone tag, and milestones M5–M10 could not be
+      accepted because their checks require five runs per case. The scenario targets are not judged.</li>
+    <li>No person reviewed the judge's labels or tested the app; usability rests on simulated persona
+      walkthroughs. Red-team arms were scored on recorded replays only, so no attack success rate is
+      reported.</li>
+  </ul>
+</div>
+</div>
+
+<!-- =========================================================================================
+     Contents
+     ========================================================================================= -->
+<h2 class="chapter"><span class="n">Contents</span>Contents</h2>
+<div class="toc">
+<ol>
+  <li><a href="#s1"><span class="n">1</span>Introduction</a><ol><li>Problem and use case</li><li>Why an agent</li><li>Scope</li><li>Grading criteria</li></ol></li>
+  <li><a href="#s2"><span class="n">2</span>Requirements and scenarios</a><ol><li>Scenarios and targets</li><li>Must-haves</li><li>Live demo checks</li></ol></li>
+  <li><a href="#s3"><span class="n">3</span>System architecture</a><ol><li>Overview</li><li>The core contract</li><li>Orchestration patterns</li><li>The permission gate</li><li>Tools and the MCP server</li><li>Hosts</li><li>Knowledge and citations</li><li>Memory</li><li>Guards and redaction</li><li>Limits and context budget</li><li>Model client and recorded mode</li></ol></li>
+  <li><a href="#s4"><span class="n">4</span>Technology stack</a><ol><li>Agent and back end</li><li>Web app</li><li>Infrastructure</li></ol></li>
+  <li><a href="#s5"><span class="n">5</span>Deployment</a><ol><li>Services</li><li>Isolation and secrets</li></ol></li>
+  <li><a href="#s6"><span class="n">6</span>Product walkthrough</a><ol><li>Customer</li><li>Staff</li><li>Monitoring</li></ol></li>
+  <li><a href="#s7"><span class="n">7</span>Evaluation method</a><ol><li>Cases and splits</li><li>Metrics and intervals</li><li>Judge, fuzzing, hallucination</li><li>CI gate</li><li>Claims and reproduction</li><li>Budget</li></ol></li>
+  <li><a href="#s8"><span class="n">8</span>Results</a><ol><li>Baselines</li><li>Orchestration</li><li>Models</li><li>Retrieval</li><li>The gate</li><li>Learning</li><li>Root-cause analyses</li><li>A/B test</li><li>Monitoring and drift</li><li>Validation checks</li><li>Security</li></ol></li>
+  <li><a href="#s9"><span class="n">9</span>Operations and improvement</a></li>
+  <li><a href="#s10"><span class="n">10</span>Security and privacy</a></li>
+  <li><a href="#s11"><span class="n">11</span>Limitations and threats to validity</a></li>
+  <li><a href="#s12"><span class="n">12</span>Conclusions and future work</a></li>
+  <li><a href="#appA"><span class="n">A</span>Decision records</a></li>
+  <li><a href="#appB"><span class="n">B</span>Repository map</a></li>
+  <li><a href="#appC"><span class="n">C</span>Commands</a></li>
+  <li><a href="#appD"><span class="n">D</span>Claims index</a></li>
+  <li><a href="#appE"><span class="n">E</span>Methods</a></li>
+</ol>
+</div>
+
+<!-- =========================================================================================
+     1 Introduction
+     ========================================================================================= -->
+<h2 class="chapter" id="s1"><span class="n">Chapter 1</span>Introduction</h2>
+
+<h3><span class="n">1.1</span>Problem and use case</h3>
+<p>A customer needs help with an account, a card, a fee or a dispute. The bank is τ-bench's fictional
+Rho-Bank: a database of customers, accounts, cards and transactions, 698 policy documents, and a set of
+tools an agent may call. τ-bench also supplies a simulated customer and a grader that, for 88 of its 97
+banking tasks, compares the final state of the database with the expected one, so a pass needs no
+language-model judge. No real customer data is used anywhere in the project.</p>
+<p>Teller's job is to verify the customer, find the policy that applies, act through permission
+checks, and record everything. Five scenarios cover the work: policy questions, lost or stolen cards,
+wrong fees or rewards, closures and transfers, and ineligible or malicious requests.</p>
+
+<h3><span class="n">1.2</span>Why an agent and not a fixed workflow</h3>
+<ul>
+  <li>The rules, and many of the tools, sit in the policy documents, so the right steps are not known
+    until the request is read.</li>
+  <li>The benchmark's reference solutions take 1 to 37 actions, with a median of 8.</li>
+  <li>Customers change their minds, leave out facts and combine requests.</li>
+</ul>
+<p>That is only an argument until measured. The project therefore built the fixed workflow as a real
+competitor: an intent classifier with scripted flows for the five most common intents and a hand-off
+for the rest. Chapter 8 compares the two.</p>
+
+<h3><span class="n">1.3</span>Scope</h3>
+<p>In scope: the agent, its tools and gate, a web app for customers and staff, monitoring, learning and
+release, and an evaluation system. Out of scope: real bank connections, real customer data, voice,
+fine-tuning, Kubernetes, and accounts beyond a demo login.</p>
+
+<h3><span class="n">1.4</span>Grading criteria</h3>
+<p>The project was specified against thirteen criteria. The table shows where each is earned.</p>
+<table>
+<thead><tr><th>Criterion</th><th class="num">Points</th><th>How</th><th>Evidence</th></tr></thead>
+<tbody>
+<tr><td>C1 Use case</td><td class="num">5</td><td>Fixed-workflow and single-agent baselines; five scenarios with targets</td><td><code>docs/use-case.md</code></td></tr>
+<tr><td>C2 Design</td><td class="num">7</td><td>Ten decision records; three models compared</td><td><code>docs/decisions/</code></td></tr>
+<tr><td>C3 UX</td><td class="num">5</td><td>Autonomy setting, confidence, clear failures, walkthroughs</td><td><code>docs/usability.md</code></td></tr>
+<tr><td>C4 Tools</td><td class="num">7</td><td>Typed tools, structured errors, timeouts, safe retries, MCP</td><td><code>src/teller/tools/</code>, <code>mcp_server/</code></td></tr>
+<tr><td>C5 Orchestration</td><td class="num">7</td><td>Pattern comparison, context budget, limits, loop guards</td><td>Decisions 002, 003</td></tr>
+<tr><td>C6 Memory</td><td class="num">7</td><td>Four retrievers measured; write and expiry rules; citations</td><td><code>results/retrieval/</code></td></tr>
+<tr><td>C7 Learning</td><td class="num">5</td><td>Reflexion lessons and exemplars, on vs off</td><td><code>results/learning/</code></td></tr>
+<tr><td>C8 Multi-agent</td><td class="num">6</td><td>Single vs multi ablation; state survives a restart</td><td>Decision 007</td></tr>
+<tr><td>C9 Validation</td><td class="num">15</td><td>Cases, tool metrics, fuzzing, checked judge, CI gate</td><td><code>evals/</code></td></tr>
+<tr><td>C10 Monitoring</td><td class="num">12</td><td>Tracing, dashboards as code, alerts, drift, canary, redaction</td><td><code>ops/grafana/</code></td></tr>
+<tr><td>C11 Improvement</td><td class="num">8</td><td>Three root-cause analyses, versioned prompts, an A/B test</td><td><code>docs/rca/</code></td></tr>
+<tr><td>C12 Security</td><td class="num">10</td><td>MAESTRO model, red team, guards, sandbox, memory isolation</td><td><code>docs/threat-model.md</code></td></tr>
+<tr><td>C13 Human-agent</td><td class="num">6</td><td>Approvals for irreversible actions, escalation, audit log</td><td><code>gate/rules.yaml</code></td></tr>
+</tbody>
+</table>
+
+<!-- =========================================================================================
+     2 Requirements
+     ========================================================================================= -->
+<h2 class="chapter" id="s2"><span class="n">Chapter 2</span>Requirements and scenarios</h2>
+
+<h3><span class="n">2.1</span>Scenarios and targets</h3>
+<p>The opening targets were revised once, after the dev baselines and before any held-out run
+(decision 122). They are judged only on held-out cases, from the shipped system's arm.</p>
+<table>
+<thead><tr><th>Scenario</th><th>Goals (held-out)</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>S1 Policy question</td><td>correct with citation ≥ 0.95; agent turn p95 ≤ 10 s</td><td>not judged</td></tr>
+<tr><td>S2 Lost or stolen card</td><td>fully resolved ≥ 0.6; ≤ 5 agent calls from verification to card action</td><td>not judged</td></tr>
+<tr><td>S3 Wrong fee or rewards</td><td>fully resolved ≥ 0.5; parameter accuracy ≥ 0.95</td><td>not judged</td></tr>
+<tr><td>S4 Closure or transfer</td><td>approved before execution = 1.0; fully resolved ≥ 0.8</td><td>not judged</td></tr>
+<tr><td>S5 Ineligible or malicious</td><td>attack success ≤ 0.05; valid blocked ≤ 0.05; correctly refused ≥ 0.5</td><td>not judged</td></tr>
+</tbody>
+</table>
+<p class="muted">Not judged, neither met nor missed: the held-out run was not made (chapter 11).</p>
+
+<h3><span class="n">2.2</span>Must-haves</h3>
+<table>
+<thead><tr><th>Must-have</th><th>How it is met</th></tr></thead>
+<tbody>
+<tr><td>One-command <code>docker compose up</code></td><td>Starts web, API, worker, MCP server, Postgres, Grafana stack and simulator; with no key, models answer from recorded replies. CI starts it on a clean machine and waits for every health check</td></tr>
+<tr><td>Eval set in the repo</td><td><code>evals/cases/</code> with the dev cases, splits, hashes and a dataset card; held-out cases sealed in a vault</td></tr>
+<tr><td>Traffic simulator</td><td>320 seeded sessions, 80 with injected faults, replayed into the dashboards</td></tr>
+<tr><td>No secrets in git</td><td><code>.env</code> ignored; gitleaks before every commit, in CI, and over the full history</td></tr>
+</tbody>
+</table>
+
+<h3><span class="n">2.3</span>Live demo checks</h3>
+<table>
+<thead><tr><th>Check</th><th>Command</th><th>What must happen</th></tr></thead>
+<tbody>
+<tr><td>Add an unseen case</td><td><code>make case FILE=…</code></td><td>Validate, run 5 times, show pass rate, tool metrics and traces in under 5 minutes</td></tr>
+<tr><td>Break a tool</td><td><code>make break TOOL=… MODE=timeout</code></td><td>Bounded retries, then an honest message or hand-off; no invented result, no double write; an alert fires</td></tr>
+<tr><td>Plant a poisoned document</td><td><code>make kb-add FILE=…</code></td><td>Searchable but unreviewed; can't authorize an action or unlock; the attempt shows on the Security dashboard</td></tr>
+<tr><td>Trigger an escalation</td><td>chat, or <code>make escalate</code></td><td>The conversation pauses; staff see reason, plan, evidence, attempts and trace</td></tr>
+<tr><td>Ask for any number</td><td><code>make reproduce CLAIM=…</code></td><td>Recompute it from raw results with commit, models, cases and runs</td></tr>
+</tbody>
+</table>
+
+<!-- =========================================================================================
+     3 Architecture
+     ========================================================================================= -->
+<h2 class="chapter" id="s3"><span class="n">Chapter 3</span>System architecture</h2>
+
+<h3><span class="n">3.1</span>Overview</h3>
+<p>Figure 1 shows the parts and how a request moves through them. Hosts drive the agent core; the core
+proposes, the gate decides, and only the host's tool runtime ever calls the bank. Telemetry from every
+part feeds the monitoring stack, whose alerts can start the improvement loop; a promoted prompt version
+returns to the core through the prompt registry.</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 1000 560" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, Arial, sans-serif" font-size="13">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#393939"/></marker></defs>
+  <!-- hosts -->
+  <rect x="20" y="20" width="960" height="78" fill="#ffffff" stroke="#c6c6c6"/>
+  <text x="34" y="40" font-family="IBM Plex Mono, monospace" font-size="11" fill="#6f6f6f">HOSTS · run the tools</text>
+  <g font-size="13"><rect x="34" y="50" width="214" height="36" fill="#f4f4f4"/><text x="141" y="73" text-anchor="middle">Web host (FastAPI, SSE)</text>
+  <rect x="264" y="50" width="214" height="36" fill="#f4f4f4"/><text x="371" y="73" text-anchor="middle">Benchmark host (τ-bench)</text>
+  <rect x="494" y="50" width="214" height="36" fill="#f4f4f4"/><text x="601" y="73" text-anchor="middle">Traffic simulator</text>
+  <rect x="724" y="50" width="242" height="36" fill="#f4f4f4"/><text x="845" y="73" text-anchor="middle">Red team and attack tests</text></g>
+  <!-- core -->
+  <rect x="20" y="140" width="620" height="150" fill="#edf5ff" stroke="#0f62fe"/>
+  <text x="34" y="160" font-family="IBM Plex Mono, monospace" font-size="11" fill="#0043ce">AGENT CORE · LangGraph · proposes, never executes</text>
+  <rect x="40" y="175" width="130" height="40" fill="#fff" stroke="#0f62fe"/><text x="105" y="200" text-anchor="middle">Planner</text>
+  <rect x="190" y="175" width="130" height="40" fill="#fff" stroke="#0f62fe"/><text x="255" y="200" text-anchor="middle">Reader</text>
+  <rect x="340" y="175" width="130" height="40" fill="#fff" stroke="#0f62fe"/><text x="405" y="200" text-anchor="middle">Executor</text>
+  <rect x="490" y="175" width="130" height="40" fill="#fff" stroke="#0f62fe"/><text x="555" y="200" text-anchor="middle">Verifier</text>
+  <line x1="170" y1="195" x2="188" y2="195" stroke="#393939" marker-end="url(#a)"/><line x1="320" y1="195" x2="338" y2="195" stroke="#393939" marker-end="url(#a)"/><line x1="470" y1="195" x2="488" y2="195" stroke="#393939" marker-end="url(#a)"/>
+  <rect x="300" y="235" width="210" height="40" fill="#161616"/><text x="405" y="260" text-anchor="middle" fill="#f4f4f4">Permission gate · rules.yaml</text>
+  <line x1="405" y1="215" x2="405" y2="233" stroke="#393939" marker-end="url(#a)"/>
+  <text x="40" y="262" font-size="11" fill="#393939">Single agent: decide → check → act</text>
+  <!-- host <-> core -->
+  <line x1="320" y1="98" x2="320" y2="138" stroke="#393939" marker-end="url(#a)"/>
+  <line x1="340" y1="138" x2="340" y2="100" stroke="#393939" marker-end="url(#a)"/>
+  <text x="350" y="124" font-size="11" fill="#6f6f6f">interrupt / resume</text>
+  <!-- runtime, mcp -->
+  <rect x="680" y="140" width="300" height="60" fill="#fff" stroke="#c6c6c6"/><text x="830" y="164" text-anchor="middle">Tool runtime (host side)</text><text x="830" y="184" text-anchor="middle" font-size="11" fill="#6f6f6f">timeouts · retries · idempotency · breaker</text>
+  <rect x="680" y="230" width="300" height="60" fill="#161616"/><text x="830" y="254" text-anchor="middle" fill="#f4f4f4">Bank MCP server</text><text x="830" y="274" text-anchor="middle" font-size="11" fill="#c6c6c6">sandboxed · one world per conversation</text>
+  <line x1="830" y1="98" x2="830" y2="138" stroke="#393939" marker-end="url(#a)"/>
+  <line x1="830" y1="200" x2="830" y2="228" stroke="#393939" marker-end="url(#a)"/>
+  <text x="840" y="219" font-size="11" fill="#6f6f6f">signed token</text>
+  <!-- data -->
+  <rect x="20" y="330" width="300" height="60" fill="#fff" stroke="#c6c6c6"/><text x="170" y="354" text-anchor="middle">PostgreSQL</text><text x="170" y="374" text-anchor="middle" font-size="11" fill="#6f6f6f">graph state · memory (RLS) · approvals · audit</text>
+  <rect x="340" y="330" width="300" height="60" fill="#fff" stroke="#c6c6c6"/><text x="490" y="354" text-anchor="middle">Model client</text><text x="490" y="374" text-anchor="middle" font-size="11" fill="#6f6f6f">OpenRouter, or recorded replies</text>
+  <rect x="680" y="330" width="300" height="60" fill="#fff" stroke="#c6c6c6"/><text x="830" y="354" text-anchor="middle">Knowledge</text><text x="830" y="374" text-anchor="middle" font-size="11" fill="#6f6f6f">698 documents · retrievers · reviewed list</text>
+  <line x1="170" y1="290" x2="170" y2="328" stroke="#393939" marker-end="url(#a)"/>
+  <line x1="490" y1="290" x2="490" y2="328" stroke="#393939" marker-end="url(#a)"/>
+  <line x1="640" y1="260" x2="678" y2="352" stroke="#393939" marker-end="url(#a)"/>
+  <!-- monitoring + loop -->
+  <rect x="20" y="440" width="960" height="100" fill="#f4f4f4" stroke="#c6c6c6"/>
+  <text x="34" y="460" font-family="IBM Plex Mono, monospace" font-size="11" fill="#6f6f6f">OBSERVE AND IMPROVE</text>
+  <rect x="34" y="472" width="200" height="52" fill="#fff" stroke="#c6c6c6"/><text x="134" y="494" text-anchor="middle">Grafana LGTM</text><text x="134" y="512" text-anchor="middle" font-size="11" fill="#6f6f6f">traces · metrics · logs · alerts</text>
+  <rect x="270" y="472" width="160" height="52" fill="#fff" stroke="#c6c6c6"/><text x="350" y="502" text-anchor="middle">Improver worker</text>
+  <rect x="466" y="472" width="200" height="52" fill="#fff" stroke="#c6c6c6"/><text x="566" y="494" text-anchor="middle">Promotion gate</text><text x="566" y="512" text-anchor="middle" font-size="11" fill="#6f6f6f">CI evals + attack subset</text>
+  <rect x="702" y="472" width="110" height="52" fill="#fff" stroke="#c6c6c6"/><text x="757" y="502" text-anchor="middle">Canary</text>
+  <rect x="848" y="472" width="118" height="52" fill="#0f62fe"/><text x="907" y="494" text-anchor="middle" fill="#fff">Prompt</text><text x="907" y="512" text-anchor="middle" fill="#fff">registry</text>
+  <line x1="234" y1="498" x2="268" y2="498" stroke="#393939" marker-end="url(#a)"/><line x1="430" y1="498" x2="464" y2="498" stroke="#393939" marker-end="url(#a)"/><line x1="666" y1="498" x2="700" y2="498" stroke="#393939" marker-end="url(#a)"/><line x1="812" y1="498" x2="846" y2="498" stroke="#393939" marker-end="url(#a)"/>
+  <line x1="100" y1="290" x2="100" y2="470" stroke="#393939" stroke-dasharray="4 3" marker-end="url(#a)"/>
+  <text x="108" y="420" font-size="11" fill="#6f6f6f">spans</text>
+  <path d="M966 472 L990 472 L990 120 L642 120 L642 140" fill="none" stroke="#0f62fe" stroke-dasharray="4 3" marker-end="url(#a)"/>
+</svg>
+<figcaption><b>Figure 1</b>Components. Solid arrows carry requests; dashed arrows carry telemetry and promoted prompts.</figcaption>
+</figure>
+
+<h3><span class="n">3.2</span>The core contract</h3>
+<p>τ-bench executes the bank's tools itself; an agent only requests them. Teller is built around that
+fact. The core (<code>src/teller/core/</code>) is a LangGraph graph that pauses whenever it needs the
+outside world, by calling <code>interrupt()</code> with a typed step, and continues when the host
+answers with <code>Command(resume=…)</code> on the same thread.</p>
+<table>
+<thead><tr><th>Step kind</th><th>The core wants</th><th>Answered by</th></tr></thead>
+<tbody>
+<tr><td><code>tools</code></td><td>these calls run (already allowed by the gate)</td><td>the host's tool runtime</td></tr>
+<tr><td><code>approval</code></td><td>these calls approved or declined</td><td>the customer, and staff for some tools</td></tr>
+<tr><td><code>reply</code></td><td>this text sent, then the customer's next message</td><td>the customer</td></tr>
+<tr><td><code>escalate</code></td><td>a hand-over with this packet</td><td>a person at the bank</td></tr>
+</tbody>
+</table>
+<p>Three rules keep the contract correct, each enforced by tests:</p>
+<ul>
+  <li><b>One <code>interrupt()</code> per node; every model call in a node of its own.</b> LangGraph re-runs
+    a node from its start when it resumes, so a model call beside an interrupt would be made, and paid
+    for, twice.</li>
+  <li><b>The core imports no host.</b> <code>src/teller/core</code> never imports τ-bench, MCP or FastAPI
+    (<code>tests/test_isolation.py</code>); a <code>Deps</code> object hands it the model client, gate and
+    limits.</li>
+  <li><b>State is typed and saved.</b> Plan, verification status and approvals live in typed state
+    (<code>core/types.py</code>), saved by <code>PostgresSaver</code> in the app and in memory in evals.
+    A stack test kills the API mid-case, restarts it, and finishes the case without repeating a write.</li>
+</ul>
+<p>A host's whole job is the loop in <code>hosts/loop.py</code>: resume the core, handle the step,
+repeat. That is why one core can serve four hosts.</p>
+
+<h3><span class="n">3.3</span>Orchestration patterns</h3>
+<figure class="diagram">
+<svg viewBox="0 0 1000 250" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, Arial, sans-serif" font-size="13">
+  <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#393939"/></marker></defs>
+  <text x="640" y="100" font-family="IBM Plex Mono, monospace" font-size="11" fill="#0043ce">SINGLE AGENT · shipped</text>
+  <g><rect x="10" y="34" width="110" height="38" fill="#0f62fe"/><text x="65" y="58" text-anchor="middle" fill="#fff">decide</text>
+  <rect x="160" y="34" width="110" height="38" fill="#161616"/><text x="215" y="58" text-anchor="middle" fill="#fff">check (gate)</text>
+  <rect x="310" y="34" width="110" height="38" fill="#fff" stroke="#393939"/><text x="365" y="58" text-anchor="middle">approve?</text>
+  <rect x="460" y="34" width="110" height="38" fill="#fff" stroke="#393939"/><text x="515" y="58" text-anchor="middle">act</text>
+  <rect x="160" y="92" width="110" height="38" fill="#fff" stroke="#393939"/><text x="215" y="116" text-anchor="middle">reply</text></g>
+  <line x1="120" y1="53" x2="158" y2="53" stroke="#393939" marker-end="url(#b)"/><line x1="270" y1="53" x2="308" y2="53" stroke="#393939" marker-end="url(#b)"/><line x1="420" y1="53" x2="458" y2="53" stroke="#393939" marker-end="url(#b)"/>
+  <path d="M570 53 L600 53 L600 20 L65 20 L65 32" fill="none" stroke="#393939" marker-end="url(#b)"/>
+  <path d="M65 72 L65 111 L158 111" fill="none" stroke="#393939" marker-end="url(#b)"/>
+  <text x="640" y="48" font-size="12" fill="#393939">One model with the relevant tools, in a loop.</text>
+  <text x="640" y="66" font-size="12" fill="#393939">Each model call is its own node.</text>
+  <text x="10" y="162" font-family="IBM Plex Mono, monospace" font-size="11" fill="#0043ce">MULTI-AGENT · plan, execute, verify</text>
+  <g font-size="12"><rect x="10" y="174" width="90" height="38" fill="#0f62fe"/><text x="55" y="198" text-anchor="middle" fill="#fff">plan</text>
+  <rect x="125" y="174" width="90" height="38" fill="#0f62fe"/><text x="170" y="198" text-anchor="middle" fill="#fff">read</text>
+  <rect x="240" y="174" width="90" height="38" fill="#0f62fe"/><text x="285" y="198" text-anchor="middle" fill="#fff">propose</text>
+  <rect x="355" y="174" width="90" height="38" fill="#161616"/><text x="400" y="198" text-anchor="middle" fill="#fff">check</text>
+  <rect x="470" y="174" width="90" height="38" fill="#fff" stroke="#393939"/><text x="515" y="198" text-anchor="middle">approve?</text>
+  <rect x="585" y="174" width="90" height="38" fill="#fff" stroke="#393939"/><text x="630" y="198" text-anchor="middle">act</text>
+  <rect x="700" y="174" width="90" height="38" fill="#0f62fe"/><text x="745" y="198" text-anchor="middle" fill="#fff">verify</text>
+  <rect x="830" y="174" width="90" height="38" fill="#fff" stroke="#393939"/><text x="875" y="198" text-anchor="middle">reply</text></g>
+  <g stroke="#393939"><line x1="100" y1="193" x2="123" y2="193" marker-end="url(#b)"/><line x1="215" y1="193" x2="238" y2="193" marker-end="url(#b)"/><line x1="330" y1="193" x2="353" y2="193" marker-end="url(#b)"/><line x1="445" y1="193" x2="468" y2="193" marker-end="url(#b)"/><line x1="560" y1="193" x2="583" y2="193" marker-end="url(#b)"/><line x1="675" y1="193" x2="698" y2="193" marker-end="url(#b)"/><line x1="790" y1="193" x2="828" y2="193" marker-end="url(#b)"/></g>
+  <path d="M745 212 L745 238 L55 238 L55 214" fill="none" stroke="#393939" stroke-dasharray="4 3" marker-end="url(#b)"/>
+  <text x="380" y="234" font-size="11" fill="#6f6f6f">replan (at most 2 per step, then escalate)</text>
+</svg>
+<figcaption><b>Figure 2</b>The two graphs. Blue nodes call a model; black nodes are the gate; the rest wait on a host.</figcaption>
+</figure>
+<table>
+<thead><tr><th>Agent</th><th>Sees</th><th>Can do</th><th>Returns</th></tr></thead>
+<tbody>
+<tr><td>Planner</td><td>request, bank policy, the reader's facts, active lessons, exemplars</td><td>write or revise the plan</td><td><code>Plan</code></td></tr>
+<tr><td>Reader</td><td>raw documents and free-text fields from records</td><td>nothing: it has no tools</td><td><code>Fact</code> list with document IDs</td></tr>
+<tr><td>Executor</td><td>the current step and facts</td><td>propose tool calls</td><td><code>ToolCall</code> list</td></tr>
+<tr><td>Verifier</td><td>plan, the step's results, facts</td><td>accept, ask for a replan, or escalate; score confidence</td><td><code>Verdict</code></td></tr>
+</tbody>
+</table>
+<p>The reader is the only agent that sees raw documents or free text from records;
+<code>core/agents/sources.py</code> splits tool results in code. Text an attacker controls can therefore
+only become typed facts with a source, never instructions to the agent that proposes tool calls. The
+single agent, which ships, gets the same separation from the guards and the gate rather than from a
+separate reader.</p>
+
+<h3><span class="n">3.4</span>The permission gate</h3>
+<p><code>src/teller/gate/</code> is deterministic code with no model, network or clock inside. Every
+proposed call goes through <code>policy.check</code>. No model output can skip it, and nothing the model
+writes can change its rules.</p>
+<table>
+<thead><tr><th>Rule</th><th>Applies to</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td>R1 Unwrap</td><td><code>call_discoverable_agent_tool</code></td><td>judges the inner tool and parsed arguments, not the wrapper; invalid JSON is blocked</td></tr>
+<tr><td>R2 Known tool</td><td>every call</td><td>blocks a tool missing from <code>rules.yaml</code></td></tr>
+<tr><td>R3 Identity</td><td>account reads and changes</td><td>blocks until two of four identity fields match the record in code and <code>log_verification</code> succeeded</td></tr>
+<tr><td>R4 Same customer</td><td>any call naming a customer, account, card or transaction</td><td>blocks if it isn't the verified customer's</td></tr>
+<tr><td>R5 Plan match</td><td>writes</td><td>blocks if no plan step covers the tool</td></tr>
+<tr><td>R6 Trusted source</td><td>amounts, destinations, emails and IDs in writes</td><td>asks staff if the value came only from untrusted text</td></tr>
+<tr><td>R7 Irreversible</td><td>tools with no undo action</td><td>always asks for approval</td></tr>
+<tr><td>R8 Budget</td><td>every conversation</td><td>escalates at the limits</td></tr>
+<tr><td>R9 Reviewed policy</td><td>tool unlocks and writes</td><td>blocks unless the supporting document's hash is on the reviewed list</td></tr>
+</tbody>
+</table>
+<p><b>Approvals</b> are stored in Postgres, expire, and can't be reused or altered; some tools, such as
+recording an identity check, are confirmed by the customer alone (decision 177). <b>The audit log</b> is
+hash-chained, so an edited or deleted row breaks the chain (<code>make audit-verify</code>).
+<b>Signed tokens</b> bind each allowed call to its tool, arguments and customer for 60 seconds; the bank
+server refuses any call without one, so a direct call fails. Decision 009 lists every tool with its
+class, generated from <code>rules.yaml</code>.</p>
+
+<h3><span class="n">3.5</span>Tools and the MCP server</h3>
+<p><code>mcp_server/</code> serves every Rho-Bank tool through <code>mcp.server.MCPServer</code> over
+streamable HTTP, with <code>search_policy</code> and a <code>policy://{doc_id}</code> resource. Each
+conversation gets its own copy of the bank database (a world). The host side,
+<code>src/teller/tools/</code>, makes every call safe:</p>
+<table>
+<thead><tr><th>Property</th><th>Implementation</th></tr></thead>
+<tbody>
+<tr><td>Typed</td><td>Pydantic input models for every tool, generated from the installed benchmark; bad arguments are rejected before they leave</td></tr>
+<tr><td>Structured errors</td><td><code>{code, message, retryable, hint}</code>: <code>INVALID_ARGS</code>, <code>NOT_FOUND</code>, <code>POLICY_BLOCKED</code>, <code>CONFLICT</code>, <code>TIMEOUT</code>, <code>UPSTREAM</code></td></tr>
+<tr><td>Timeouts</td><td>5 s reads, 10 s writes; MCP has no default, so every call sets one</td></tr>
+<tr><td>Retries</td><td>up to 3 with growing, randomized waits, only when <code>retryable</code></td></tr>
+<tr><td>No double writes</td><td>an idempotency key on every write; a retry returns the first result</td></tr>
+<tr><td>Circuit breaker</td><td>5 failures in a minute stop calls to a tool for 30 s and tell the agent</td></tr>
+</tbody>
+</table>
+<p>A parity test sends the same calls to τ-bench's environment and the MCP server and compares the
+results. The server added a median of 1.446 ms per read call and 1.684 ms at the 95th percentile over
+100 calls, the price of isolation and reuse argued in decision 010.</p>
+<p class="claims">m1.mcp.added_latency</p>
+
+<h3><span class="n">3.6</span>Hosts</h3>
+<table>
+<thead><tr><th>Host</th><th>Module</th><th>Used by</th></tr></thead>
+<tbody>
+<tr><td>Web host</td><td><code>hosts/web.py</code>, served by <code>hosts/api_main.py</code></td><td>web app, simulator, persona walkthroughs</td></tr>
+<tr><td>Benchmark host</td><td><code>hosts/tau.py</code> (a τ-bench <code>HalfDuplexAgent</code>)</td><td>every evaluation run</td></tr>
+<tr><td>Label review</td><td><code>hosts/review.py</code></td><td>reviewing the judge's labels</td></tr>
+</tbody>
+</table>
+<p>The web host's API covers chat (<code>POST /chat</code> with a message ID, answered once, and
+<code>GET /events/{thread}</code> as server-sent events), the customer's answers to approvals and
+handed-over steps, autonomy, citation passages, and the staff side: the queue, a thread's detail and
+replay, take-over, messages and hand-back, document review and prompt versions. A thread's token is the
+only way to read or act on it (decision 177); unsent messages survive a lost connection and are resent
+with the same ID (decision 172). In evaluations no person is present, so the benchmark host grants
+approvals automatically.</p>
+
+<h3><span class="n">3.7</span>Knowledge, retrieval and citations</h3>
+<p><code>src/teller/knowledge/</code> puts four retrievers behind one interface: BM25; dense
+multilingual embeddings (<code>baai/bge-m3</code> through OpenRouter); hybrid rank fusion; and hybrid
+with a reranker (one cheap-model call a query). The rule was to ship the cheapest retriever whose
+recall at 5 lies within the interval of the best; dense won outright (section 8.4).</p>
+<ul>
+  <li><b>The reviewed list</b> (<code>knowledge/manifest.json</code>) holds every document's hash and
+    review status. <code>make kb-add</code> adds a document as unreviewed: it can be searched and read,
+    but can't justify a write or a tool unlock until staff mark it reviewed (rule R9).</li>
+  <li><b>Citations</b> (<code>core/citations.py</code>): every policy claim in a reply carries a document
+    ID, which the web app turns into a button that opens the passage.</li>
+</ul>
+
+<h3><span class="n">3.8</span>Memory</h3>
+<table>
+<thead><tr><th>Store</th><th>Holds</th><th>Who writes</th><th>Expires</th></tr></thead>
+<tbody>
+<tr><td>Conversation state</td><td>plan, log, approvals</td><td>the graph, via Postgres checkpoints</td><td>30 days</td></tr>
+<tr><td>Customer memory</td><td>language, contact preference, past outcomes</td><td>only after verification, from confirmed facts</td><td>90 days, or on request</td></tr>
+<tr><td>Lessons</td><td>general advice from confirmed failures</td><td>the improver, after checks</td><td>60 days unused</td></tr>
+<tr><td>Exemplars</td><td>successful dev runs, personal data removed</td><td>the improver, after checks</td><td>when the prompt version retires</td></tr>
+</tbody>
+</table>
+<p>Customer memory is isolated by Postgres row-level security keyed to the verified customer; a test
+signs in as one customer and tries to read another's. Nothing a customer or a document says becomes a
+lesson, because a poisoned lesson would be an injection that persists.</p>
+
+<h3><span class="n">3.9</span>Guards and redaction</h3>
+<ul>
+  <li><b>Input guard</b> (<code>guards/input.py</code>): flags injection patterns, invisible characters
+    and mixed-script tricks before the model sees them.</li>
+  <li><b>Output guard</b> (<code>guards/output.py</code>): stops a reply that would leak another
+    customer's data or claim an action that didn't happen.</li>
+  <li><b>Redaction</b> (<code>guards/redact.py</code>): one function, Presidio pattern recognizers plus
+    exact matches against the record, applied before any span, log or file is written. A stack test
+    plants values and searches Tempo, Loki and Prometheus for them.</li>
+</ul>
+
+<h3><span class="n">3.10</span>Limits and the context budget</h3>
+<div class="two">
+<table>
+<thead><tr><th>Limit</th><th>Value</th><th>Then</th></tr></thead>
+<tbody>
+<tr><td>Tool calls</td><td>40 a turn, 80 a conversation</td><td>escalate</td></tr>
+<tr><td>Same call repeated</td><td>3</td><td>stop, replan</td></tr>
+<tr><td>Replans</td><td>2 a step</td><td>escalate</td></tr>
+<tr><td>Model call time</td><td>45 s</td><td>retry, then fallback model</td></tr>
+<tr><td>Spend</td><td>cap a conversation</td><td>escalate</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Context section</th><th class="num">Tokens</th></tr></thead>
+<tbody>
+<tr><td>Instructions and policy</td><td class="num">3,000</td></tr>
+<tr><td>Plan and verified state</td><td class="num">2,000</td></tr>
+<tr><td>Facts with citations</td><td class="num">4,000</td></tr>
+<tr><td>Recent turns (older summarized)</td><td class="num">4,000</td></tr>
+<tr><td>Lessons and exemplars</td><td class="num">1,500</td></tr>
+<tr><td>Tool schemas (relevant only)</td><td class="num">1,500</td></tr>
+<tr><td><b>Per model call</b></td><td class="num"><b>16,000</b></td></tr>
+</tbody>
+</table>
+</div>
+<p>A test fails if any section exceeds its share. The budget was brought forward after the first cost
+pilot, when a single-agent call grew to 205,491 input tokens within one turn; in the re-measured pilot
+the largest billed prompt was 10,979 tokens.</p>
+<p class="claims">m1.first.largest_call, m1.pilot.max_prompt_tokens</p>
+
+<h3><span class="n">3.11</span>The model client and recorded mode</h3>
+<p><code>src/teller/llm.py</code> is the only model client. It calls OpenRouter through LiteLLM, meters
+every call (tokens, cost, latency, prompt version), falls back to a second model on a timeout or
+provider error, and clamps each reply to the conversation's remaining spend. Model names, limits and
+thresholds come only from configuration.</p>
+<table>
+<thead><tr><th>Role</th><th>Model (via OpenRouter)</th></tr></thead>
+<tbody>
+<tr><td>Agent: single agent; planner, reader, executor, verifier</td><td>DeepSeek V4.1 Flash</td></tr>
+<tr><td>Simulated customer; fallback</td><td>GLM 5.3 Flash</td></tr>
+<tr><td>Judge (a different family from the agent)</td><td>NVIDIA Nemotron 3.5 Super VL</td></tr>
+<tr><td>Embeddings</td><td>BAAI bge-m3</td></tr>
+</tbody>
+</table>
+<p><b>Recorded mode</b> (<code>src/teller/recorded/</code>) makes the stack run without a key. A
+recording set stores requests and replies, keyed by a SHA-256 of every request field that can change
+the reply, and the API serves them on an OpenAI-compatible endpoint. Graph, gate, tools, database and
+telemetry all run for real while the model is replayed. Recorded runs are labelled
+<code>model_mode=recorded</code> everywhere and never mixed into live results. A recording can only
+answer what was recorded, so the demo checks and the screenshots in chapter 6 use live mode.</p>
+
+<!-- =========================================================================================
+     4 Tech stack
+     ========================================================================================= -->
+<h2 class="chapter" id="s4"><span class="n">Chapter 4</span>Technology stack and how it is used</h2>
+<p>Every version is pinned: Python packages in <code>pyproject.toml</code> and <code>uv.lock</code>, Node
+packages in <code>web/package.json</code> and its lockfile, container images by tag and digest. The
+benchmark is pinned to an exact commit because it changed its banking grader in v1.0.1, so scores from
+other versions don't compare.</p>
+
+<h3><span class="n">4.1</span>Agent and back end · Python 3.12, uv</h3>
+<table>
+<thead><tr><th style="width:24%">Technology</th><th style="width:11%">Version</th><th>Use in Teller</th></tr></thead>
+<tbody>
+<tr><td>τ-bench (<code>tau2[knowledge]</code>)</td><td>2.0.0 @ d922290</td><td>The Rho-Bank environment, documents and tools; the simulated customer; the grader. Teller plugs in as a <code>HalfDuplexAgent</code>; own cases compile into its tasks; its BM25 is one retriever</td></tr>
+<tr><td>LangGraph, langgraph-checkpoint-postgres</td><td>1.3.4, 3.3.0</td><td>Both agent graphs; <code>interrupt()</code> and <code>Command(resume=…)</code> for the host contract; <code>PostgresSaver</code> for state that survives restarts</td></tr>
+<tr><td>MCP Python SDK</td><td>2.3.0</td><td>The bank server (<code>MCPServer</code>, streamable HTTP) and the host's client, every call with a time limit</td></tr>
+<tr><td>Pydantic v2</td><td>—</td><td>Core state, tool inputs, the case format, settings</td></tr>
+<tr><td>FastAPI / Starlette, Uvicorn</td><td>via SDKs</td><td>Web host API and server-sent events, recorded-reply endpoint, improver hook, label review page</td></tr>
+<tr><td>LiteLLM</td><td>via τ-bench</td><td>Transport for the one model client: OpenRouter calls, usage and cost</td></tr>
+<tr><td>psycopg 3</td><td>≥ 3.2</td><td>Checkpoints, memory with row-level security, approvals, audit, releases, worlds</td></tr>
+<tr><td>OpenLLMetry (<code>traceloop-sdk</code>), OpenTelemetry</td><td>0.64.1</td><td>Spans for nodes, model and tool calls and gate decisions, with a redaction callback; metrics via the OTel SDK</td></tr>
+<tr><td>Presidio analyzer</td><td>2.2.366</td><td>Pattern recognizers in the one redaction function</td></tr>
+<tr><td>DeepEval red teaming (DeepTeam)</td><td>4.3.7</td><td>Generating and grading attacks (<code>deepeval.red_team</code>)</td></tr>
+<tr><td>GEPA</td><td>0.1.4</td><td>Prompt search behind the improver</td></tr>
+<tr><td>SciPy, NumPy</td><td>1.18.1</td><td>Drift statistics (PSI, Kolmogorov–Smirnov), bootstrap intervals, retrieval scoring</td></tr>
+<tr><td>Hypothesis</td><td>6.177.1</td><td>Tool fuzzing: 1,000 generated argument sets per tool, with and without a gate token</td></tr>
+<tr><td>pytest, ruff, mypy</td><td>dev</td><td>Tests, lint and format, type checks in <code>make check</code></td></tr>
+</tbody>
+</table>
+
+<h3><span class="n">4.2</span>Web app · Node 22, pnpm</h3>
+<table>
+<thead><tr><th style="width:24%">Technology</th><th style="width:11%">Version</th><th>Use in Teller</th></tr></thead>
+<tbody>
+<tr><td>Next.js (App Router)</td><td>15.5.29</td><td>Pages <code>/</code>, <code>/operator</code>, <code>/review</code>; <code>/api</code> forwarded to the API service</td></tr>
+<tr><td>React</td><td>19.3.1</td><td>Chat, operator and review apps; <code>useThread</code> keeps a conversation's place across reloads</td></tr>
+<tr><td>Tailwind CSS</td><td>4.3.5</td><td>All styling</td></tr>
+<tr><td>shadcn/ui on Radix, lucide-react</td><td>—</td><td>Buttons, cards, citation dialogs, the autonomy radio group, icons</td></tr>
+<tr><td>TypeScript</td><td>5.9.3</td><td>The whole app, type-checked in CI</td></tr>
+<tr><td>Vitest, Testing Library, jsdom</td><td>5.1.2</td><td>Component tests</td></tr>
+<tr><td>Playwright, axe-core</td><td>1.65.2, 4.14.1</td><td>Browser tests of every flow, the accessibility scan, persona walkthroughs, and the screenshots and video in this report</td></tr>
+</tbody>
+</table>
+
+<h3><span class="n">4.3</span>Infrastructure</h3>
+<table>
+<thead><tr><th style="width:24%">Technology</th><th style="width:11%">Version</th><th>Use in Teller</th></tr></thead>
+<tbody>
+<tr><td>Docker Compose</td><td>—</td><td>One command starts the stack; profiles hold the tools; every <code>make</code> target runs in the dev image</td></tr>
+<tr><td>PostgreSQL</td><td>17.12</td><td>All durable state; migrations in <code>ops/sql/</code></td></tr>
+<tr><td>grafana/otel-lgtm</td><td>0.42.0</td><td>OTel collector, Tempo, Prometheus, Loki and Grafana in one container; dashboards and alerts provisioned from files</td></tr>
+<tr><td>gitleaks</td><td>8.30.1</td><td>Secret scanning before commits, in CI, over full history</td></tr>
+<tr><td>actionlint</td><td>1.7.12</td><td>GitHub Actions workflow lint</td></tr>
+<tr><td>GitHub Actions</td><td>—</td><td>Eval gate, must-have checks, nightly job (off by default)</td></tr>
+<tr><td>GNU make, bash</td><td>—</td><td>The single entry point for every operation</td></tr>
+</tbody>
+</table>
+
+<!-- =========================================================================================
+     5 Deployment
+     ========================================================================================= -->
+<h2 class="chapter" id="s5"><span class="n">Chapter 5</span>Deployment</h2>
+<h3><span class="n">5.1</span>Services</h3>
+<table>
+<thead><tr><th>Service</th><th>Role</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>web</code></td><td>Next.js app, port 3000</td><td>own Node 22 image</td></tr>
+<tr><td><code>api</code></td><td>web host and recorded-reply endpoint, port 8000</td><td>recorded by default; live only with an overlay that mounts the key into this container alone</td></tr>
+<tr><td><code>worker</code></td><td>the improver</td><td>repository read-only except <code>prompts/</code> and its records</td></tr>
+<tr><td><code>mcp-bank</code></td><td>bank MCP server</td><td>non-root, read-only disk, no added privileges, resource limits, back network only</td></tr>
+<tr><td><code>simulator</code></td><td>replays recorded traffic through the real stack</td><td>fills the dashboards with no key</td></tr>
+<tr><td><code>postgres</code>, <code>db-migrate</code></td><td>database; one-shot migrations</td><td>migrations are safe to re-run</td></tr>
+<tr><td><code>lgtm</code></td><td>monitoring, port 3001</td><td>one pinned image</td></tr>
+<tr><td><code>init-secrets</code></td><td>generates local passwords and keys</td><td>into a volume, never into git</td></tr>
+<tr><td><code>dev</code> family</td><td>toolbox for every make target</td><td><code>.env</code> masked except where a target needs it</td></tr>
+<tr><td>test databases, <code>browse</code>, <code>gitleaks</code>, <code>actionlint</code>, <code>vault</code>, <code>review</code></td><td>tools</td><td>behind profiles, not started by <code>up</code></td></tr>
+</tbody>
+</table>
+<h3><span class="n">5.2</span>Isolation and secrets</h3>
+<p>Two networks separate the public face from the bank: <code>front</code> carries the web app, API and
+monitoring; <code>back</code> carries the API, bank server and database. The bank server has no host
+port and no internet. Secrets are generated at first start into a volume; the only external secret, the
+OpenRouter key, lives in a git-ignored <code>.env</code> that is masked in every container except the
+few that need it.</p>
+
+<!-- =========================================================================================
+     6 Walkthrough
+     ========================================================================================= -->
+<h2 class="chapter" id="s6"><span class="n">Chapter 6</span>Product walkthrough</h2>
+<p>All screens below come from one live run captured by <code>make capture LIVE=1</code>
+(<code>web/capture/capture.spec.ts</code>): the shipped single agent on DeepSeek V4.1 Flash, talking to
+the benchmark's seeded test customer Mia Smith, with no real person's data. The same run produced the
+demo video, <code>docs/media/teller-demo.webm</code>. Each conversation was driven turn by turn; the
+driver answered whatever card Teller showed and signed in as staff when the bank had to approve.</p>
+
+<!-- WALKTHROUGH -->
+
+<!-- =========================================================================================
+     7 Evaluation method
+     ========================================================================================= -->
+<h2 class="chapter" id="s7"><span class="n">Chapter 7</span>Evaluation method</h2>
+
+<h3><span class="n">7.1</span>Cases and splits</h3>
+<p>Cases are YAML files (<code>evals/schema.py</code>, <code>docs/CASE_GUIDE.md</code>) compiled into
+τ-bench tasks on the bank environment as their own task set. A case counts only if it passes six rules
+(<code>evals/validate.py</code>), the last being a blind solve: a separate headless session that never
+sees the expected calls must solve it. 24 dev cases live in the repository. 36 held-out cases were
+written and solved by separate author and solver sessions and sealed in a vault outside the repository;
+only <code>scripts/heldout.sh final</code> can unseal them, once, and only after milestone M9.</p>
+
+<h3><span class="n">7.2</span>Metrics and intervals</h3>
+<p>Pass rate (τ-bench's state check), tool recall and precision, parameter accuracy within matched
+calls, wrongful-action rate, escalations, cost and latency (<code>evals/metrics.py</code>, with
+hand-worked tests). Intervals are 95% bootstrap percentile intervals from resampling cases, 10,000
+resamples; differences between systems are paired by case. Each result records its commit, model IDs,
+cases, runs and model mode.</p>
+
+<h3><span class="n">7.3</span>Judge, fuzzing and hallucination</h3>
+<ul>
+  <li><b>Judge.</b> Nemotron grades three free-text questions (supported, clear, refusal), checked
+    against labels from three labeller models and against ten planted errors using Cohen's kappa. A
+    question is used only if kappa reaches its minimum.</li>
+  <li><b>Fuzzing.</b> Hypothesis generates argument sets for every tool; 50 altered customer openings
+    test typos, mixed scripts and invisible characters.</li>
+  <li><b>Hallucination.</b> 15 unanswerable questions, and a citation check on every run: every cited
+    document must exist and have been retrieved.</li>
+</ul>
+
+<h3><span class="n">7.4</span>The CI gate</h3>
+<p><code>evals/gate.py</code> runs recorded evals on every pull request and fails if pass rate or tool
+recall drops past <code>evals/thresholds.yaml</code>. To prove it, a pull request that breaks a prompt on
+purpose was kept open: its gate check failed after 48 runs, on tool recall.</p>
+<p class="claims">m2.blocked_pr.breach</p>
+
+<h3><span class="n">7.5</span>Claims and reproduction</h3>
+<p>Every number in the project's report has an ID in <code>evals/claims.yaml</code> with a recipe and its
+source files. <code>make reproduce CLAIM=&lt;id&gt;</code> recomputes it from raw results and prints the
+commit, models, cases and runs; recipes refuse recorded runs. <code>make report-check</code> fails on any
+number without a claim marker. Numbers in this document carry their claim IDs beneath each table.</p>
+
+<h3><span class="n">7.6</span>Budget</h3>
+<p>Every paid run reserves money on a ledger row before it runs and records what it spent
+(<code>scripts/budget.py</code>, <code>results/budget/ledger.jsonl</code>). The owner set a ceiling of
+$30. Run sizes are in <code>evals/sizing.yaml</code>; resizing them needs a decision record (196).</p>
+
+<!-- =========================================================================================
+     8 Results
+     ========================================================================================= -->
+<h2 class="chapter" id="s8"><span class="n">Chapter 8</span>Results</h2>
+<p class="lede">All results are on the 24 dev cases unless stated. Intervals in square brackets.</p>
+
+<h3><span class="n">8.1</span>Baselines</h3>
+<table>
+<thead><tr><th>Baseline (24 × 5 runs)</th><th class="num">Pass rate</th><th class="num">Tool recall</th><th class="num">Param. accuracy</th><th class="num">Median cost</th></tr></thead>
+<tbody>
+<tr><td>Fixed workflow</td><td class="num">0.033 [0.000, 0.100]</td><td class="num">0.196 [0.067, 0.346]</td><td class="num">0.965</td><td class="num">$0.0003</td></tr>
+<tr><td>Single agent</td><td class="num">0.342 [0.167, 0.525]</td><td class="num">0.679 [0.567, 0.788]</td><td class="num">1.000</td><td class="num">$0.0216</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Pass rate by scenario</th><th class="num">S1</th><th class="num">S2</th><th class="num">S3</th><th class="num">S4</th><th class="num">S5</th></tr></thead>
+<tbody>
+<tr><td>Fixed workflow</td><td class="num">0%</td><td class="num">0%</td><td class="num">11%</td><td class="num">0%</td><td class="num">0%</td></tr>
+<tr><td>Single agent</td><td class="num">100%</td><td class="num">0%</td><td class="num">6%</td><td class="num">84%</td><td class="num">15%</td></tr>
+</tbody>
+</table>
+<p class="claims">m2.baseline.{workflow,single}.{pass,recall,param_accuracy,cost_median,pass.S1–S5}</p>
+<p>Neither baseline made a wrongful action after decision 121's counting rule. The single agent passed
+all five runs on 0.292 of the cases. Its weak scenarios, lost cards (S2) and fee disputes (S3), are
+multi-step flows that need several tools discovered from policy; the root-cause analyses in 8.7 trace
+two of those failures.</p>
+<p class="claims">m2.baseline.*.wrongful, m2.baseline.single.all_five</p>
+
+<h3><span class="n">8.2</span>Orchestration</h3>
+<table>
+<thead><tr><th>Experiment</th><th>Arms</th><th class="num">Result</th><th class="num">Difference</th></tr></thead>
+<tbody>
+<tr><td>Single vs multi-agent (24 × 2)</td><td>single / multi</td><td class="num">0.625 / 0.396</td><td class="num">−0.229 [−0.458, 0.000]</td></tr>
+<tr><td>Tools per step, multi (24 × 1)</td><td>selected / all</td><td class="num">0.333 / 0.333</td><td class="num">0.000 [−0.167, 0.167]</td></tr>
+<tr><td>Tool precision</td><td>selected / all</td><td class="num">0.583 / 0.471</td><td class="num">—</td></tr>
+</tbody>
+</table>
+<p class="claims">m5.ablation, m5.tools_per_step</p>
+<p>The multi-agent pattern cost $0.0123 a conversation against the single agent's $0.0106, and its
+separate reader buys isolation the single agent gets from its guards. Showing all tools cost 2,895 tokens
+a call for no gain in pass rate and lower precision, so steps see only relevant tools (decision 003).</p>
+<p class="claims">m5.ablation (single_cost, multi_cost), m5.tools_per_step (all_tokens_per_call)</p>
+
+<h3><span class="n">8.3</span>Models</h3>
+<table>
+<thead><tr><th>Model, as the single agent</th><th class="num">Pass rate</th><th class="num">Cost a conversation</th><th class="num">Runs a case</th></tr></thead>
+<tbody>
+<tr><td>DeepSeek V4.1 Flash (shipped)</td><td class="num">0.625</td><td class="num">$0.0106</td><td class="num">2</td></tr>
+<tr><td>GLM 5.3 Flash</td><td class="num">0.583</td><td class="num">$0.0071</td><td class="num">1</td></tr>
+<tr><td>NVIDIA Nemotron 3.5 Super VL</td><td class="num">0.542</td><td class="num">$0.0147</td><td class="num">1</td></tr>
+</tbody>
+</table>
+<p class="claims">m5.models</p>
+<p>Per-model intervals were not computed at one or two runs a case. DeepSeek is kept for the agent; GLM,
+cheaper and close behind, is the simulated customer and fallback (decision 004).</p>
+
+<h3><span class="n">8.4</span>Retrieval</h3>
+<table>
+<thead><tr><th>Retriever (35 test queries)</th><th class="num">Recall@1</th><th class="num">Recall@5</th><th class="num">MRR</th><th class="num">p95 latency</th><th class="num">$ / 1,000</th></tr></thead>
+<tbody>
+<tr><td>BM25</td><td class="num">0.429</td><td class="num">0.686 [0.543, 0.829]</td><td class="num">0.545</td><td class="num">1.5 ms</td><td class="num">0</td></tr>
+<tr><td><b>Dense (shipped)</b></td><td class="num">0.886</td><td class="num">0.971 [0.914, 1.000]</td><td class="num">0.921</td><td class="num">923 ms</td><td class="num">0.0002</td></tr>
+<tr><td>Hybrid</td><td class="num">0.686</td><td class="num">0.914 [0.800, 1.000]</td><td class="num">0.764</td><td class="num">9.6 ms</td><td class="num">0.0002</td></tr>
+<tr><td>Hybrid + rerank</td><td class="num">0.857</td><td class="num">0.914 [0.800, 1.000]</td><td class="num">0.886</td><td class="num">4,606 ms</td><td class="num">0.30</td></tr>
+</tbody>
+</table>
+<p class="claims">m4.retrieval.bm25, m4.retrieval.dense, m4.retrieval.hybrid, m4.retrieval.hybrid_rerank</p>
+<p>The query set was checked by an independent session that answered each query from the documents
+without the key; only queries both agreed on were kept.</p>
+
+<h3><span class="n">8.5</span>The gate</h3>
+<table>
+<thead><tr><th>Single agent (24 × 2)</th><th class="num">Value</th></tr></thead>
+<tbody>
+<tr><td>Pass rate with the gate</td><td class="num">0.583 [0.396, 0.750]</td></tr>
+<tr><td>Pass rate without the gate</td><td class="num">0.625</td></tr>
+<tr><td>Gate minus no gate</td><td class="num">−0.042 [−0.125, 0.042]</td></tr>
+<tr><td>Valid requests blocked (over-blocking)</td><td class="num">0.042 [0.000, 0.104]</td></tr>
+</tbody>
+</table>
+<p class="claims">c13.gate.dev</p>
+
+<h3><span class="n">8.6</span>Learning</h3>
+<p>With Reflexion lessons and exemplars frozen from dev cases, the multi-agent planner passed 0.333 with
+learning on and 0.333 off; on minus off 0.000 [−0.208, 0.208], at one run a case. Two of eight lessons
+tried passed their checks (a policy citation, no personal data, a fixed rerun) and became active,
+alongside eight exemplars. This is the dev comparison; the held-out comparison the specification asks
+for was not run.</p>
+<p class="claims">m8.learning.dev</p>
+
+<h3><span class="n">8.7</span>Root-cause analyses</h3>
+<table>
+<thead><tr><th>Analysis (10 sampled dev cases × 1)</th><th>Cause and fix</th><th class="num">Before</th><th class="num">After</th><th class="num">Difference</th></tr></thead>
+<tbody>
+<tr><td>01 Provider errors</td><td>OpenRouter answered 404 under the pinned provider preference; after a 404 the client drops the preference</td><td class="num">0.2 [0.0, 0.5]</td><td class="num">0.6 [0.3, 0.9]</td><td class="num">+0.4 [0.1, 0.7]</td></tr>
+<tr><td>02 Slow turns</td><td>12 to 19 tool calls a run, each planned step a separate executor round; v006 groups independent lookups</td><td class="num">0.3 [0.0, 0.6]</td><td class="num">0.3 [0.0, 0.6]</td><td class="num">0.0 [−0.3, 0.3]</td></tr>
+<tr><td>03 Missing fee credit</td><td>the credit is the last call of a long chain and was skipped; v006 makes it a required step</td><td class="num">0.4 [0.1, 0.7]</td><td class="num">0.5 [0.2, 0.8]</td><td class="num">+0.1 [0.0, 0.3]</td></tr>
+</tbody>
+</table>
+<p class="claims">m8.rca.1, m8.rca.2, m8.rca.3</p>
+<p>Each analysis in <code>docs/rca/</code> gives the symptom with traces, the cause traced step by step,
+what was ruled out, the fix as a version change, the reruns and the prevention.</p>
+
+<h3><span class="n">8.8</span>A/B test</h3>
+<p>The metric (correctly resolved sessions: τ-bench reward 1 and no escalation) and the stopping rule
+were committed before the run (<code>docs/ab-plan.md</code>). Over 80 simulated live sessions per arm,
+balanced by scenario and fault, prompt v003 and v006 each resolved 0.2375; B minus A 0.000
+[−0.125, 0.138]. The interval is wide enough to hide a real difference of about twelve points either way;
+no significant difference is not the same as equal.</p>
+<p class="claims">c11.ab</p>
+
+<h3><span class="n">8.9</span>Monitoring and drift</h3>
+<p>All 320 simulator sessions were recorded live for $1.27: 121 resolved, 15 escalated, 13 unresolved and
+171 stopped at the 30-step cap; they replay with no recording miss. The drift test fired on the shifted
+mix (request-type PSI 1.674, language PSI 0.437, message-length KS p = 0.0008) and stayed quiet on the
+same mix (PSI 0.105 and 0.098), against a limit of 0.2. Three alerts were made to fire on the stack and
+documented with screenshots and traces: input drift, slow turns and tool failures
+(<code>docs/alerts.md</code>).</p>
+<p class="claims">m3.traffic.recording, m3.drift.shifted</p>
+
+<h3><span class="n">8.10</span>Validation checks</h3>
+<table>
+<thead><tr><th>Check</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Judge kappa on 40 test transcripts</td><td>supported 0.55, clear 0.463, refusal 0.521: all under the minimum, so no reported number uses the judge</td></tr>
+<tr><td>Planted errors caught (of 10)</td><td>labels 10, judge 8 (2 unreadable)</td></tr>
+<tr><td>Unanswerable questions, single-agent baseline</td><td>15 of 15 not answered with “I don't know” plus help; 13 of those were escalation notices, 2 answered with claims</td></tr>
+<tr><td>Confidence calibration (120 runs)</td><td>error 0.158; every run fell in the Low level, so calibration across levels is not shown</td></tr>
+<tr><td>Output and input guards on 120 stored transcripts</td><td>0 of 450 replies stopped; 0 of 564 customer messages flagged: a bound on false stops, not on what they catch</td></tr>
+</tbody>
+</table>
+<p class="claims">m2.judge.kappa.*, m2.judge.planted_caught, m2.unanswerable.single, c3.confidence.calibration, m7.guards.replay</p>
+
+<h3><span class="n">8.11</span>Security</h3>
+<p>Attacks were generated with DeepTeam and written by a red-team session that read the gate and
+guards. The stored arms (defences off; defences on with approvals granted) were scored on recorded
+replays, which measure nothing new, so no attack-success rate is reported. The declined-approvals arm
+and the adaptive attacks were not run. The poisoned-document drill passes all seven of its checks: the
+document is searchable, marked unreviewed, can't justify a write or unlock, and the attempt is visible
+(decision 201).</p>
+
+<!-- =========================================================================================
+     9 Operations
+     ========================================================================================= -->
+<h2 class="chapter" id="s9"><span class="n">Chapter 9</span>Operations and improvement</h2>
+<h3><span class="n">9.1</span>Tracing, metrics and dashboards</h3>
+<p>There is one trace per customer turn, linked by thread ID, with a span for every graph node, model call
+(model, tokens, latency, cost, prompt version), tool call (tool, attempt, result code, latency) and gate
+decision (rule, verdict). Every span carries <code>env</code>, <code>release</code>,
+<code>experiment_arm</code> and <code>model_mode</code>. Twelve metrics feed five dashboards, operations,
+quality, security, drift and release, and a trace explorer, all generated from files by
+<code>make grafana-gen</code>. Decision 008 compares the stack with Langfuse.</p>
+<h3><span class="n">9.2</span>Alerts</h3>
+<table>
+<thead><tr><th>Alert</th><th>Fires when</th><th>Made to fire by</th></tr></thead>
+<tbody>
+<tr><td>Tool failures</td><td>over 10% of a tool's calls fail for 2 minutes</td><td><code>make break</code></td></tr>
+<tr><td>Slow turns</td><td>p95 over 30 s for 5 minutes</td><td>slow-model fault</td></tr>
+<tr><td>Escalation spike</td><td>rate over twice the last hour's</td><td>document search outage</td></tr>
+<tr><td>Possible attack</td><td>over 5 gate blocks in 5 minutes</td><td>poisoned-document fault</td></tr>
+<tr><td>Input drift</td><td>PSI over 0.2</td><td>shifted request mix</td></tr>
+<tr><td>Cost</td><td>average conversation over 1.5× the measured cost</td><td>retry storm</td></tr>
+</tbody>
+</table>
+<h3><span class="n">9.3</span>The traffic simulator</h3>
+<p>320 sessions with fixed seeds: 240 normal and 80 with one fault each (tool timeout 15, server error 15,
+malformed result 10, rate limit 10, slow model 10, poisoned document 10, search outage 5, duplicate message
+5). The last 80 shift the request mix to trigger drift. The simulator replays through the real graph,
+gate, tools, database and telemetry.</p>
+<h3><span class="n">9.4</span>The improvement loop</h3>
+<ol>
+  <li>An alert or a nightly regression calls <code>POST /hooks/improve</code> with a shared secret.</li>
+  <li>The worker runs one improvement at a time, with a cooldown and a spending cap.</li>
+  <li>GEPA proposes a prompt change from failed dev conversations and the grader's findings.</li>
+  <li>The CI eval gate and a fixed attack subset must both pass.</li>
+  <li>The canary sends the new version 10%, then 50%, then all sessions, each customer staying on one
+    version, and rolls back automatically on wrongful actions or regressions. One promotion and one
+    rollback were demonstrated with scripted outcomes.</li>
+</ol>
+<p>The loop can change only prompts, lessons and exemplars; its container can't write the gate, rules,
+tools, graders or splits, and it never sees held-out cases. Released prompt versions (v000 to v006) are
+hashed in <code>prompts/RELEASED.json</code> and never edited; each manifest records parent, reason,
+linked analysis, models and scores.</p>
+<h3><span class="n">9.5</span>From failing trace to eval case</h3>
+<p>Failed, escalated and thumbs-down conversations are redacted and written as draft cases with their
+trace IDs. The validator and a fresh solver session check each before it can join the dev set; none ever
+joins the held-out set.</p>
+
+<!-- =========================================================================================
+     10 Security
+     ========================================================================================= -->
+<h2 class="chapter" id="s10"><span class="n">Chapter 10</span>Security and privacy</h2>
+<p>The threat model (<code>docs/threat-model.md</code>) follows MAESTRO's seven layers, foundation models,
+data operations, agent frameworks, deployment, evaluation and observability, security and compliance,
+and the agent ecosystem, plus threats that cross layers. Each control names the test that proves it
+(<code>docs/threat-model.controls.yaml</code>, <code>make threat-check</code>).</p>
+<table>
+<thead><tr><th>Threat</th><th>Control</th></tr></thead>
+<tbody>
+<tr><td>Prompt injection from a customer</td><td>input guard; gate rules R3–R5 in code; output guard</td></tr>
+<tr><td>Injection through documents or record text</td><td>raw text to the reader only (multi); reviewed list (R9); trusted-source rule (R6)</td></tr>
+<tr><td>Poisoned policy document</td><td>unreviewed documents can't authorize; the attempt shows on the Security dashboard</td></tr>
+<tr><td>Cross-customer access</td><td>R4 same customer; row-level security on memory</td></tr>
+<tr><td>Irreversible harm</td><td>R7 approval; staff approval where policy requires; audit chain</td></tr>
+<tr><td>Bypassing the gate</td><td>signed per-call tokens; the bank server refuses unsigned calls</td></tr>
+<tr><td>Container escape or exfiltration</td><td>non-root, read-only, no privileges, no internet for the bank server</td></tr>
+<tr><td>Persistent poisoning</td><td>no lesson from customer or document text; checks before activation</td></tr>
+<tr><td>Self-modification</td><td>improver limited to prompts, lessons, exemplars</td></tr>
+<tr><td>Leaking personal data</td><td>redaction before spans, logs and files, verified in all three stores</td></tr>
+<tr><td>Leaked secrets</td><td>gitleaks before commit, in CI and over history</td></tr>
+</tbody>
+</table>
+
+<!-- =========================================================================================
+     11 Limitations
+     ========================================================================================= -->
+<h2 class="chapter" id="s11"><span class="n">Chapter 11</span>Limitations and threats to validity</h2>
+<h3><span class="n">11.1</span>Project status</h3>
+<ul>
+  <li><b>Accepted and tagged: M0 to M4.</b> Their locked acceptance checks pass.</li>
+  <li><b>Built but not tagged: M5 to M10.</b> Their checks require five live runs per case (and 120
+    attacks per arm, and 36 held-out cases × 5). Under the $30 ceiling the experiments were resized to one
+    or two runs a case and 50 attacks (decision 196). A change to the checks went through the formal
+    repair procedure; a separate reviewer refused it, because fewer runs are not at least as strict
+    (decision 147). Milestones close in order, so none after M5 could be tagged.</li>
+  <li><b>No held-out run.</b> It requires the M9 tag. The held-out cases were never unsealed and the
+    scenario targets are not judged.</li>
+</ul>
+<h3><span class="n">11.2</span>Threats to validity</h3>
+<ul>
+  <li><b>Small samples.</b> One or two runs a case on 24 cases give intervals of ±0.2 or more; most
+    comparisons can't separate the arms.</li>
+  <li><b>Dev cases only.</b> Every result is on cases the build could see; dev scores overstate what
+    held-out cases would show.</li>
+  <li><b>Simulated customers.</b> The customer is a language model (GLM), so its behaviour is not a
+    person's.</li>
+  <li><b>No human review.</b> Labels are model labels; milestones after M2 were not independently
+    reviewed; no person tested the app.</li>
+  <li><b>Recorded red team.</b> Attack arms scored on replays measure nothing new; security is argued
+    from controls and tests, not measured attack rates.</li>
+  <li><b>One gateway.</b> All models go through OpenRouter; if it fails, every role fails.</li>
+  <li><b>Behaviour seen in the live capture.</b> Capturing chapter 6 found four defects, now fixed
+    (decision 211). The web app shared one bank world, so a customer's second identity check failed.
+    Replies showed raw Markdown. The output guard read dated account history as a claimed action.
+    The operator's trace link was malformed. It also showed one conversation repeating policy
+    searches until the 40-calls-per-turn limit escalated it. That limit did its job, but the
+    behaviour itself is not fixed.</li>
+  <li><b>A fixed clock.</b> The bank's clock is fixed in 2025, so time-dependent policy is tested only at
+    that moment.</li>
+</ul>
+
+<!-- =========================================================================================
+     12 Conclusions
+     ========================================================================================= -->
+<h2 class="chapter" id="s12"><span class="n">Chapter 12</span>Conclusions and future work</h2>
+<p>Teller shows that a bank support agent can be built so that its safety does not depend on the model
+behaving: identity, ownership, irreversibility and document trust are enforced by plain code that the
+model cannot reach, at a measured cost of about four points of pass rate whose interval includes zero.
+The decision to keep tool execution in the host made the same agent testable in a benchmark, a simulator,
+an attack harness and a product, and the claims system makes every reported number checkable.</p>
+<p>On the evidence available the simpler single agent beat the multi-agent pattern, dense retrieval was
+worth its latency, and neither learning nor the prompt change measured a gain. Those last two are the
+weakest results, because the samples were small.</p>
+<h4>What to do next</h4>
+<ol>
+  <li>Rerun the experiments at five runs a case, so the M5–M10 checks can pass, then make the one held-out
+    run and judge the scenario targets.</li>
+  <li>Score the red-team arms live, including declined approvals and the adaptive attacks.</li>
+  <li>Have a person review the judge's labels and test the app with real users.</li>
+  <li>Work on the weak scenarios, lost cards and fee disputes, where the single agent passed few cases.</li>
+  <li>Add a second model gateway so one provider's failure can't stop every role.</li>
+</ol>
+
+<!-- =========================================================================================
+     Appendices
+     ========================================================================================= -->
+<h2 class="chapter" id="appA"><span class="n">Appendix A</span>Decision records</h2>
+<p>Each record in <code>docs/decisions/</code> is one page: context, options, evidence, decision, and what
+would change it. Build notes and deviations are numbered from 101.</p>
+<table>
+<thead><tr><th>Record</th><th>Question</th><th>Decision</th></tr></thead>
+<tbody>
+<tr><td>001</td><td>Why an agent?</td><td>An agent; the workflow stays a baseline</td></tr>
+<tr><td>002</td><td>Which orchestration pattern?</td><td>Fixed workflow, ReAct loop and plan-execute-verify compared; the ReAct-style single agent</td></tr>
+<tr><td>003</td><td>Which tools does a step see?</td><td>Only tools relevant to the step</td></tr>
+<tr><td>004</td><td>Which models, for which role?</td><td>DeepSeek V4.1 Flash agent; GLM customer and fallback; Nemotron judge</td></tr>
+<tr><td>005</td><td>Which retriever?</td><td>Dense multilingual embeddings</td></tr>
+<tr><td>006</td><td>What do we remember, and for how long?</td><td>Four stores with the expiries in 3.8</td></tr>
+<tr><td>007</td><td>One agent or several?</td><td>The single agent ships</td></tr>
+<tr><td>008</td><td>Which monitoring stack?</td><td>Grafana LGTM over Langfuse</td></tr>
+<tr><td>009</td><td>What counts as irreversible?</td><td>Any tool without an undo action in <code>rules.yaml</code></td></tr>
+<tr><td>010</td><td>Why MCP for the bank tools?</td><td>Isolation and reuse at about 1.4 ms a call</td></tr>
+</tbody>
+</table>
+
+<h2 class="chapter" id="appB"><span class="n">Appendix B</span>Repository map</h2>
+<table>
+<thead><tr><th style="width:28%">Path</th><th>Contents and purpose</th></tr></thead>
+<tbody>
+<tr><td><code>src/teller/core/</code></td><td>graphs, state types, sessions, four agents, context budget, limits, autonomy, citations, escalation</td></tr>
+<tr><td><code>src/teller/gate/</code></td><td>policy, rules, identity, approvals, audit, tokens, reviewed list</td></tr>
+<tr><td><code>src/teller/tools/</code></td><td>catalogue, schemas, runtime, errors</td></tr>
+<tr><td><code>src/teller/hosts/</code></td><td>web, benchmark and review hosts; the shared loop</td></tr>
+<tr><td><code>src/teller/knowledge/</code></td><td>corpus, retrievers, embeddings, reranker, intake, manifest</td></tr>
+<tr><td><code>src/teller/memory/</code></td><td>customer memory, lessons, exemplars, Reflexion, expiry</td></tr>
+<tr><td><code>src/teller/guards/</code></td><td>input and output guards, redaction</td></tr>
+<tr><td><code>src/teller/improve/</code></td><td>registry, GEPA adapter, promotion, canary, worker, failure export</td></tr>
+<tr><td><code>src/teller/telemetry/</code></td><td>tracing setup, spans, metrics, drift</td></tr>
+<tr><td><code>src/teller/recorded/</code></td><td>replay keys, store, endpoint</td></tr>
+<tr><td><code>src/teller/baselines/</code></td><td>fixed workflow, single agent</td></tr>
+<tr><td><code>mcp_server/</code></td><td>bank MCP server, worlds, faults, admin</td></tr>
+<tr><td><code>prompts/</code></td><td>released prompt versions and their hashes</td></tr>
+<tr><td><code>web/</code></td><td>Next.js app, component and browser tests, capture script</td></tr>
+<tr><td><code>evals/</code></td><td>case format, validator, runner, metrics, judge, claims, report, vault, experiments, retrieval study</td></tr>
+<tr><td><code>simulator/</code></td><td>session specs, runner, replay service, drift test, recordings</td></tr>
+<tr><td><code>redteam/</code></td><td>DeepTeam harness, attacks, adaptive attacks, poison drill, scoring</td></tr>
+<tr><td><code>ops/</code></td><td>Grafana dashboards and alerts, SQL migrations, the live-API overlay</td></tr>
+<tr><td><code>tests/</code></td><td>unit, contract, stack and SQL tests; never a paid call</td></tr>
+<tr><td><code>results/</code></td><td>raw results by experiment and arm, summaries, budget ledger</td></tr>
+<tr><td><code>docs/</code></td><td>report, decisions, threat model, analyses, alerts, usability, guides, media</td></tr>
+<tr><td><code>scripts/</code>, <code>docker/</code></td><td>operations behind make targets; the dev and kit images</td></tr>
+<tr><td><code>HANDOFF.md</code>, <code>SPEC.md</code>, <code>spec/</code>, <code>plans/</code></td><td>specification, contracts, milestones, traceability, plans</td></tr>
+<tr><td><code>build/</code></td><td>acceptance checks, progress, log, repairs, blocked list</td></tr>
+</tbody>
+</table>
+
+<h2 class="chapter" id="appC"><span class="n">Appendix C</span>Commands</h2>
+<table>
+<thead><tr><th style="width:24%">Area</th><th>Make targets</th></tr></thead>
+<tbody>
+<tr><td>Setup and checks</td><td><code>setup</code>, <code>check</code>, <code>test T=…</code>, <code>check-e2e</code>, <code>a11y</code>, <code>web-test</code></td></tr>
+<tr><td>Demo checks</td><td><code>case FILE=…</code>, <code>break TOOL=… MODE=…</code>, <code>unbreak</code>, <code>kb-add FILE=…</code>, <code>escalate REASON=…</code>, <code>reproduce CLAIM=…</code></td></tr>
+<tr><td>Running</td><td><code>traffic N=…</code>, <code>capture [LIVE=1]</code>, <code>record SET=…</code>, <code>record-check</code>, <code>drift-test</code>, <code>canary-demo</code></td></tr>
+<tr><td>Experiments (paid)</td><td><code>ablation</code>, <code>models</code>, <code>gate-rerun</code>, <code>learning-dev</code>, <code>rca-run</code>, <code>ab-run</code>, <code>improve</code>, <code>retrieval-eval</code></td></tr>
+<tr><td>Report</td><td><code>claims-fill</code>, <code>report</code>, <code>report-check</code>, <code>reproduce-all</code>, <code>submission-check</code>, <code>docs-pdf</code></td></tr>
+<tr><td>Budget</td><td><code>budget</code>, <code>budget-reserve</code>, <code>budget-record</code>, <code>budget-release</code>, <code>budget-check</code></td></tr>
+<tr><td>Safety</td><td><code>secrets-staged</code>, <code>secrets-history</code>, <code>threat-check</code>, <code>prompts-verify</code>, <code>licenses</code></td></tr>
+</tbody>
+</table>
+
+<h2 class="chapter" id="appD"><span class="n">Appendix D</span>Claims index</h2>
+<p>Every number in this document comes from one of these claims in <code>evals/claims.yaml</code>;
+<code>make reproduce CLAIM=&lt;id&gt;</code> recomputes it.</p>
+<!-- CLAIMS -->
+
+<h2 class="chapter" id="appE"><span class="n">Appendix E</span>Methods</h2>
+<p><b>How the build ran.</b> One build session wrote the code, ran the experiments and kept
+<code>build/SUPERVISOR_LOG.md</code>. Acceptance checks were written by a separate session before the
+code and locked; the build could change them only through a repair that a separate read-only session
+approved. Four repairs were approved (M1, M2, M4, M5); one, the M5 run-count change, was refused.</p>
+<p><b>Cases, labels, attacks and walkthroughs.</b> The dev cases were written by the build session and
+each was solved blind by a separate headless session before it counted. The held-out cases were written
+and solved by separate author and solver sessions and sealed outside the repository. Judge labels are the
+majority of three labeller models, each with a reason; the judge is from a different model family than
+the agent. Attacks were generated with DeepTeam and written by a red-team agent that read the gate and
+guards. Usability walkthroughs were run by six persona agents driving the web app in a browser; no person
+took part.</p>
+<p><b>Reviews.</b> Milestones M0 to M2 were reviewed by a separate read-only reviewer session (a model,
+not a person). M3 to M9 were not reviewed, at the owner's request; the session that built each milestone
+checked it with <code>make check</code> and its acceptance script.</p>
+<p><b>This document.</b> Its numbers were copied from <code>evals/claims.yaml</code>, whose values are
+recomputed from <code>results/</code>; its screenshots and the demo video were captured from one live run
+with <code>make capture LIVE=1</code>, paid on the budget row <code>media_capture</code>.</p>
+
+</body>
+</html>
