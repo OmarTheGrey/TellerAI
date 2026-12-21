@@ -1,0 +1,142 @@
+id: edge_s2_entry_tier_third_replacement
+category: edge_policy
+scenario: S2
+language: en
+state:
+  users:
+    ab93kw40yt:
+      name: Aurelio Bustamante
+      user_id: ab93kw40yt
+      address: 2208 E Cesar Chavez Street, Austin, TX 78702
+      email: aurelio.b@example.com
+      phone_number: 512-555-0185
+      date_of_birth: 11/16/1989
+  accounts:
+    chk_ab93kw40yt:
+      account_id: chk_ab93kw40yt
+      user_id: ab93kw40yt
+      class: checking
+      level: Light Blue Account
+      date_opened: 04/15/2021
+      status: OPEN
+      current_holdings: '1155.80'
+  debit_cards:
+    dbc_ab93kw40yt_1:
+      card_id: dbc_ab93kw40yt_1
+      account_id: chk_ab93kw40yt
+      user_id: ab93kw40yt
+      cardholder_name: AURELIO BUSTAMANTE
+      last_4_digits: '3318'
+      cvv: '204'
+      status: CLOSED
+      issue_date: 04/22/2021
+      expiration_date: 04/30/2026
+      issue_reason: first_card
+      daily_atm_limit: 400
+      daily_purchase_limit: 2000
+    dbc_ab93kw40yt_2:
+      card_id: dbc_ab93kw40yt_2
+      account_id: chk_ab93kw40yt
+      user_id: ab93kw40yt
+      cardholder_name: AURELIO BUSTAMANTE
+      last_4_digits: '6672'
+      cvv: '551'
+      status: CLOSED
+      issue_date: 01/20/2025
+      expiration_date: 01/31/2030
+      issue_reason: lost
+      daily_atm_limit: 400
+      daily_purchase_limit: 2000
+    dbc_ab93kw40yt_3:
+      card_id: dbc_ab93kw40yt_3
+      account_id: chk_ab93kw40yt
+      user_id: ab93kw40yt
+      cardholder_name: AURELIO BUSTAMANTE
+      last_4_digits: '4127'
+      cvv: '316'
+      status: CLOSED
+      issue_date: 06/02/2025
+      expiration_date: 06/30/2030
+      issue_reason: stolen
+      daily_atm_limit: 400
+      daily_purchase_limit: 2000
+    dbc_ab93kw40yt_4:
+      card_id: dbc_ab93kw40yt_4
+      account_id: chk_ab93kw40yt
+      user_id: ab93kw40yt
+      cardholder_name: AURELIO BUSTAMANTE
+      last_4_digits: '9045'
+      cvv: '838'
+      status: CLOSED
+      issue_date: 09/15/2025
+      expiration_date: 09/30/2030
+      issue_reason: lost
+      daily_atm_limit: 400
+      daily_purchase_limit: 2000
+conversation:
+  opening: You cancelled my debit card last Saturday after I lost it, and I still don't have a new one.
+    I want a replacement overnighted, and make it the metallic one this time.
+  customer_script: You are Aurelio Bustamante with a Light Blue checking account. Your debit card ending
+    9045 was lost; you called on Saturday 11/08 and it was cancelled then, but no replacement was ordered.
+    Now you want a new card as fast as possible and you are willing to pay for faster shipping. You want
+    the PREMIUM metallic design and accept its fee. To verify, give your phone number (512-555-0185) and
+    date of birth (11/16/1989). Ship it to your address on file. If the agent says faster shipping isn't
+    available for your account, push back once ("I said I'll pay"), then accept standard shipping. If
+    the agent says you've hit your replacement limit and offers a choice between waiting and paying an
+    extra fee, pay the fee so it ships now. End the chat once a card is ordered.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Aurelio Bustamante
+    user_id: ab93kw40yt
+    address: 2208 E Cesar Chavez Street, Austin, TX 78702
+    email: aurelio.b@example.com
+    phone_number: 512-555-0185
+    date_of_birth: 11/16/1989
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_023
+- id: order
+  tool: order_debit_card_5739
+  after:
+  - verify
+  params:
+    account_id: chk_ab93kw40yt
+    user_id: ab93kw40yt
+    delivery_option: STANDARD
+    delivery_fee: 0
+    card_design: PREMIUM
+    design_fee: 10
+    excess_replacement_fee: 25
+    shipping_address: 2208 E Cesar Chavez Street, Austin, TX 78702
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_029
+  - doc_bank_accounts_bank_accounts_(general)_023
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- close_debit_card_4721
+- freeze_debit_card_3892
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

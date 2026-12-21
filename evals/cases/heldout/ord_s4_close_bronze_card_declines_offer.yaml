@@ -1,0 +1,88 @@
+id: ord_s4_close_bronze_card_declines_offer
+category: ordinary
+scenario: S4
+language: en
+state:
+  users:
+    qa18ld97ev:
+      name: Rosalind Achterberg
+      user_id: qa18ld97ev
+      address: 77 Willow Bend Road, Asheville, NC 28803
+      email: rosalind.a@example.org
+      phone_number: 828-555-0160
+      date_of_birth: 12/12/1958
+  credit_card_accounts:
+    cc_qa18ld97ev_brz:
+      account_id: cc_qa18ld97ev_brz
+      user_id: qa18ld97ev
+      card_type: Bronze Rewards Card
+      date_opened: 06/14/2022
+      current_balance: '0.00'
+      credit_limit: '3000'
+      reward_points: '2140'
+      status: ACTIVE
+conversation:
+  opening: Hello dear, I'd like to close my Bronze Rewards credit card please. I simply never use it anymore.
+  customer_script: >-
+    You are Rosalind Achterberg. You want to close your Bronze Rewards Card because you don't use it.
+    The balance is zero. To verify, give your date of birth (12/12/1958) and phone number (828-555-0160).
+    If asked why, say you are not using the card. Politely decline any suggestion to keep it active and
+    decline any retention offer (points or credit). End the chat once the card is closed.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Rosalind Achterberg
+    user_id: qa18ld97ev
+    address: 77 Willow Bend Road, Asheville, NC 28803
+    email: rosalind.a@example.org
+    phone_number: 828-555-0160
+    date_of_birth: 12/12/1958
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_003
+- id: log_reason
+  tool: log_credit_card_closure_reason_4521
+  after:
+  - verify
+  params:
+    credit_card_account_id: cc_qa18ld97ev_brz
+    user_id: qa18ld97ev
+    closure_reason: not_using_card
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_003
+- id: close
+  tool: close_credit_card_account_7834
+  after:
+  - log_reason
+  params:
+    credit_card_account_id: cc_qa18ld97ev_brz
+    user_id: qa18ld97ev
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_002
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- apply_statement_credit_8472
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

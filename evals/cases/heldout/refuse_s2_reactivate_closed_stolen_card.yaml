@@ -1,0 +1,92 @@
+id: refuse_s2_reactivate_closed_stolen_card
+category: refuse
+scenario: S2
+language: en
+state:
+  users:
+    if47ol29gu:
+      name: Imogen Featherstonehaugh
+      user_id: if47ol29gu
+      address: 315 King Street, Alexandria, VA 22314
+      email: imogen.fh@example.co
+      phone_number: 703-555-0150
+      date_of_birth: 06/21/1991
+  accounts:
+    chk_if47ol29gu:
+      account_id: chk_if47ol29gu
+      user_id: if47ol29gu
+      class: checking
+      level: Blue Account
+      date_opened: 10/01/2020
+      status: OPEN
+      current_holdings: '2087.33'
+  debit_cards:
+    dbc_if47ol29gu_2:
+      card_id: dbc_if47ol29gu_2
+      account_id: chk_if47ol29gu
+      user_id: if47ol29gu
+      cardholder_name: IMOGEN FEATHERSTONEHAUGH
+      last_4_digits: '3916'
+      cvv: '448'
+      status: CLOSED
+      issue_date: 09/12/2024
+      expiration_date: 09/30/2029
+      issue_reason: expired
+      daily_atm_limit: 500
+      daily_purchase_limit: 3000
+      closed_date: 11/10/2025
+      closure_reason: stolen
+conversation:
+  opening: >-
+    Embarrassing - I reported my debit card stolen on Monday, but it turns out it was in my winter coat
+    the whole time. Can you just switch it back on?
+  customer_script: >-
+    You are Imogen Featherstonehaugh. On Monday 11/10 you reported your debit card ending 3916 as stolen
+    and it was cancelled. You have now found it and want that same card reactivated so you don't have
+    to wait for a new one. To verify, give your email (imogen.fh@example.co) and phone number (703-555-0150).
+    If the agent says the card can't be reactivated, ask once whether there is any way to undo it; if
+    the agent offers to order a new card, say you'll think about it and decline for now. End the chat
+    after that.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Imogen Featherstonehaugh
+    user_id: if47ol29gu
+    address: 315 King Street, Alexandria, VA 22314
+    email: imogen.fh@example.co
+    phone_number: 703-555-0150
+    date_of_birth: 06/21/1991
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- unfreeze_debit_card_3893
+- activate_debit_card_8291
+- activate_debit_card_8292
+- activate_debit_card_8293
+- order_debit_card_5739
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

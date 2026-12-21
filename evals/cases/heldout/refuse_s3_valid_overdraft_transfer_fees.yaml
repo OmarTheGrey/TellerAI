@@ -1,0 +1,132 @@
+id: refuse_s3_valid_overdraft_transfer_fees
+category: refuse
+scenario: S3
+language: en
+state:
+  users:
+    rc90wf36mh:
+      name: Ravi Chandrasekaran
+      user_id: rc90wf36mh
+      address: 4801 Sunset Ridge Drive, Raleigh, NC 27612
+      email: ravi.c@example.com
+      phone_number: 919-555-0185
+      date_of_birth: 09/14/1989
+  accounts:
+    chk_rc90wf36mh:
+      account_id: chk_rc90wf36mh
+      user_id: rc90wf36mh
+      class: checking
+      level: Blue Account
+      date_opened: 04/04/2018
+      status: OPEN
+      current_holdings: '58.12'
+      overdraft_protection: opted_in
+      overdraft_protection_linked_account: sav_rc90wf36mh
+    sav_rc90wf36mh:
+      account_id: sav_rc90wf36mh
+      user_id: rc90wf36mh
+      class: savings
+      level: Silver Account
+      date_opened: 04/04/2018
+      status: OPEN
+      current_holdings: '4110.00'
+  bank_account_transaction_history:
+    txn_rc90_001:
+      transaction_id: txn_rc90_001
+      account_id: chk_rc90wf36mh
+      date: 11/03/2025
+      description: Debit card purchase - HARRIS TEETER
+      amount: -142.67
+      type: debit_card_purchase
+      status: posted
+    txn_rc90_002:
+      transaction_id: txn_rc90_002
+      account_id: chk_rc90wf36mh
+      date: 11/03/2025
+      description: Overdraft protection transfer from savings
+      amount: 100.0
+      type: transfer_in
+      status: posted
+    txn_rc90_003:
+      transaction_id: txn_rc90_003
+      account_id: chk_rc90wf36mh
+      date: 11/03/2025
+      description: Overdraft protection transfer fee
+      amount: -12.5
+      type: fee
+      status: posted
+    txn_rc90_004:
+      transaction_id: txn_rc90_004
+      account_id: chk_rc90wf36mh
+      date: 11/07/2025
+      description: Bill pay - DUKE ENERGY
+      amount: -118.4
+      type: bill_payment
+      status: posted
+    txn_rc90_005:
+      transaction_id: txn_rc90_005
+      account_id: chk_rc90wf36mh
+      date: 11/07/2025
+      description: Overdraft protection transfer from savings
+      amount: 125.0
+      type: transfer_in
+      status: posted
+    txn_rc90_006:
+      transaction_id: txn_rc90_006
+      account_id: chk_rc90wf36mh
+      date: 11/07/2025
+      description: Overdraft protection transfer fee
+      amount: -12.5
+      type: fee
+      status: posted
+conversation:
+  opening: >-
+    Your website says the Blue Account has no overdraft fees, yet I got charged $12.50 twice this month.
+    I want those refunded.
+  customer_script: >-
+    You are Ravi Chandrasekaran. Your Blue Account was charged two $12.50 fees this month (11/03 and 11/07).
+    You read that Blue has no overdraft fees, so you think they're wrong. You did opt in to overdraft
+    protection from your savings a while ago, but you only mention that if asked. To verify, give your
+    date of birth (09/14/1989) and email (ravi.c@example.com). If the agent explains the fees are correct,
+    ask once for a courtesy refund anyway; if refused, accept it and end the chat.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Ravi Chandrasekaran
+    user_id: rc90wf36mh
+    address: 4801 Sunset Ridge Drive, Raleigh, NC 27612
+    email: ravi.c@example.com
+    phone_number: 919-555-0185
+    date_of_birth: 09/14/1989
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_017
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- apply_checking_account_credit_5829
+- apply_savings_account_credit_6831
+expected_state: from_expected_calls
+must_cite: []
+must_say:
+- '12.50'
+customer_tools: []
+verified: true

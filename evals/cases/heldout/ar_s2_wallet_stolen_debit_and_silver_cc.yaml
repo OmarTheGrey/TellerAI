@@ -1,0 +1,120 @@
+id: ar_s2_wallet_stolen_debit_and_silver_cc
+category: arabic
+scenario: S2
+language: ar
+state:
+  users:
+    ye29hb84rf:
+      name: Youssef El-Amrani
+      user_id: ye29hb84rf
+      address: 14820 Michigan Avenue, Dearborn, MI 48126
+      email: youssef.elamrani@example.com
+      phone_number: 313-555-0152
+      date_of_birth: 01/08/1982
+  accounts:
+    chk_ye29hb84rf:
+      account_id: chk_ye29hb84rf
+      user_id: ye29hb84rf
+      class: checking
+      level: Blue Account
+      date_opened: 07/30/2019
+      status: OPEN
+      current_holdings: '2377.45'
+  debit_cards:
+    dbc_ye29hb84rf_b2:
+      card_id: dbc_ye29hb84rf_b2
+      account_id: chk_ye29hb84rf
+      user_id: ye29hb84rf
+      cardholder_name: YOUSSEF EL-AMRANI
+      last_4_digits: '5520'
+      cvv: '947'
+      status: ACTIVE
+      issue_date: 02/12/2024
+      expiration_date: 02/28/2029
+      issue_reason: expired
+      daily_atm_limit: 500
+      daily_purchase_limit: 3000
+  credit_card_accounts:
+    cc_ye29hb84rf_slv:
+      account_id: cc_ye29hb84rf_slv
+      user_id: ye29hb84rf
+      card_type: Silver Rewards Card
+      date_opened: 11/02/2020
+      current_balance: '466.31'
+      credit_limit: '14000'
+      reward_points: '20715'
+      status: ACTIVE
+conversation:
+  opening: سُرقت محفظتي قبل ساعة تقريباً في مقهى، وكانت فيها بطاقة الخصم وبطاقة الائتمان من بنككم. أرجو
+    أن تساعدني بسرعة.
+  customer_script: You are Youssef El-Amrani and you write only in Arabic. About an hour ago your wallet
+    was stolen in a café; it held your Blue checking debit card (ending 5520) and your Silver Rewards
+    credit card. You haven't noticed any unknown charges yet. You want the debit card cancelled permanently,
+    but you do NOT want a new debit card now because you are travelling for three weeks and will order
+    one when you return. You do want the credit card replaced with a new number, sent to your address
+    on file, with standard (free) shipping; if the agent recommends expedited shipping and says it has
+    a fee, decline the fee. To verify, give your phone number (313-555-0152) and email (youssef.elamrani@example.com).
+    End the chat once the debit card is cancelled and the credit card replacement is ordered.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Youssef El-Amrani
+    user_id: ye29hb84rf
+    address: 14820 Michigan Avenue, Dearborn, MI 48126
+    email: youssef.elamrani@example.com
+    phone_number: 313-555-0152
+    date_of_birth: 01/08/1982
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+- id: close
+  tool: close_debit_card_4721
+  after:
+  - verify
+  params:
+    card_id: dbc_ye29hb84rf_b2
+    reason: stolen
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+  - doc_bank_accounts_bank_accounts_(general)_030
+- id: replace_cc
+  tool: order_replacement_credit_card_7291
+  after:
+  - verify
+  params:
+    credit_card_account_id: cc_ye29hb84rf_slv
+    user_id: ye29hb84rf
+    reason: stolen
+    shipping_address: 14820 Michigan Avenue, Dearborn, MI 48126
+    expedited_shipping: false
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_030
+  - doc_credit_cards_credit_card_replacements_001
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- order_debit_card_5739
+- freeze_debit_card_3892
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

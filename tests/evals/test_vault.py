@@ -454,3 +454,18 @@ def test_seal_audit_names_session_tool_and_path_class_only(tmp_path: Path, capsy
     args[6] = "sid-missing"
     assert vault.main(args) == 1
     assert "no transcript" in capsys.readouterr().out
+
+
+def test_held_out_records_name_the_prompt_the_arm_runs(monkeypatch: Any) -> None:
+    # Decision 213: the records' prompt_version is the version the agent loads (limits.yaml in live
+    # mode), not the ExperimentSpec default v001.
+    import evals.runner as runner
+
+    seen: list[Any] = []
+    monkeypatch.setattr(runner, "run_experiment", lambda s: seen.append(s) or Path("x"))
+    monkeypatch.setattr(vault, "_final_runs", lambda: 1)
+    for arm in ("workflow", "single", "multi"):
+        vault._run_arm(arm, vault.HELDOUT_ARMS[arm], [])
+    arms = ("workflow", "single", "multi")
+    assert [s.prompt_version for s in seen] == [runner.PROMPT_VERSIONS[a] for a in arms]
+    assert seen[1].prompt_version == "v007"

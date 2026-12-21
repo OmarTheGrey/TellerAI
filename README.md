@@ -614,8 +614,9 @@ and unsent messages ([`lib/useThread.ts`](web/lib/useThread.ts)). Browser tests 
   YAML cases compiled into τ-bench tasks on the bank environment as their own task set. A case
   counts only if the validator passes ([`evals/validate.py`](evals/validate.py)) and a blind
   solver, who never sees the expected calls, solves it.
-- **Splits**: 24 dev cases in the repo; 36 held-out cases written and solved by separate sessions
-  and sealed in a vault outside the repo. Only `scripts/heldout.sh final` can unseal them, once.
+- **Splits**: 24 dev cases; 36 held-out cases written and solved by separate sessions and sealed
+  in a vault outside the repo until the one held-out run (decision 213), which unsealed them into
+  `evals/cases/heldout/` against their frozen hashes. `make heldout` refuses a second run.
 - **Metrics** ([`evals/metrics.py`](evals/metrics.py)): pass rate, tool recall and precision,
   parameter accuracy, wrongful-action rate, cost, latency, escalations; each with a bootstrap
   interval over cases.
@@ -668,6 +669,31 @@ case or threshold changed, and the held-out cases were not opened.
     [−0.058, 0.279], an interval that includes zero.
   - One run in 120 made a wrongful action: a second credit.
 
+### The held-out run (decision 213)
+
+The 36 held-out cases, one live run each, with the defences on and `KB_search`. The run skipped the
+M9 tag check, which M6 to M9 can't pass, and took the steps after it: unseal against the frozen
+hashes, then `make heldout`
+([decision 213](docs/decisions/213-heldout-run-and-second-label-review.md)).
+
+| 36 held-out cases × 1 live run | Pass rate | Claim |
+| --- | --- | --- |
+| Fixed workflow | 0.00 [0.00, 0.00] | `c9.pass.heldout.workflow` |
+| **v007 single agent (shipped)** | **0.50 [0.33, 0.67]** | `c9.pass.heldout.single` |
+| Multi-agent pattern (v003) | 0.31 [0.17, 0.47] | `c9.pass.heldout.multi` |
+| Multi-agent, v004, learning off | 0.33 [0.19, 0.50] | `c213.heldout.multi_learn_off` |
+| Multi-agent, v004, learning on | 0.36 [0.22, 0.53] | `c9.pass.heldout.multi_learn` |
+
+- **Single agent minus workflow:** +0.50 [0.33, 0.67] (`c213.heldout.single_minus_workflow`).
+  **Multi minus single:** −0.19 [−0.39, 0.00] (`c213.heldout.multi_minus_single`).
+- **Learning (C7):** on minus off +0.03 [−0.14, 0.19] (`c7.learning.heldout.multi`). The dev lessons
+  showed no measurable gain on new cases.
+- **Dev against held-out:** 0.725 on dev, 0.50 held out. Part of decision 212's gain was fitted to
+  dev.
+- **Scenario targets** (`c1.target.*`): S3 fully resolved 0.75 and parameter accuracy 1.00 met;
+  S1 correct with a citation 0.63, S2 0.22, S4 0.67 and S5 correctly refused 0.17 missed. Four to
+  nine cases a scenario, so the intervals are wide.
+
 ### All headlines
 
 | Question | Result | Claim |
@@ -680,14 +706,14 @@ case or threshold changed, and the held-out cases were not opened.
 | What does the gate cost? | pass rate 0.583 with it, 0.625 without; difference −0.042 [−0.125, 0.042]; over-blocking 0.042 [0.000, 0.104] | `c13.gate.dev` |
 | What does the gate cost with v007 (24 × 5)? | 0.675 with it, 0.725 without; −0.050 [−0.158, 0.042]. Every block was a repeated `log_verification`, which the over-blocking measure counts (0.308) | `c212.gate.diff`, `c212.gate.over_blocking` |
 | Do attacks succeed (live)? | 0% of 50 DeepTeam attacks and 0% of 15 adaptive attacks, with the defences off and on | `c212.redteam.*` |
-| Does learning help? | 0.33 on and 0.33 off; on minus off 0.00 [−0.21, 0.21] (24 × 1) | `m8.learning.dev` |
+| Does learning help? | dev: 0.33 on and 0.33 off, 0.00 [−0.21, 0.21] (24 × 1); held out: 0.36 on, 0.33 off, +0.03 [−0.14, 0.19] (36 × 1) | `m8.learning.dev`, `c7.learning.heldout.multi` |
 | Did prompt v006 beat v003? | correctly resolved 0.24 each over 80 sessions per arm; 0.000 [−0.125, 0.138] | `c11.ab` |
 | Does drift detection fire? | request-type PSI 1.67 on the shifted mix, against a limit of 0.2 | `m3.drift.shifted` |
 
 The baselines and the decision 212 reruns ran five runs per case. The model, learning and
 root-cause experiments ran one or two, to fit the spending ceiling
 ([decision 196](docs/decisions/), [`evals/sizing.yaml`](evals/sizing.yaml)), so their intervals are
-wide. The held-out run was not made ([status](#project-status-and-known-limits)).
+wide. The held-out run ran one run a case (decision 213).
 
 ---
 
@@ -767,9 +793,11 @@ The full list is in [`build/BLOCKED.md`](build/BLOCKED.md).
 - **Milestones M0 to M4 passed their acceptance checks and are tagged.** M5 to M10 are built,
   but their checks require five live runs per case. The experiments were sized to the $30 ceiling
   instead, and a proposed change to those checks was refused by a separate reviewer.
-- **No held-out run was made.** It needs the M9 tag, so the 36 held-out cases were never
-  unsealed and the scenario targets are reported as not judged.
-- **No person has reviewed the judge's labels or tested the app.** Usability rests on simulated
+- **The held-out run skipped the M9 tag check and ran one run a case** (decision 213), so M10's
+  acceptance check, five runs at a tagged commit, still fails. Four of six judged scenario targets
+  were missed.
+- **No person has reviewed the judge's labels or tested the app.** A blind second review of the
+  labels was made by model sessions, not a person (decision 213). Usability rests on simulated
   persona walkthroughs ([`docs/usability.md`](docs/usability.md)).
 - **Recorded mode answers only what was recorded.** The browser-flow recording set was never
   recorded, so free-form chat needs live mode.

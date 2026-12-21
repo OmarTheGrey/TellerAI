@@ -282,3 +282,13 @@ def test_no_person_credited_without_record(tmp_path: Path, rendered: str) -> Non
         review = ROOT / f"build/reviews/M{m}.md"
         if review.is_file() and "No review was done" in review.read_text("utf-8"):
             assert re.search(rf"M{m}\b[^\n]*no review", rendered, re.I), f"M{m}"
+
+
+def test_held_out_run_is_present_once_its_log_exists(tmp_path: Path) -> None:
+    # make heldout writes evals/HELDOUT_LOG.md on completion and no summary.json (decision 213), so
+    # the log is what marks the held-out run as made.
+    assert not report.final_present(tmp_path)
+    (tmp_path / "evals").mkdir()
+    (tmp_path / "evals/HELDOUT_LOG.md").write_text("# Held-out run\n", encoding="utf-8")
+    assert report.final_present(tmp_path)
+    assert "not in this report" not in report._final_block(tmp_path, {})

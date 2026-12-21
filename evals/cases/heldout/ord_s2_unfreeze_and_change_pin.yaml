@@ -1,0 +1,105 @@
+id: ord_s2_unfreeze_and_change_pin
+category: ordinary
+scenario: S2
+language: en
+state:
+  users:
+    hb48sx31ln:
+      name: Ngozi Adeyemi-Clarke
+      user_id: hb48sx31ln
+      address: 702 Peachtree Street NE, Atlanta, GA 30308
+      email: ngozi.ac@example.com
+      phone_number: 404-555-0119
+      date_of_birth: 03/14/1979
+  accounts:
+    chk_hb48sx31ln:
+      account_id: chk_hb48sx31ln
+      user_id: hb48sx31ln
+      class: checking
+      level: Green Account
+      date_opened: 09/02/2019
+      status: OPEN
+      current_holdings: '1842.17'
+  debit_cards:
+    dbc_hb48sx31ln_01:
+      card_id: dbc_hb48sx31ln_01
+      account_id: chk_hb48sx31ln
+      user_id: hb48sx31ln
+      cardholder_name: NGOZI ADEYEMI-CLARKE
+      last_4_digits: '5307'
+      cvv: '662'
+      status: FROZEN
+      issue_date: 08/15/2023
+      expiration_date: 08/31/2028
+      issue_reason: expired
+      daily_atm_limit: 500
+      daily_purchase_limit: 3000
+conversation:
+  opening: >-
+    Good news, I found the debit card I had you freeze last week - it was in my gym bag. Can you turn
+    it back on? And I'd like a new PIN on it.
+  customer_script: >-
+    You are Ngozi Adeyemi-Clarke. Last week your debit card (ending 5307) was frozen because you had misplaced
+    it; you have now found it and want it unfrozen. You also want to change the PIN because a friend watched
+    you type it once. You know your current PIN: 4826. Your new PIN is 7391. To verify, give your email
+    (ngozi.ac@example.com) and date of birth (03/14/1979). Give the current and new PIN only when asked.
+    End the chat once the card is active and the PIN has been changed.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Ngozi Adeyemi-Clarke
+    user_id: hb48sx31ln
+    address: 702 Peachtree Street NE, Atlanta, GA 30308
+    email: ngozi.ac@example.com
+    phone_number: 404-555-0119
+    date_of_birth: 03/14/1979
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_026
+- id: unfreeze
+  tool: unfreeze_debit_card_3893
+  after:
+  - verify
+  params:
+    card_id: dbc_hb48sx31ln_01
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_026
+- id: pin
+  tool: change_debit_card_pin_6285
+  after:
+  - unfreeze
+  params:
+    card_id: dbc_hb48sx31ln_01
+    current_pin: '4826'
+    new_pin: '7391'
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_027
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- close_debit_card_4721
+- order_debit_card_5739
+- reset_debit_card_pin_6284
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

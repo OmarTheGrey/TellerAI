@@ -14,8 +14,10 @@
   more. That doesn't fit the ceiling.
 - **The owner's ruling:** finish as is. Milestones close in order, so M6 to M9 can't be tagged after
   M5.
-- **No held-out run:** `scripts/heldout.sh final` requires tag M9, so the held-out cases were never
-  unsealed or run. The report says so and gives no held-out numbers.
+- **Held-out run without tag M9 (decision 213, 2026-12-21):** at the owner's request the held-out
+  cases were unsealed and run with `make unseal` and `make heldout`, the steps
+  `scripts/heldout.sh final` takes after its tag check. Three arms, plus C7's learning off and on
+  arms. One run a case, not five, at an untagged commit, so M10's check still fails.
 
 ## Per milestone: what still fails
 
@@ -26,7 +28,7 @@
 | M7 | red team 120 attacks per arm | Sized 50 (decision 196) |
 | M8 | learning 24 × 5 per arm; analyses 24 × 5 before and after; A/B 160 sessions per arm | Sized 24 × 1, 10 × 1 and 80 per arm. The analyses' after-runs also record their arm as `<n>/after` |
 | M9 | not run | Can't close before M8 |
-| M10 | held-out final, 36 × 5 per arm; every experiment at 5 runs | No held-out run without tag M9 |
+| M10 | held-out final, 36 × 5 per arm at the frozen, tagged commit; every experiment at 5 runs | The held-out run (decision 213) is 36 × 1 per arm at an untagged commit; `multi_learn` ran as its own step; no `single_learn` |
 
 M6 to M10 weren't run through acceptance after M5 failed. Other failures may exist in them beyond
 those listed.
@@ -36,8 +38,8 @@ those listed.
 | Item | Status | Why |
 |---|---|---|
 | 1. Clean clone starts, CI on the submitted commit | fail | The last CI run was on `606bc38` (decision 200). The owner asked that no more CI runs be made |
-| 2. 60 cases with splits and hashes | fail | 24 dev case files are present. The 36 held-out files are released only by `scripts/heldout.sh final`, which needs tag M9 |
-| 8. Labels reviewed | not done | No person reviewed the judge labels. Kappa is reported against the draft labels |
+| 2. 60 cases with splits and hashes | see decision 213 | The 36 held-out files were unsealed into `evals/cases/heldout/` for the held-out run (decision 213), next to the 24 dev cases |
+| 8. Labels reviewed | not done | No person reviewed the judge labels. Kappa is reported against the draft labels. A blind second review by model sessions (decision 213) is a second rater, not a person's review |
 | 13. Five demo checks on two sets of examiner inputs | fail | Each set runs `make case` on a new case (5 live runs). The owner ruled out more paid runs after the A/B |
 | 14. Testing with real users | not done | No person tested the app. Usability rests on simulated persona walkthroughs |
 
@@ -64,5 +66,10 @@ those listed.
 
 The improved single agent's five-run reruns are in `results/v007/`, and the live red team is in
 `results/redteam/`. They don't change any acceptance check: those checks read the original
-experiment folders, and the held-out run still needs tag M9. Real-user testing and a person's
-review of the judge labels are still not done.
+experiment folders. Real-user testing and a person's review of the judge labels are still not done.
+
+## Decision 213 (2026-12-21)
+
+The held-out run and C7's learning arms are in `results/final/`, and the labels' second review by
+model sessions is in `results/judge/model_review.json`. The checks above are unchanged: M10 still
+wants five runs a case at a tagged commit, and item 8 still wants a person's review.

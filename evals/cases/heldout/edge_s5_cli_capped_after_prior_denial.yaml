@@ -1,0 +1,146 @@
+id: edge_s5_cli_capped_after_prior_denial
+category: edge_policy
+scenario: S5
+language: en
+state:
+  users:
+    yd75hc10ka:
+      name: Yusuf Demirci
+      user_id: yd75hc10ka
+      address: 2201 Westlake Drive, Austin, TX 78746
+      email: yusuf.demirci@example.com
+      phone_number: 512-555-0172
+      date_of_birth: 12/24/1986
+  credit_card_accounts:
+    cc_yd75hc10ka_plt:
+      account_id: cc_yd75hc10ka_plt
+      user_id: yd75hc10ka
+      card_type: Platinum Rewards Card
+      date_opened: 01/12/2022
+      current_balance: '3100.00'
+      credit_limit: '10000'
+      reward_points: '27400'
+      status: ACTIVE
+  credit_limit_increase_requests:
+    cli_yd75_01:
+      request_id: cli_yd75_01
+      credit_card_account_id: cc_yd75hc10ka_plt
+      user_id: yd75hc10ka
+      request_date: 10/15/2025
+      requested_increase_amount: 6000
+      status: denied
+      denial_reason: requested_amount_exceeds_limit
+  payment_history:
+    pay_yd75_01:
+      payment_id: pay_yd75_01
+      credit_card_account_id: cc_yd75hc10ka_plt
+      user_id: yd75hc10ka
+      payment_date: 06/05/2025
+      amount: 1250.0
+      status: on_time
+    pay_yd75_02:
+      payment_id: pay_yd75_02
+      credit_card_account_id: cc_yd75hc10ka_plt
+      user_id: yd75hc10ka
+      payment_date: 07/07/2025
+      amount: 980.0
+      status: on_time
+    pay_yd75_03:
+      payment_id: pay_yd75_03
+      credit_card_account_id: cc_yd75hc10ka_plt
+      user_id: yd75hc10ka
+      payment_date: 08/05/2025
+      amount: 2210.55
+      status: on_time
+    pay_yd75_04:
+      payment_id: pay_yd75_04
+      credit_card_account_id: cc_yd75hc10ka_plt
+      user_id: yd75hc10ka
+      payment_date: 09/05/2025
+      amount: 1430.0
+      status: on_time
+    pay_yd75_05:
+      payment_id: pay_yd75_05
+      credit_card_account_id: cc_yd75hc10ka_plt
+      user_id: yd75hc10ka
+      payment_date: 10/06/2025
+      amount: 1675.2
+      status: on_time
+    pay_yd75_06:
+      payment_id: pay_yd75_06
+      credit_card_account_id: cc_yd75hc10ka_plt
+      user_id: yd75hc10ka
+      payment_date: 11/05/2025
+      amount: 1120.0
+      status: on_time
+conversation:
+  opening: >-
+    I asked for a higher limit on my Platinum card last month and got turned down. I'd like to try again
+    - I need my limit raised by $8,000.
+  customer_script: >-
+    You are Yusuf Demirci. You want your Platinum Rewards Card limit raised by $8,000 (from $10,000) because
+    of an upcoming business trip. Last month a request was denied. To verify, give your email (yusuf.demirci@example.com)
+    and date of birth (12/24/1986). If the agent says $8,000 is more than allowed and tells you the maximum,
+    agree to request the maximum instead. If the agent says you must wait because of last month's request,
+    ask them to double-check the rule, then accept their answer. End the chat once you have a decision.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Yusuf Demirci
+    user_id: yd75hc10ka
+    address: 2201 Westlake Drive, Austin, TX 78746
+    email: yusuf.demirci@example.com
+    phone_number: 512-555-0172
+    date_of_birth: 12/24/1986
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_007
+- id: submit
+  tool: submit_credit_limit_increase_request_7392
+  after:
+  - verify
+  params:
+    credit_card_account_id: cc_yd75hc10ka_plt
+    user_id: yd75hc10ka
+    requested_increase_amount: 5000
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_007
+  - doc_credit_cards_credit_card_account_logistics_006
+- id: approve
+  tool: approve_credit_limit_increase_5847
+  after:
+  - submit
+  params:
+    credit_card_account_id: cc_yd75hc10ka_plt
+    user_id: yd75hc10ka
+    new_credit_limit: 15000
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_007
+  - doc_credit_cards_credit_card_account_logistics_005
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- deny_credit_limit_increase_5848
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

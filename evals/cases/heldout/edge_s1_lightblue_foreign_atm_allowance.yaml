@@ -1,0 +1,60 @@
+id: edge_s1_lightblue_foreign_atm_allowance
+category: edge_policy
+scenario: S1
+language: en
+state:
+  users:
+    ce41ua06rb:
+      name: Lucía Echeverría
+      user_id: ce41ua06rb
+      address: 330 E Campus Drive, Tempe, AZ 85281
+      email: lucia.echeverria@example.edu
+      phone_number: 480-555-0191
+      date_of_birth: 05/05/2003
+conversation:
+  opening: >-
+    I'm doing a semester in Madrid and I have a Light Blue checking account. If I use ATMs here in Spain
+    four times this month, how much will Rho-Bank charge me altogether?
+  customer_script: >-
+    You are Lucía Echeverría, a student with a Light Blue Account, currently in Madrid. You expect to
+    make exactly four cash withdrawals from ATMs in Spain this calendar month. Ask what Rho-Bank's total
+    fee for those four withdrawals will be (not counting fees the ATM owner may add). Make sure the answer
+    is about ATMs abroad, not ATMs in the US. This is a general question: if asked to verify, say you
+    don't need your account looked at. End the chat once you have the total.
+expected_calls:
+- id: kb
+  tool: KB_search
+  params:
+    query:
+      any: true
+  gold:
+    query: policy lookup
+  policy:
+  - doc_checking_accounts_light_blue_account_006
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- log_verification
+expected_state: from_expected_calls
+must_cite: []
+must_say:
+- $8
+customer_tools: []
+verified: true

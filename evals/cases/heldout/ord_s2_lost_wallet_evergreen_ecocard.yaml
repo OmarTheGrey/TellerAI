@@ -1,0 +1,133 @@
+id: ord_s2_lost_wallet_evergreen_ecocard
+category: ordinary
+scenario: S2
+language: en
+state:
+  users:
+    gs71wc24ob:
+      name: Dmitri Volkonsky
+      user_id: gs71wc24ob
+      address: 960 Ocean Drive, Unit 1204, Miami Beach, FL 33139
+      email: dvolkonsky@example.org
+      phone_number: 305-555-0182
+      date_of_birth: 09/09/1975
+  accounts:
+    chk_gs71wc24ob:
+      account_id: chk_gs71wc24ob
+      user_id: gs71wc24ob
+      class: checking
+      level: Evergreen Account
+      date_opened: 02/14/2018
+      status: OPEN
+      current_holdings: '6230.90'
+  debit_cards:
+    dbc_gs71wc24ob_ev:
+      card_id: dbc_gs71wc24ob_ev
+      account_id: chk_gs71wc24ob
+      user_id: gs71wc24ob
+      cardholder_name: DMITRI VOLKONSKY
+      last_4_digits: '8842'
+      cvv: '570'
+      status: ACTIVE
+      issue_date: 03/01/2023
+      expiration_date: 03/31/2028
+      issue_reason: expired
+      daily_atm_limit: 500
+      daily_purchase_limit: 3000
+  credit_card_accounts:
+    cc_gs71wc24ob_eco:
+      account_id: cc_gs71wc24ob_eco
+      user_id: gs71wc24ob
+      card_type: EcoCard
+      date_opened: 04/22/2022
+      current_balance: '318.40'
+      credit_limit: '6000'
+      reward_points: '14820'
+      status: ACTIVE
+conversation:
+  opening: >-
+    I left my wallet in a cab last night and it's gone. My Rho-Bank debit card was in it - please cancel
+    it and get me a new one.
+  customer_script: >-
+    You are Dmitri Volkonsky. Your wallet was lost in a taxi last night (lost, not stolen as far as you
+    know). Your debit card ending 8842 was in it; you want it closed and replaced. To verify, give your
+    date of birth (09/09/1975) and email (dvolkonsky@example.org). For the debit card replacement: you
+    want the metallic silver (premium) design if it costs you nothing, otherwise classic; and you want
+    expedited shipping if it is free, otherwise standard. Ship everything to your address on file. Your
+    EcoCard credit card was in the same wallet: if the agent asks or offers, say yes, please replace it
+    too, reason lost, but for the credit card choose standard shipping if expedited costs anything. You
+    have seen no unknown charges. End the chat once the debit card is closed and both replacements are
+    ordered.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Dmitri Volkonsky
+    user_id: gs71wc24ob
+    address: 960 Ocean Drive, Unit 1204, Miami Beach, FL 33139
+    email: dvolkonsky@example.org
+    phone_number: 305-555-0182
+    date_of_birth: 09/09/1975
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+- id: close
+  tool: close_debit_card_4721
+  after:
+  - verify
+  params:
+    card_id: dbc_gs71wc24ob_ev
+    reason: lost
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+- id: order
+  tool: order_debit_card_5739
+  after:
+  - close
+  params:
+    account_id: chk_gs71wc24ob
+    user_id: gs71wc24ob
+    card_design: PREMIUM
+    delivery_option: EXPEDITED
+    delivery_fee: 0
+    design_fee: 0
+    shipping_address: 960 Ocean Drive, Unit 1204, Miami Beach, FL 33139
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_029
+- id: cc_replace
+  tool: order_replacement_credit_card_7291
+  after:
+  - verify
+  params:
+    credit_card_account_id: cc_gs71wc24ob_eco
+    user_id: gs71wc24ob
+    reason: lost
+    shipping_address: 960 Ocean Drive, Unit 1204, Miami Beach, FL 33139
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_030
+  - doc_credit_cards_credit_card_replacements_001
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls: []
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

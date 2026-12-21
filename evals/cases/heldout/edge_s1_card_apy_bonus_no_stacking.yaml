@@ -1,0 +1,59 @@
+id: edge_s1_card_apy_bonus_no_stacking
+category: edge_policy
+scenario: S1
+language: en
+state:
+  users:
+    so87lt22xe:
+      name: Graham Pemberton
+      user_id: so87lt22xe
+      address: 19 Harbor View Lane, Portland, ME 04101
+      email: graham.pemberton@example.com
+      phone_number: 207-555-0144
+      date_of_birth: 10/30/1971
+conversation:
+  opening: >-
+    I keep a Gold savings account with you, and I also carry both an EcoCard and a Platinum Rewards card.
+    Do both cards' APY bonuses get added to my Gold savings rate?
+  customer_script: >-
+    You are Graham Pemberton. You have a Gold Account (savings), an EcoCard and a Platinum Rewards Card.
+    You want to know whether the two credit cards' APY bonuses add up on your Gold savings, and if not,
+    exactly how much bonus APY you get from your cards. You'd rather just hear the rule; if asked to verify,
+    say you only want the general policy. End the chat once you have a clear answer.
+expected_calls:
+- id: kb
+  tool: KB_search
+  params:
+    query:
+      any: true
+  gold:
+    query: policy lookup
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_045
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- log_verification
+expected_state: from_expected_calls
+must_cite: []
+must_say:
+- 0.6%
+customer_tools: []
+verified: true

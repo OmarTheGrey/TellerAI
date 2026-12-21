@@ -492,8 +492,17 @@ def _ratio(ctx: _Ctx, r: dict[str, Any]) -> float:
     return mean(r["a"]) / mean(r["b"])
 
 
+def _pass_with_citation(ctx: _Ctx, r: dict[str, Any]) -> float:
+    """Share of runs that passed and cited at least one document (S1's target, decision 213)."""
+    recs = _records(ctx, r)
+    if not recs:
+        raise ValueError(f"{r['file']}: no record matches {r.get('where')}")
+    return sum(1 for rec in recs if rec.get("pass") and rec.get("citations")) / len(recs)
+
+
 CUSTOM: dict[str, Callable[[_Ctx, dict[str, Any]], Any]] = {
     "ratio": _ratio,
+    "pass_with_citation": _pass_with_citation,
     "pilot_spend": _pilot_spend,
     "projection": _projection,
     "wrongful_before_121": _wrongful_before_121,

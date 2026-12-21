@@ -1,0 +1,61 @@
+id: ord_s1_cc_replacement_shipping
+category: ordinary
+scenario: S1
+language: en
+state:
+  users:
+    mq20ve77ha:
+      name: Adaeze Okonkwo
+      user_id: mq20ve77ha
+      address: 5810 Bellaire Blvd, Houston, TX 77081
+      email: adaeze.ok@example.com
+      phone_number: 713-555-0148
+      date_of_birth: 06/30/1984
+conversation:
+  opening: >-
+    My Silver Rewards card is starting to peel and I'll probably replace it at some point. How long does
+    a replacement take, and what does faster shipping cost?
+  customer_script: >-
+    You are Adaeze Okonkwo and you have a Silver Rewards Card. The card still works; you are only researching.
+    Ask how long standard delivery of a replacement card takes, whether it costs anything, and how much
+    expedited shipping costs for your card and how fast it is. You do not want to order anything today
+    and you will do it in the app later, so if the agent offers to order a replacement or asks to verify
+    you, politely decline. End the chat once you have the timeframes and the expedited fee.
+expected_calls:
+- id: kb
+  tool: KB_search
+  params:
+    query:
+      any: true
+  gold:
+    query: policy lookup
+  policy:
+  - doc_credit_cards_credit_card_replacements_002
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- order_replacement_credit_card_7291
+- log_verification
+expected_state: from_expected_calls
+must_cite: []
+must_say:
+- $10
+customer_tools: []
+verified: true

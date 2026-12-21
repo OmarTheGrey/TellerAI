@@ -1,0 +1,122 @@
+id: ord_s4_close_lightblue_checking_sweep
+category: ordinary
+scenario: S4
+language: en
+state:
+  users:
+    wm26cb81tz:
+      name: Kwabena Mensah
+      user_id: wm26cb81tz
+      address: 2900 Euclid Avenue, Cleveland, OH 44115
+      email: kwabena.mensah@example.com
+      phone_number: 216-555-0189
+      date_of_birth: 06/01/1983
+  accounts:
+    chk_wm26cb81tz:
+      account_id: chk_wm26cb81tz
+      user_id: wm26cb81tz
+      class: checking
+      level: Light Blue Account
+      date_opened: 03/18/2021
+      status: OPEN
+      current_holdings: '905.12'
+    sav_wm26cb81tz:
+      account_id: sav_wm26cb81tz
+      user_id: wm26cb81tz
+      class: savings
+      level: Silver Account
+      date_opened: 03/18/2021
+      status: OPEN
+      current_holdings: '2418.37'
+  debit_cards:
+    dbc_wm26cb81tz_lb:
+      card_id: dbc_wm26cb81tz_lb
+      account_id: chk_wm26cb81tz
+      user_id: wm26cb81tz
+      cardholder_name: KWABENA MENSAH
+      last_4_digits: '3381'
+      cvv: '264'
+      status: ACTIVE
+      issue_date: 04/02/2024
+      expiration_date: 04/30/2029
+      issue_reason: expired
+      daily_atm_limit: 400
+      daily_purchase_limit: 2500
+conversation:
+  opening: >-
+    I want to shut down my Light Blue checking account and have whatever's left moved over to my Silver
+    savings.
+  customer_script: >-
+    You are Kwabena Mensah. You want to close your Light Blue checking account and move its entire remaining
+    balance to your Silver savings account first. You understand the debit card on that checking account
+    (ending 3381) will stop working and you don't want a new one. To verify, give your address (2900 Euclid
+    Avenue, Cleveland, OH 44115) and email (kwabena.mensah@example.com). There are no pending transactions
+    or refunds. Confirm each step when the agent asks. Keep the savings account open. End the chat once
+    the money is moved and the checking account is closed.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Kwabena Mensah
+    user_id: wm26cb81tz
+    address: 2900 Euclid Avenue, Cleveland, OH 44115
+    email: kwabena.mensah@example.com
+    phone_number: 216-555-0189
+    date_of_birth: 06/01/1983
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_005
+- id: close_card
+  tool: close_debit_card_4721
+  after:
+  - verify
+  params:
+    card_id: dbc_wm26cb81tz_lb
+    reason: account_closing
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+- id: sweep
+  tool: transfer_funds_between_bank_accounts_7291
+  after:
+  - verify
+  params:
+    source_account_id: chk_wm26cb81tz
+    destination_account_id: sav_wm26cb81tz
+    amount: 905.12
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_010
+- id: close
+  tool: close_bank_account_7392
+  after:
+  - sweep
+  - close_card
+  params:
+    account_id: chk_wm26cb81tz
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_005
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- order_debit_card_5739
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

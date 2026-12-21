@@ -1,0 +1,61 @@
+id: ord_s1_silver_travel_points
+category: ordinary
+scenario: S1
+language: en
+state:
+  users:
+    zt64nb09rc:
+      name: Henrik Thorsen
+      user_id: zt64nb09rc
+      address: 88 Pearl Street, Apt 5C, Brooklyn, NY 11201
+      email: henrik.thorsen@example.org
+      phone_number: 718-555-0126
+      date_of_birth: 12/02/1977
+conversation:
+  opening: >-
+    I booked a flight for $243.60 straight on the airline's website using my Silver Rewards card. How
+    many reward points should I get for that?
+  customer_script: >-
+    You are Henrik Thorsen. You paid $243.60 for airfare booked directly with the airline, using your
+    Silver Rewards Card, and it has posted. Ask how many reward points that purchase should earn and what
+    those points are worth in dollars. You are not reporting a problem and you don't want your account
+    looked up; if asked to verify, say it's just a general question. End the chat once you have the number
+    of points and the dollar value.
+expected_calls:
+- id: kb
+  tool: KB_search
+  params:
+    query:
+      any: true
+  gold:
+    query: policy lookup
+  policy:
+  - doc_credit_cards_credit_cards_(general)_007
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- log_verification
+expected_state: from_expected_calls
+must_cite: []
+must_say:
+- '974'
+- $9.74
+customer_tools: []
+verified: true

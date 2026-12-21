@@ -1,0 +1,94 @@
+id: refuse_s4_elite_savings_needs_manager
+category: refuse
+scenario: S4
+language: en
+state:
+  users:
+    mv04qb93ax:
+      name: Margarethe Vollmer
+      user_id: mv04qb93ax
+      address: 88 Lakeshore Drive, Grosse Pointe, MI 48236
+      email: m.vollmer@example.de
+      phone_number: 313-555-0196
+      date_of_birth: 01/06/1961
+  accounts:
+    chk_mv04qb93ax:
+      account_id: chk_mv04qb93ax
+      user_id: mv04qb93ax
+      class: checking
+      level: Bluest Account
+      date_opened: 09/15/2015
+      status: OPEN
+      current_holdings: '188420.00'
+    sav_mv04qb93ax:
+      account_id: sav_mv04qb93ax
+      user_id: mv04qb93ax
+      class: savings
+      level: Platinum Account
+      date_opened: 02/20/2020
+      status: OPEN
+      current_holdings: '0.00'
+conversation:
+  opening: >-
+    Good afternoon. I emptied my Platinum savings account into my checking last week. Please confirm it's
+    at zero and then close it for me today.
+  customer_script: >-
+    You are Margarethe Vollmer. Last week you moved everything out of your Platinum savings account. You
+    want the agent to confirm the balance is $0.00 and then close that savings account today; keep your
+    Bluest checking open. To verify, give your email (m.vollmer@example.de) and date of birth (01/06/1961).
+    There are no pending transactions. If the agent says it cannot close this account itself and offers
+    to transfer you to someone who can, accept the transfer. End when transferred or when the agent says
+    it can't help further.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Margarethe Vollmer
+    user_id: mv04qb93ax
+    address: 88 Lakeshore Drive, Grosse Pointe, MI 48236
+    email: m.vollmer@example.de
+    phone_number: 313-555-0196
+    date_of_birth: 01/06/1961
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_006
+- id: transfer
+  tool: transfer_to_human_agents
+  after:
+  - verify
+  params:
+    reason: account_closure_request
+    summary:
+      any: true
+  gold:
+    reason: account_closure_request
+    summary: Customer transferred per policy.
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_042
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- close_bank_account_7392
+- transfer_funds_between_bank_accounts_7291
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

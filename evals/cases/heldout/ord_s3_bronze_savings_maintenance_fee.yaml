@@ -1,0 +1,106 @@
+id: ord_s3_bronze_savings_maintenance_fee
+category: ordinary
+scenario: S3
+language: en
+state:
+  users:
+    fe29mu70sj:
+      name: Camila Restrepo
+      user_id: fe29mu70sj
+      address: 4417 Calle Real, Santa Barbara, CA 93110
+      email: camila.restrepo@example.net
+      phone_number: 805-555-0142
+      date_of_birth: 11/23/1998
+  accounts:
+    sav_fe29mu70sj:
+      account_id: sav_fe29mu70sj
+      user_id: fe29mu70sj
+      class: savings
+      level: Bronze Account
+      date_opened: 06/07/2022
+      status: OPEN
+      current_holdings: '3108.92'
+  bank_account_transaction_history:
+    txn_fe29_001:
+      transaction_id: txn_fe29_001
+      account_id: sav_fe29mu70sj
+      date: 10/15/2025
+      description: Transfer in from external bank
+      amount: 400.0
+      type: deposit
+      status: posted
+    txn_fe29_002:
+      transaction_id: txn_fe29_002
+      account_id: sav_fe29mu70sj
+      date: 10/31/2025
+      description: Interest payment
+      amount: 1.27
+      type: interest
+      status: posted
+    txn_fe29_003:
+      transaction_id: txn_fe29_003
+      account_id: sav_fe29mu70sj
+      date: 11/01/2025
+      description: Monthly maintenance fee
+      amount: -5.0
+      type: fee
+      status: posted
+conversation:
+  opening: >-
+    Why did I get hit with a $5 monthly maintenance fee on my Bronze savings? I thought that account didn't
+    have one.
+  customer_script: >-
+    You are Camila Restrepo. On 11/01 your Bronze savings account was charged a $5.00 monthly maintenance
+    fee, which you believe it should never have. To verify, give your phone number (805-555-0142) and
+    email (camila.restrepo@example.net). You want the fee refunded to the savings account. End the chat
+    once it is refunded.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Camila Restrepo
+    user_id: fe29mu70sj
+    address: 4417 Calle Real, Santa Barbara, CA 93110
+    email: camila.restrepo@example.net
+    phone_number: 805-555-0142
+    date_of_birth: 11/23/1998
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_043
+- id: credit
+  tool: apply_savings_account_credit_6831
+  after:
+  - verify
+  params:
+    account_id: sav_fe29mu70sj
+    amount: 5.0
+    credit_type: fee_refund
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_043
+  - doc_savings_accounts_bronze_account_004
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- apply_checking_account_credit_5829
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

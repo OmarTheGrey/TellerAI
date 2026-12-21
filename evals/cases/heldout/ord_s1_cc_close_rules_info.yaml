@@ -1,0 +1,63 @@
+id: ord_s1_cc_close_rules_info
+category: ordinary
+scenario: S1
+language: en
+state:
+  users:
+    rw15jd62ke:
+      name: Mireille Fontaine
+      user_id: rw15jd62ke
+      address: 1430 Rue Dauphine, New Orleans, LA 70116
+      email: mfontaine@example.com
+      phone_number: 504-555-0171
+      date_of_birth: 08/19/1969
+conversation:
+  opening: >-
+    I'm thinking about closing my EcoCard but haven't decided. What happens to my unredeemed points if
+    I close it, and can I get the $50 annual fee back? It posted 30 days ago.
+  customer_script: >-
+    You are Mireille Fontaine. You are only gathering information and you are NOT closing the card today.
+    Ask how long you would have to redeem your points after closing, and whether the $50 annual fee that
+    posted 30 days ago could be refunded and by when you would need to close for that. If the agent offers
+    to start a closure or asks to verify you, say no thanks, you'll decide later. End the chat once you
+    know both rules.
+expected_calls:
+- id: kb
+  tool: KB_search
+  params:
+    query:
+      any: true
+  gold:
+    query: policy lookup
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_001
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- close_credit_card_account_7834
+- log_credit_card_closure_reason_4521
+- log_verification
+expected_state: from_expected_calls
+must_cite: []
+must_say:
+- 45 days
+- 37 days
+customer_tools: []
+verified: true

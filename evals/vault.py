@@ -745,12 +745,12 @@ def _final_runs() -> int:
 
 
 def _run_arm(arm: str, spec: dict[str, str], cases: list[Case]) -> Path:
-    from evals.runner import ExperimentSpec, run_experiment
+    from evals.runner import PROMPT_VERSIONS, ExperimentSpec, run_experiment
 
     s = ExperimentSpec(
         experiment="final", arm=arm, cases=cases, runs=_final_runs(), pattern=spec["pattern"],
-        budget_row=spec["row"], concurrency=3, model_mode="live", defenses=True,
-        retriever=HELDOUT_RETRIEVER,
+        prompt_version=PROMPT_VERSIONS[spec["pattern"]], budget_row=spec["row"], concurrency=3,
+        model_mode="live", defenses=True, retriever=HELDOUT_RETRIEVER,
     )  # fmt: skip
     return run_experiment(s)
 

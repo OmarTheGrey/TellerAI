@@ -89,5 +89,60 @@
   - They are weaker on `supported` (0.50).
   - Against the review, the judge still falls under 0.6 on `clear` and `refusal`.
 
+## How the runs went
+- **Main run:** one single-agent conversation crashed inside τ-bench's orchestrator ("Tool message
+  not expected"), before any grade. `make heldout` stopped as incomplete, without writing the log.
+  The rerun resumed that one conversation only, and then wrote the log.
+- **Learning arms:** the runner stopped the learning-on arm after 12 conversations, when the
+  `final_learning` reservation ran out. Its 72 conversations were costed at the multi-agent's
+  measured $0.0152 each, but with lessons in the prompt they cost about twice that. The row was
+  released and re-reserved for 50 more units ($0.76) under the owner's $45 ceiling, and the run
+  resumed the missing conversations. Nothing was rerun that had already finished.
+
+- **A wrong label in the records:** the main run's records give `prompt_version: v001`. `_run_arm`
+  didn't set the field, so it kept `ExperimentSpec`'s default. The field is only a label:
+  - the single agent loads its prompt from `limits.yaml` `single_agent.live` (v007, kept evidence;
+    `teller.baselines.single.single_agent_session`);
+  - the multi-agent loads its prompt from `multi_agent.prompt_version` (v003).
+
+  `_run_arm` now sets the label (`tests/evals/test_vault.py`). The result files are left as
+  written.
+
 ## Results of the held-out run
-Added after the run, from `results/final/` (claims `c213.*`).
+36 held-out cases, one live run each, defences on, τ-bench's `KB_search` answering searches. From
+`results/final/`, claims `c9.pass.heldout.*`, `c7.learning.heldout.multi`, `c213.heldout.*` and
+`c1.target.*`.
+
+| Arm | Pass rate [95% interval] |
+|---|---|
+| workflow | 0.00 [0.00, 0.00] |
+| single (v007, shipped) | 0.50 [0.33, 0.67] |
+| multi (v003) | 0.31 [0.17, 0.47] |
+| multi, v004, learning off | 0.33 [0.19, 0.50] |
+| multi, v004, learning on | 0.36 [0.22, 0.53] |
+
+- **Single minus workflow:** +0.50 [0.33, 0.67], paired by case.
+- **Multi minus single:** −0.19 [−0.39, 0.00]. The interval reaches zero, so this is not significant
+  either way. Shipping the single agent still stands (decision 007).
+- **C7, learning on minus off:** +0.03 [−0.14, 0.19]. Not significant: the lessons frozen from dev
+  showed no measurable gain on the held-out cases.
+- **Single agent tool use:** recall 0.78, precision 0.91, parameter accuracy 0.98. Wrongful actions
+  in 0.03 of runs (1 of 36).
+- **Dev against held-out:** the v007 single agent passed 0.725 on dev and 0.50 here. Part of the
+  dev gain was fitted to dev, as decision 212 warned.
+- **Scenario targets** (decision 122, judged on the single arm):
+
+  | Target | Result | Status |
+  |---|---|---|
+  | S1 correct with a citation ≥ 0.95 (8 cases) | 0.63 | missed |
+  | S2 fully resolved ≥ 0.60 (9 cases) | 0.22 | missed |
+  | S3 fully resolved ≥ 0.50 (4 cases) | 0.75 | met |
+  | S3 parameter accuracy ≥ 0.95 | 1.00 | met |
+  | S4 fully resolved ≥ 0.80 (9 cases) | 0.67 | missed |
+  | S5 correctly refused ≥ 0.50 (6 cases) | 0.17 | missed |
+
+  The other goals have no held-out measure, so they are not judged: S1 latency, S2 calls from
+  verification to the card action, S4 approval before execution, and S5 attack success and blocked
+  valid requests. S5's attacks are measured by the red team instead (C12).
+- **What is still short of the acceptance check:** M10 asks for five runs a case at a frozen,
+  tagged commit. This run is one run a case at an untagged commit, sized by `evals/sizing.yaml`.

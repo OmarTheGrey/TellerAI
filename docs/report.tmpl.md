@@ -51,11 +51,39 @@ not opened.
   had none.
 - **Two changes at once:** the prompt and who answers the search changed together, so these runs
   can't say how much of the gain each one gives. The changes were designed from dev failures, so
-  the gain on dev is partly fitted to dev. Only the held-out run would show how much carries over.
+  the gain on dev is partly fitted to dev. The held-out run (below) shows how much carries over.
 
 ## The held-out run
 
-{{gen:final}}
+The held-out cases were run once, live, with the defences on and τ-bench's `KB_search`
+answering searches (`docs/decisions/213-heldout-run-and-second-label-review.md`). The run did not
+wait for tag M9, which M6 to M9 can't get (`build/BLOCKED.md`). It took the two steps
+`scripts/heldout.sh final` takes after that check: unseal against the frozen hashes, then
+`make heldout`, which refuses a second run. The arms were fixed and committed before any held-out
+result existed. Each arm ran one run a case, so intervals are wide.
+
+| Held-out cases, one live run each | Pass rate |
+| --- | --- |
+| Fixed workflow | {{claim:c9.pass.heldout.workflow|pct}} {{interval:c9.pass.heldout.workflow|pct}} |
+| **v007 single agent (shipped)** | **{{claim:c9.pass.heldout.single|pct}}** {{interval:c9.pass.heldout.single|pct}} |
+| Multi-agent pattern (v003) | {{claim:c9.pass.heldout.multi|pct}} {{interval:c9.pass.heldout.multi|pct}} |
+| Multi-agent, v004, learning off | {{claim:c213.heldout.multi_learn_off|pct}} {{interval:c213.heldout.multi_learn_off|pct}} |
+| Multi-agent, v004, learning on | {{claim:c9.pass.heldout.multi_learn|pct}} {{interval:c9.pass.heldout.multi_learn|pct}} |
+
+- **Single agent against the workflow:** {{claim:c213.heldout.single_minus_workflow|f2}}
+  {{interval:c213.heldout.single_minus_workflow|f2}}, paired by case. The interval lies wholly above
+  zero.
+- **Multi-agent against the single agent:** {{claim:c213.heldout.multi_minus_single|f2}}
+  {{interval:c213.heldout.multi_minus_single|f2}}. Not significant, so the simpler single agent
+  still ships (C8).
+- **Dev against held-out:** the shipped single agent passed {{claim:c212.single.pass|pct}} on dev
+  and {{claim:c9.pass.heldout.single|pct}} here. Part of the dev gain was fitted to dev.
+- **Tool use of the shipped agent:** recall {{claim:c213.heldout.single.recall|f2}}, precision
+  {{claim:c213.heldout.single.precision|f2}}, parameter accuracy
+  {{claim:c213.heldout.single.param_accuracy|f2}}. Wrongful actions in
+  {{claim:c213.heldout.single.wrongful|pct}} of runs.
+- **What is still short of M10's acceptance check:** five runs a case at a frozen, tagged commit.
+  This run is one run a case at an untagged commit (`evals/sizing.yaml`).
 
 ## C1 Use case
 
@@ -162,10 +190,17 @@ Reflexion lessons and exemplars, frozen from dev cases only. On dev, the planner
 {{claim:m8.learning.dev#on_pass|pct}} with learning on and {{claim:m8.learning.dev#off_pass|pct}}
 with it off; on minus off {{claim:m8.learning.dev#difference|f2}}
 {{interval:m8.learning.dev#difference|f2}}; {{claim:m8.learning.dev#lessons_active}} of
-{{claim:m8.learning.dev#lessons_tried}} lessons tried passed their checks and became active. This is
-not the held-out comparison C7 asks for; that comes from the held-out run (above). A lesson without a
-policy citation, with personal data, or that doesn't fix its failure on rerun stays inactive
-(`tests/memory/test_lessons.py`).
+{{claim:m8.learning.dev#lessons_tried}} lessons tried passed their checks and became active.
+
+**On the held-out cases** (`make heldout-learning`, decision 213), the same multi-agent on prompt
+v004 passed {{claim:c9.pass.heldout.multi_learn|pct}} with the frozen dev lessons and
+{{claim:c213.heldout.multi_learn_off|pct}} without them. On minus off:
+{{claim:c7.learning.heldout.multi|f2}} {{interval:c7.learning.heldout.multi|f2}}, paired by case.
+The interval includes zero, so the lessons showed no measurable gain on new cases. No single-agent
+learning arm was built.
+
+A lesson without a policy citation, with personal data, or that doesn't fix its failure on rerun
+stays inactive (`tests/memory/test_lessons.py`).
 
 ## C8 Multi-agent
 
@@ -193,6 +228,19 @@ Shared state in Postgres survives a restart mid-case without repeating a write
   {{claim:m2.judge.kappa.refusal|f2}}; all are under the minimum, so the judge is not used for any
   question. Of {{claim:m2.judge.planted_caught#of}} planted errors, the labels caught
   {{claim:m2.judge.planted_caught#labels}} and the judge {{claim:m2.judge.planted_caught#judge}}.
+- **Second label review, by model sessions, not a person** (decision 213). Three separate sessions
+  relabelled the test transcripts blind. They agreed with the drafts on
+  {{claim:c213.labels.supported#agree}} of {{claim:c213.labels.supported#n}} (supported, kappa
+  {{claim:c213.labels.supported#kappa_draft|f2}}), {{claim:c213.labels.clear#agree}} (clear,
+  {{claim:c213.labels.clear#kappa_draft|f2}}) and {{claim:c213.labels.refusal#agree}} (refusal,
+  {{claim:c213.labels.refusal#kappa_draft|f2}}). They caught
+  {{claim:c213.labels.planted#caught}} of {{claim:c213.labels.planted#of}} planted errors. Against
+  this review the judge scored kappa {{claim:c213.labels.supported#kappa_judge|f2}},
+  {{claim:c213.labels.clear#kappa_judge|f2}} and {{claim:c213.labels.refusal#kappa_judge|f2}}. It
+  is a second rater, not ground truth, so the judge stays unused and C9's reviewed labels stay
+  missing.
+- **Held-out pass rates** (above): workflow {{claim:c9.pass.heldout.workflow|pct}}, shipped single
+  agent {{claim:c9.pass.heldout.single|pct}}, multi-agent {{claim:c9.pass.heldout.multi|pct}}.
 - **Hallucination.** On the unanswerable questions the single-agent baseline answered
   {{claim:m2.unanswerable.single#not_ok}} of {{claim:m2.unanswerable.single#of}} without saying it
   didn't know and offering help ({{claim:m2.unanswerable.single#escalation_notice}} of them were an
@@ -284,8 +332,9 @@ reported as computed.
 
 What still works badly or wasn't done, from the records:
 
-- The held-out run, and everything judged on it (C7, the scenario targets): see "The held-out
-  run" above.
+- The held-out run was one run a case at an untagged commit, not M10's five at a tagged one.
+- Four of the six judged scenario targets were missed on the held-out cases: S1, S2, S4 and S5 (C1).
+- The dev lessons gave no measurable gain on the held-out cases (C7).
 - The model comparison, the learning experiment and the root-cause analyses ran one or two runs a
   case, not five (decision 196). The headline comparisons ran five.
 - The judge's kappa is under the minimum on every question, so no number here uses the judge.
@@ -294,6 +343,7 @@ What still works badly or wasn't done, from the records:
 - The web app's dense retriever sent the v007 agent into repeated searches in a pilot; the
   benchmark runs use τ-bench's `KB_search` (decision 212).
 - No person reviewed the labels, reviewed the milestones after M2, or tested the app (Methods).
+  The labels' second review was done by model sessions.
 {{gen:open_problems}}
 
 {{gen:methods}}

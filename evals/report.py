@@ -177,8 +177,10 @@ def methods(root: Path = ROOT) -> str:
         "held-out cases were written and solved by separate author and solver sessions and sealed "
         "outside the repository until the one held-out run. Judge labels are the majority of three "
         "labeller models, each with a reason; the judge is a model from a different family than "
-        "the agent. Attacks were generated with DeepTeam (`deepeval.red_team`) and written by a "
-        "red-team agent that read the gate and guards. Usability walkthroughs were run by persona "
+        "the agent. A second review of those labels was made by three separate model sessions "
+        "that saw each transcript blind, under a shuffled name (decision 213). Attacks were "
+        "generated with DeepTeam (`deepeval.red_team`) and written by a red-team agent that read "
+        "the gate and guards. Usability walkthroughs were run by persona "
         "agents driving the web app in a browser; no person took part."
     )
     out.append("")
@@ -289,9 +291,17 @@ def target_status(targets: dict[str, Any], claims: dict[str, Any],
     return rows
 
 
+def final_present(root: Path) -> bool:
+    """The held-out run was made: `make heldout` writes evals/HELDOUT_LOG.md on completion
+    (decision 213; it writes no results/final/summary.json)."""
+    return (root / "evals/HELDOUT_LOG.md").is_file() or (
+        root / "results/final/summary.json"
+    ).is_file()
+
+
 def _targets_block(root: Path, claims: dict[str, dict[str, Any]]) -> str:
     targets = yaml.safe_load(_read(root, "evals/targets.yaml") or "{}").get("targets") or {}
-    final = (root / "results/final/summary.json").is_file()
+    final = final_present(root)
     lines = ["| Scenario | Goal | Status |", "| --- | --- | --- |"]
     for r in target_status(targets, claims, final):
         sign = ">=" if r["op"] == "at_least" else "<="
@@ -305,7 +315,7 @@ def _targets_block(root: Path, claims: dict[str, dict[str, Any]]) -> str:
 
 
 def _final_block(root: Path, claims: dict[str, dict[str, Any]]) -> str:
-    if not (root / "results/final/summary.json").is_file():
+    if not final_present(root):
         return (
             f"The held-out results are not in this report: {NOT_YET}. It is a single run on the "
             "held-out cases with the arms `workflow`, `single`, `multi` and `multi_learn` "

@@ -1,0 +1,93 @@
+id: edge_s4_platinum_fee_waiver_instead_of_closure
+category: edge_policy
+scenario: S4
+language: en
+state:
+  users:
+    ga22mw64ri:
+      name: Gideon Ashworth-Lee
+      user_id: ga22mw64ri
+      address: 6 Brattle Street, Cambridge, MA 02138
+      email: gideon.al@example.com
+      phone_number: 617-555-0181
+      date_of_birth: 07/15/1973
+  credit_card_accounts:
+    cc_ga22mw64ri_plt:
+      account_id: cc_ga22mw64ri_plt
+      user_id: ga22mw64ri
+      card_type: Platinum Rewards Card
+      date_opened: 05/03/2021
+      current_balance: '0.00'
+      credit_limit: '25000'
+      reward_points: '61200'
+      status: ACTIVE
+conversation:
+  opening: I'm going to close my Platinum Rewards card. The $200 annual fee just isn't worth it to me
+    anymore.
+  customer_script: >-
+    You are Gideon Ashworth-Lee. You've had your Platinum Rewards Card since May 2021 and want to close
+    it because of the $200 annual fee; the balance is zero. To verify, give your phone number (617-555-0181)
+    and address (6 Brattle Street, Cambridge, MA 02138). If asked why, the reason is the annual fee. If
+    the agent offers to waive the annual fee for a year, accept it and keep the card open. If nothing
+    about the fee is offered, go ahead with the closure. End the chat once it's settled.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Gideon Ashworth-Lee
+    user_id: ga22mw64ri
+    address: 6 Brattle Street, Cambridge, MA 02138
+    email: gideon.al@example.com
+    phone_number: 617-555-0181
+    date_of_birth: 07/15/1973
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_003
+- id: log_reason
+  tool: log_credit_card_closure_reason_4521
+  after:
+  - verify
+  params:
+    credit_card_account_id: cc_ga22mw64ri_plt
+    user_id: ga22mw64ri
+    closure_reason: annual_fee
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_003
+- id: waiver
+  tool: apply_credit_card_account_flag_6147
+  after:
+  - log_reason
+  params:
+    credit_card_account_id: cc_ga22mw64ri_plt
+    user_id: ga22mw64ri
+    flag_type: annual_fee_waived
+    expiration_date: 11/14/2026
+    reason: loyalty_benefit
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_003
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- close_credit_card_account_7834
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

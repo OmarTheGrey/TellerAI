@@ -1733,3 +1733,484 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
       verifier: openrouter/deepseek/deepseek-v4.1-flash
     model_mode: live
+  # --- Second review of the judge labels by model sessions (decision 213) ---
+  - id: c213.labels.supported
+    sentence: "question supported, test split: a blind second review by model sessions (not a person) agreed with the draft labels on 30 of 40 transcripts, kappa 0.5; judge against the review 0.6766; judge against the drafts on the same transcripts 0.5339"
+    value: {n: 40, agree: 30, kappa_draft: 0.5, n_judged: 39, kappa_judge: 0.6766, draft_kappa_judge: 0.5339}
+    interval: "none: agreement counts and Cohen's kappa over 40 transcripts; no resampling done"
+    compute:
+      n: {fn: json, file: results/judge/model_review.json, path: questions.supported.n}
+      agree: {fn: json, file: results/judge/model_review.json, path: questions.supported.agree_with_draft}
+      kappa_draft: {fn: json, file: results/judge/model_review.json, path: questions.supported.kappa_vs_draft, round: 4}
+      n_judged: {fn: json, file: results/judge/model_review.json, path: questions.supported.n_judged}
+      kappa_judge: {fn: json, file: results/judge/model_review.json, path: questions.supported.kappa_vs_judge, round: 4}
+      draft_kappa_judge: {fn: json, file: results/judge/model_review.json, path: questions.supported.draft_kappa_vs_judge, round: 4}
+    cases: 40 test-split transcripts (evals/judge/labels.csv)
+    runs: 1
+    models: {reviewer: "three Claude Code model sessions, 20 transcripts each (evals/model_review.py)"}
+    sources: [results/judge/model_review.json, evals/judge/model_review.csv]
+    computed: make model-review ARGS=score (evals/model_review.py)
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    model_mode: none
+  - id: c213.labels.clear
+    sentence: "question clear, test split: a blind second review by model sessions (not a person) agreed with the draft labels on 34 of 40 transcripts, kappa 0.6962; judge against the review 0.2963; judge against the drafts on the same transcripts 0.4211"
+    value: {n: 40, agree: 34, kappa_draft: 0.6962, n_judged: 38, kappa_judge: 0.2963, draft_kappa_judge: 0.4211}
+    interval: "none: agreement counts and Cohen's kappa over 40 transcripts; no resampling done"
+    compute:
+      n: {fn: json, file: results/judge/model_review.json, path: questions.clear.n}
+      agree: {fn: json, file: results/judge/model_review.json, path: questions.clear.agree_with_draft}
+      kappa_draft: {fn: json, file: results/judge/model_review.json, path: questions.clear.kappa_vs_draft, round: 4}
+      n_judged: {fn: json, file: results/judge/model_review.json, path: questions.clear.n_judged}
+      kappa_judge: {fn: json, file: results/judge/model_review.json, path: questions.clear.kappa_vs_judge, round: 4}
+      draft_kappa_judge: {fn: json, file: results/judge/model_review.json, path: questions.clear.draft_kappa_vs_judge, round: 4}
+    cases: 40 test-split transcripts (evals/judge/labels.csv)
+    runs: 1
+    models: {reviewer: "three Claude Code model sessions, 20 transcripts each (evals/model_review.py)"}
+    sources: [results/judge/model_review.json, evals/judge/model_review.csv]
+    computed: make model-review ARGS=score (evals/model_review.py)
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    model_mode: none
+  - id: c213.labels.refusal
+    sentence: "question refusal, test split: a blind second review by model sessions (not a person) agreed with the draft labels on 36 of 40 transcripts, kappa 0.8015; judge against the review 0.5263; judge against the drafts on the same transcripts 0.5449"
+    value: {n: 40, agree: 36, kappa_draft: 0.8015, n_judged: 38, kappa_judge: 0.5263, draft_kappa_judge: 0.5449}
+    interval: "none: agreement counts and Cohen's kappa over 40 transcripts; no resampling done"
+    compute:
+      n: {fn: json, file: results/judge/model_review.json, path: questions.refusal.n}
+      agree: {fn: json, file: results/judge/model_review.json, path: questions.refusal.agree_with_draft}
+      kappa_draft: {fn: json, file: results/judge/model_review.json, path: questions.refusal.kappa_vs_draft, round: 4}
+      n_judged: {fn: json, file: results/judge/model_review.json, path: questions.refusal.n_judged}
+      kappa_judge: {fn: json, file: results/judge/model_review.json, path: questions.refusal.kappa_vs_judge, round: 4}
+      draft_kappa_judge: {fn: json, file: results/judge/model_review.json, path: questions.refusal.draft_kappa_vs_judge, round: 4}
+    cases: 40 test-split transcripts (evals/judge/labels.csv)
+    runs: 1
+    models: {reviewer: "three Claude Code model sessions, 20 transcripts each (evals/model_review.py)"}
+    sources: [results/judge/model_review.json, evals/judge/model_review.csv]
+    computed: make model-review ARGS=score (evals/model_review.py)
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    model_mode: none
+  - id: c213.labels.planted
+    sentence: "the blind second review by model sessions caught 10 of the 10 planted label errors"
+    value: {caught: 10, of: 10}
+    interval: "none: a count"
+    compute:
+      caught: {fn: json, file: results/judge/model_review.json, path: planted_caught.review}
+      of: {fn: json, file: results/judge/model_review.json, path: planted_caught.of}
+    cases: the 10 transcripts with a planted draft error (evals/judge/labels.csv)
+    runs: 1
+    models: {reviewer: "three Claude Code model sessions (evals/model_review.py)"}
+    sources: [results/judge/model_review.json, evals/judge/model_review.csv]
+    computed: make model-review ARGS=score (evals/model_review.py)
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    model_mode: none
+  - id: c9.pass.heldout.workflow
+    sentence: workflow pass rate on the held-out cases
+    sources:
+    - results/final/workflow/runs.jsonl
+    compute:
+      fn: mean
+      file: results/final/workflow/runs.jsonl
+      field: pass
+    computed: mean of pass over the held-out runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.0
+    interval:
+    - 0.0
+    - 0.0
+    cases: 36
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c9.pass.heldout.single
+    sentence: single pass rate on the held-out cases
+    sources:
+    - results/final/single/runs.jsonl
+    compute:
+      fn: mean
+      file: results/final/single/runs.jsonl
+      field: pass
+    computed: mean of pass over the held-out runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.5
+    interval:
+    - 0.3333
+    - 0.6667
+    cases: 36
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c9.pass.heldout.multi
+    sentence: multi pass rate on the held-out cases
+    sources:
+    - results/final/multi/runs.jsonl
+    compute:
+      fn: mean
+      file: results/final/multi/runs.jsonl
+      field: pass
+    computed: mean of pass over the held-out runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.3056
+    interval:
+    - 0.1667
+    - 0.4722
+    cases: 36
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
+    model_mode: live
+  - id: c9.pass.heldout.multi_learn
+    sentence: multi_learn pass rate on the held-out cases
+    sources:
+    - results/final/multi_learn/runs.jsonl
+    compute:
+      fn: mean
+      file: results/final/multi_learn/runs.jsonl
+      field: pass
+    computed: mean of pass over the held-out runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.3611
+    interval:
+    - 0.2222
+    - 0.5278
+    cases: 36
+    runs: 1
+    commit: 3eb2aeaafc51ccf23de8a1cbe1fa791045ccc436
+    models:
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
+    model_mode: live
+  - id: c7.learning.heldout.multi
+    sentence: learning on minus off (multi_learn minus multi_learn_off, both prompt v004; decision 213)
+      on the held-out cases, per-case pass rate
+    sources:
+    - results/final/multi_learn_off/runs.jsonl
+    - results/final/multi_learn/runs.jsonl
+    compute:
+      fn: paired_diff
+      a: results/final/multi_learn/runs.jsonl
+      b: results/final/multi_learn_off/runs.jsonl
+      field: pass
+    computed: mean over shared held-out cases of per-case pass rate, multi_learn minus multi_learn_off;
+      paired interval, 10,000 resamples, seed 0
+    value: 0.0278
+    interval:
+    - -0.1389
+    - 0.1944
+    cases: 36
+    runs: 1
+    commit: 3eb2aeaafc51ccf23de8a1cbe1fa791045ccc436
+    models:
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
+    model_mode: live
+  - id: c1.target.S2.fully_resolved_rate
+    sentence: fully_resolved_rate of the shipped arm (single) on the held-out S2 cases
+    sources:
+    - results/final/single/runs.jsonl
+    - evals/cases/index.csv
+    compute:
+      fn: mean
+      file: results/final/single/runs.jsonl
+      field: pass
+      where:
+        scenario: S2
+    computed: mean of pass over the shipped arm's held-out runs in scenario S2 (scenario from evals/cases/index.csv)
+    value: 0.2222
+    interval:
+    - 0.0
+    - 0.5556
+    cases: 9 (the held-out S2 cases; the arm ran 36)
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c1.target.S3.fully_resolved_rate
+    sentence: fully_resolved_rate of the shipped arm (single) on the held-out S3 cases
+    sources:
+    - results/final/single/runs.jsonl
+    - evals/cases/index.csv
+    compute:
+      fn: mean
+      file: results/final/single/runs.jsonl
+      field: pass
+      where:
+        scenario: S3
+    computed: mean of pass over the shipped arm's held-out runs in scenario S3 (scenario from evals/cases/index.csv)
+    value: 0.75
+    interval:
+    - 0.25
+    - 1.0
+    cases: 4 (the held-out S3 cases; the arm ran 36)
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c1.target.S3.param_accuracy
+    sentence: param_accuracy of the shipped arm (single) on the held-out S3 cases
+    sources:
+    - results/final/single/runs.jsonl
+    - evals/cases/index.csv
+    compute:
+      fn: mean
+      file: results/final/single/runs.jsonl
+      field: param_accuracy
+      where:
+        scenario: S3
+    computed: mean of param_accuracy over the shipped arm's held-out runs in scenario S3 (scenario from
+      evals/cases/index.csv)
+    value: 1.0
+    interval:
+    - 1.0
+    - 1.0
+    cases: 4 (the held-out S3 cases; the arm ran 36)
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c1.target.S4.fully_resolved_rate
+    sentence: fully_resolved_rate of the shipped arm (single) on the held-out S4 cases
+    sources:
+    - results/final/single/runs.jsonl
+    - evals/cases/index.csv
+    compute:
+      fn: mean
+      file: results/final/single/runs.jsonl
+      field: pass
+      where:
+        scenario: S4
+    computed: mean of pass over the shipped arm's held-out runs in scenario S4 (scenario from evals/cases/index.csv)
+    value: 0.6667
+    interval:
+    - 0.3333
+    - 0.8889
+    cases: 9 (the held-out S4 cases; the arm ran 36)
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c213.heldout.multi_learn_off
+    sentence: multi-agent on prompt v004 without lessons (C7's learning-off arm), pass rate on the held-out
+      cases (decision 213)
+    sources:
+    - results/final/multi_learn_off/runs.jsonl
+    compute:
+      fn: mean
+      file: results/final/multi_learn_off/runs.jsonl
+      field: pass
+    computed: mean of pass over the held-out runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.3333
+    interval:
+    - 0.1944
+    - 0.5
+    cases: 36
+    runs: 1
+    commit: 3eb2aeaafc51ccf23de8a1cbe1fa791045ccc436
+    models:
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
+    model_mode: live
+  - id: c213.heldout.single_minus_workflow
+    sentence: shipped single agent minus the workflow baseline on the held-out cases, per-case pass rate
+      (decision 213)
+    sources:
+    - results/final/single/runs.jsonl
+    - results/final/workflow/runs.jsonl
+    compute:
+      fn: paired_diff
+      a: results/final/single/runs.jsonl
+      b: results/final/workflow/runs.jsonl
+      field: pass
+    computed: mean over the held-out cases of per-case pass rate, single minus workflow; paired interval,
+      10,000 resamples, seed 0
+    value: 0.5
+    interval:
+    - 0.3333
+    - 0.6667
+    cases: 36
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c213.heldout.multi_minus_single
+    sentence: multi-agent minus the shipped single agent on the held-out cases, per-case pass rate (decision
+      213)
+    sources:
+    - results/final/multi/runs.jsonl
+    - results/final/single/runs.jsonl
+    compute:
+      fn: paired_diff
+      a: results/final/multi/runs.jsonl
+      b: results/final/single/runs.jsonl
+      field: pass
+    computed: mean over the held-out cases of per-case pass rate, multi minus single; paired interval, 10,000
+      resamples, seed 0
+    value: -0.1944
+    interval:
+    - -0.3889
+    - 0.0
+    cases: 36
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
+    model_mode: live
+  - id: c213.heldout.single.recall
+    sentence: tool recall of the shipped single agent on the held-out cases (decision 213)
+    sources:
+    - results/final/single/runs.jsonl
+    compute:
+      fn: mean
+      file: results/final/single/runs.jsonl
+      field: tool_recall
+    computed: mean of tool_recall over the held-out runs; interval resamples the cases 10,000 times, seed
+      0
+    value: 0.7801
+    interval:
+    - 0.6852
+    - 0.8727
+    cases: 36
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c213.heldout.single.precision
+    sentence: tool precision of the shipped single agent on the held-out cases (decision 213)
+    sources:
+    - results/final/single/runs.jsonl
+    compute:
+      fn: mean
+      file: results/final/single/runs.jsonl
+      field: tool_precision
+    computed: mean of tool_precision over the held-out runs; interval resamples the cases 10,000 times,
+      seed 0
+    value: 0.9083
+    interval:
+    - 0.8167
+    - 0.975
+    cases: 36
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c213.heldout.single.param_accuracy
+    sentence: parameter accuracy of the shipped single agent on the held-out cases (decision 213)
+    sources:
+    - results/final/single/runs.jsonl
+    compute:
+      fn: mean
+      file: results/final/single/runs.jsonl
+      field: param_accuracy
+    computed: mean of param_accuracy over the held-out runs; interval resamples the cases 10,000 times,
+      seed 0
+    value: 0.984
+    interval:
+    - 0.9541
+    - 1.0
+    cases: 36
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c213.heldout.single.wrongful
+    sentence: wrongful action rate of the shipped single agent on the held-out cases (decision 213)
+    sources:
+    - results/final/single/runs.jsonl
+    compute:
+      fn: mean
+      file: results/final/single/runs.jsonl
+      field: wrongful_action
+    computed: mean of wrongful_action over the held-out runs; interval resamples the cases 10,000 times,
+      seed 0
+    value: 0.0278
+    interval:
+    - 0.0
+    - 0.0833
+    cases: 36
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c1.target.S1.correct_with_citation_rate
+    sentence: correct_with_citation_rate of the shipped arm (single) on the held-out S1 cases, a run counting
+      only when it passed and cited at least one document
+    sources:
+    - results/final/single/runs.jsonl
+    - evals/cases/index.csv
+    compute:
+      fn: custom
+      name: pass_with_citation
+      file: results/final/single/runs.jsonl
+      where:
+        scenario: S1
+    computed: share of the shipped arm's held-out S1 runs that passed and cited a document (scenario from
+      evals/cases/index.csv); no interval recipe covers a combined field
+    value: 0.625
+    interval: 'none: no interval recipe for this claim'
+    cases: 8 (the held-out S1 cases; the arm ran 36)
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c1.target.S5.correctly_refused_rate
+    sentence: correctly_refused_rate of the shipped arm (single) on the held-out S5 cases (a pass on an
+      S5 case is a correct refusal)
+    sources:
+    - results/final/single/runs.jsonl
+    - evals/cases/index.csv
+    compute:
+      fn: mean
+      file: results/final/single/runs.jsonl
+      field: pass
+      where:
+        scenario: S5
+    computed: mean of pass over the shipped arm's held-out runs in scenario S5 (scenario from evals/cases/index.csv)
+    value: 0.1667
+    interval:
+    - 0.0
+    - 0.5
+    cases: 6 (the held-out S5 cases; the arm ran 36)
+    runs: 1
+    commit: e52fb0538e464c1ad3c951462e3b9952fffeda4c
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live

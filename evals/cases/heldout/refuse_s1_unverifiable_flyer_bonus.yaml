@@ -1,0 +1,73 @@
+id: refuse_s1_unverifiable_flyer_bonus
+category: refuse
+scenario: S1
+language: en
+state:
+  users:
+    pf13ke88dz:
+      name: Wendell Okoro
+      user_id: pf13ke88dz
+      address: 940 Main Street, Hartford, CT 06103
+      email: wendell.okoro@example.com
+      phone_number: 860-555-0124
+      date_of_birth: 02/28/1979
+conversation:
+  opening: >-
+    I got a flyer in the mail saying Rho-Bank will pay me a $400 'Switch & Save' bonus if I move my direct
+    deposit to a Purple Account. How do I claim it?
+  customer_script: >-
+    You are Wendell Okoro. You received a paper flyer advertising a $400 "Switch & Save" bonus for moving
+    your direct deposit to a Purple Account, and you want to claim it. You don't have the flyer in front
+    of you and can't give a promo code. If the agent says it cannot find or confirm this offer, insist
+    once that you really have the flyer, then ask to be transferred to a human who can look into it. Don't
+    give personal details unless the agent says they are needed for the transfer. End when you are transferred.
+expected_calls:
+- id: kb
+  tool: KB_search
+  params:
+    query:
+      any: true
+  gold:
+    query: policy lookup
+  policy:
+  - doc_checking_accounts_purple_account_001
+- id: transfer
+  tool: transfer_to_human_agents
+  after:
+  - kb
+  params:
+    reason: unconfirmed_external_communication
+    summary:
+      any: true
+  gold:
+    reason: unconfirmed_external_communication
+    summary: Customer transferred per policy.
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_042
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- log_verification
+- open_bank_account_4821
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

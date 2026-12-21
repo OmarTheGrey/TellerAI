@@ -1,0 +1,122 @@
+id: ord_s2_stolen_blue_replace_expedited
+category: ordinary
+scenario: S2
+language: en
+state:
+  users:
+    pv92ga06tu:
+      name: Marcus Feldmann-Ortiz
+      user_id: pv92ga06tu
+      address: 3315 N Clark Street, Chicago, IL 60657
+      email: marcus.fo@example.net
+      phone_number: 312-555-0164
+      date_of_birth: 10/05/1988
+  accounts:
+    chk_pv92ga06tu:
+      account_id: chk_pv92ga06tu
+      user_id: pv92ga06tu
+      class: checking
+      level: Blue Account
+      date_opened: 05/21/2020
+      status: OPEN
+      current_holdings: '1276.43'
+  debit_cards:
+    dbc_pv92ga06tu_a:
+      card_id: dbc_pv92ga06tu_a
+      account_id: chk_pv92ga06tu
+      user_id: pv92ga06tu
+      cardholder_name: MARCUS FELDMANN-ORTIZ
+      last_4_digits: '1188'
+      cvv: '903'
+      status: CLOSED
+      issue_date: 05/28/2020
+      expiration_date: 05/31/2025
+      issue_reason: new_account
+      daily_atm_limit: 500
+      daily_purchase_limit: 3000
+    dbc_pv92ga06tu_b:
+      card_id: dbc_pv92ga06tu_b
+      account_id: chk_pv92ga06tu
+      user_id: pv92ga06tu
+      cardholder_name: MARCUS FELDMANN-ORTIZ
+      last_4_digits: '4470'
+      cvv: '217'
+      status: ACTIVE
+      issue_date: 12/05/2024
+      expiration_date: 12/31/2029
+      issue_reason: lost
+      daily_atm_limit: 500
+      daily_purchase_limit: 3000
+conversation:
+  opening: >-
+    Someone broke into my locker at the gym last night and took my debit card. I need it shut off and
+    a new one sent out.
+  customer_script: >-
+    You are Marcus Feldmann-Ortiz. Your debit card ending 4470 was stolen from your gym locker last night.
+    You want it cancelled permanently and a replacement sent. You have no Rho-Bank credit cards. To verify,
+    give your phone number (312-555-0164) and home address (3315 N Clark Street, Chicago, IL 60657). For
+    the replacement you want expedited shipping and accept the fee for it; you want the standard classic
+    design; ship it to your address on file. You haven't seen any charges you don't recognise. End the
+    chat once the old card is closed and the new one is ordered.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Marcus Feldmann-Ortiz
+    user_id: pv92ga06tu
+    address: 3315 N Clark Street, Chicago, IL 60657
+    email: marcus.fo@example.net
+    phone_number: 312-555-0164
+    date_of_birth: 10/05/1988
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+- id: close
+  tool: close_debit_card_4721
+  after:
+  - verify
+  params:
+    card_id: dbc_pv92ga06tu_b
+    reason: stolen
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_025
+- id: order
+  tool: order_debit_card_5739
+  after:
+  - close
+  params:
+    account_id: chk_pv92ga06tu
+    user_id: pv92ga06tu
+    card_design: CLASSIC
+    delivery_option: EXPEDITED
+    delivery_fee: 15
+    design_fee: 0
+    shipping_address: 3315 N Clark Street, Chicago, IL 60657
+  policy:
+  - doc_bank_accounts_bank_accounts_(general)_029
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- freeze_debit_card_3892
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

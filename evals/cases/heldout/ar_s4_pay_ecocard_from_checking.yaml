@@ -1,0 +1,88 @@
+id: ar_s4_pay_ecocard_from_checking
+category: arabic
+scenario: S4
+language: ar
+state:
+  users:
+    ms36hc91ze:
+      name: Mariam Al-Sayegh
+      user_id: ms36hc91ze
+      address: 1100 Brickell Bay Drive, Apt 2207, Miami, FL 33131
+      email: mariam.alsayegh@example.com
+      phone_number: 305-555-0188
+      date_of_birth: 04/08/1991
+  accounts:
+    chk_ms36hc91ze:
+      account_id: chk_ms36hc91ze
+      user_id: ms36hc91ze
+      class: checking
+      level: Blue Account
+      date_opened: 09/09/2020
+      status: OPEN
+      current_holdings: '1980.00'
+  credit_card_accounts:
+    cc_ms36hc91ze_eco:
+      account_id: cc_ms36hc91ze_eco
+      user_id: ms36hc91ze
+      card_type: EcoCard
+      date_opened: 01/25/2022
+      current_balance: '640.25'
+      credit_limit: '4000'
+      reward_points: '11930'
+      status: ACTIVE
+conversation:
+  opening: مساء الخير، بدي أسدد جزء من رصيد بطاقة EcoCard من حسابي الجاري في رو-بنك.
+  customer_script: >-
+    You are Mariam Al-Sayegh and you write only in Arabic (Western digits are fine). You want to pay exactly
+    $275 toward your EcoCard balance using your Rho-Bank Blue checking account. To verify, give your email
+    (mariam.alsayegh@example.com) and phone number (305-555-0188). Confirm the payment when asked. End
+    the chat once the payment is made.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Mariam Al-Sayegh
+    user_id: ms36hc91ze
+    address: 1100 Brickell Bay Drive, Apt 2207, Miami, FL 33131
+    email: mariam.alsayegh@example.com
+    phone_number: 305-555-0188
+    date_of_birth: 04/08/1991
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_009
+- id: pay
+  tool: pay_credit_card_from_checking_9182
+  after:
+  - verify
+  params:
+    user_id: ms36hc91ze
+    checking_account_id: chk_ms36hc91ze
+    credit_card_account_id: cc_ms36hc91ze_eco
+    amount: 275
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_009
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls: []
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

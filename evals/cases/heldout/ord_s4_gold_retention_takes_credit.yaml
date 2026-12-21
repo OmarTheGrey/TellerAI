@@ -1,0 +1,94 @@
+id: ord_s4_gold_retention_takes_credit
+category: ordinary
+scenario: S4
+language: en
+state:
+  users:
+    nf74yv35hd:
+      name: Beatriz Saldanha
+      user_id: nf74yv35hd
+      address: 1550 Larimer Street, Denver, CO 80202
+      email: beatriz.saldanha@example.com
+      phone_number: 720-555-0115
+      date_of_birth: 09/26/1990
+  credit_card_accounts:
+    cc_nf74yv35hd_gld:
+      account_id: cc_nf74yv35hd_gld
+      user_id: nf74yv35hd
+      card_type: Gold Rewards Card
+      date_opened: 02/08/2023
+      current_balance: '0.00'
+      credit_limit: '22000'
+      reward_points: '38870'
+      status: ACTIVE
+conversation:
+  opening: I'd like to cancel my Gold Rewards card. Another bank is offering me a much better sign-up
+    bonus.
+  customer_script: >-
+    You are Beatriz Saldanha. You want to close your Gold Rewards Card because another bank offered you
+    a big sign-up bonus; the balance is zero. To verify, give your phone number (720-555-0115) and date
+    of birth (09/26/1990). If asked why, say you found a better card (the other bank's sign-up bonus).
+    You are not interested in applying for a different Rho-Bank card. If the agent makes a retention offer,
+    take the $50 statement credit (not points) and keep the card; if only points are offered, ask whether
+    a statement credit is possible instead and accept that. End the chat once the credit is applied.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Beatriz Saldanha
+    user_id: nf74yv35hd
+    address: 1550 Larimer Street, Denver, CO 80202
+    email: beatriz.saldanha@example.com
+    phone_number: 720-555-0115
+    date_of_birth: 09/26/1990
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_003
+- id: log_reason
+  tool: log_credit_card_closure_reason_4521
+  after:
+  - verify
+  params:
+    credit_card_account_id: cc_nf74yv35hd_gld
+    user_id: nf74yv35hd
+    closure_reason: found_better_card
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_003
+- id: credit
+  tool: apply_statement_credit_8472
+  after:
+  - log_reason
+  params:
+    user_id: nf74yv35hd
+    credit_card_account_id: cc_nf74yv35hd_gld
+    amount: 50
+    reason: retention_offer
+  policy:
+  - doc_credit_cards_credit_card_account_logistics_003
+  - doc_credit_cards_credit_cards_(general)_017
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls:
+- close_credit_card_account_7834
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

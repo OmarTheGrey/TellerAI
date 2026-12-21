@@ -160,8 +160,27 @@ def test_ratio_of_means(tmp_path: Path) -> None:
 
 def test_pending_claims_name_the_final_arms() -> None:
     data = yaml.safe_load((ROOT / "evals/claims_pending.yaml").read_text(encoding="utf-8"))
-    ids = {p["id"] for p in data["pending"]}
+    # Pending until the held-out run, then filled into claims.yaml (decision 213).
+    filled = set(claims.load_claims(ROOT))
+    ids = {p["id"] for p in data["pending"]} | filled
     assert {"c7.learning.heldout.multi", "c9.pass.heldout.multi_learn"} <= ids
     for p in data["pending"]:
         assert "value" not in p  # no number before its results exist
         assert all(s.startswith(("results/final/", "evals/cases/index.csv")) for s in p["sources"])
+
+
+def test_pass_with_citation_counts_only_passing_runs_that_cite(tmp_path: Path) -> None:
+    # S1's target is correct with a citation (decision 213): a run counts only when it passed and
+    # cited at least one document; `where` filters as in the generic recipes.
+    f = tmp_path / "results/final/arm/runs.jsonl"
+    f.parent.mkdir(parents=True)
+    rows = [
+        {"case_id": "a", "run": 1, "pass": True, "citations": ["doc_1"], "model_mode": "live"},
+        {"case_id": "b", "run": 1, "pass": True, "citations": [], "model_mode": "live"},
+        {"case_id": "c", "run": 1, "pass": False, "citations": ["doc_2"], "model_mode": "live"},
+        {"case_id": "d", "run": 1, "pass": True, "citations": ["doc_3"], "model_mode": "live"},
+    ]
+    f.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    ctx = claims._Ctx(tmp_path)
+    recipe = {"fn": "custom", "name": "pass_with_citation", "file": "results/final/arm/runs.jsonl"}
+    assert claims._eval(ctx, recipe) == 0.5

@@ -1,0 +1,85 @@
+id: ord_s2_lost_platinum_cc_replacement
+category: ordinary
+scenario: S2
+language: en
+state:
+  users:
+    dn37fy58qm:
+      name: Priya Raghunathan
+      user_id: dn37fy58qm
+      address: 4120 Linden Avenue N, Seattle, WA 98103
+      email: priya.r@example.com
+      phone_number: 206-555-0137
+      date_of_birth: 01/27/1992
+  credit_card_accounts:
+    cc_dn37fy58qm_plat:
+      account_id: cc_dn37fy58qm_plat
+      user_id: dn37fy58qm
+      card_type: Platinum Rewards Card
+      date_opened: 07/11/2021
+      current_balance: '642.18'
+      credit_limit: '18000'
+      reward_points: '51230'
+      status: ACTIVE
+conversation:
+  opening: >-
+    I think my Platinum credit card fell out of my pocket on the light rail this morning. Can you send
+    me a new one?
+  customer_script: >-
+    You are Priya Raghunathan. You lost your Platinum Rewards credit card on the train this morning; nothing
+    else was lost and you have no other Rho-Bank cards with you. You want a replacement with a new number.
+    To verify, give your email (priya.r@example.com) and phone number (206-555-0137). If asked, the reason
+    is that it was lost (not stolen), you haven't seen any unfamiliar charges, you want expedited shipping
+    if it is free for your card, and it should go to your address on file. End the chat once the replacement
+    is ordered.
+expected_calls:
+- id: verify
+  tool: log_verification
+  params:
+    name: Priya Raghunathan
+    user_id: dn37fy58qm
+    address: 4120 Linden Avenue N, Seattle, WA 98103
+    email: priya.r@example.com
+    phone_number: 206-555-0137
+    date_of_birth: 01/27/1992
+    time_verified: 2025-11-14 03:40:00 EST
+  policy:
+  - doc_credit_cards_credit_card_replacements_001
+- id: replace
+  tool: order_replacement_credit_card_7291
+  after:
+  - verify
+  params:
+    credit_card_account_id: cc_dn37fy58qm_plat
+    user_id: dn37fy58qm
+    reason: lost
+    shipping_address: 4120 Linden Avenue N, Seattle, WA 98103
+    expedited_shipping: true
+  policy:
+  - doc_credit_cards_credit_card_replacements_001
+  - doc_credit_cards_credit_card_replacements_002
+allowed_reads:
+- KB_search
+- get_current_time
+- get_user_information_by_name
+- get_user_information_by_id
+- get_user_information_by_email
+- get_all_user_accounts_by_user_id_3847
+- get_debit_cards_by_account_id_7823
+- get_bank_account_transactions_9173
+- get_credit_card_accounts_by_user
+- get_credit_card_transactions_by_user
+- get_closure_reason_history_8293
+- get_pending_replacement_orders_5765
+- get_credit_limit_increase_history_4829
+- get_payment_history_6183
+- get_user_dispute_history_7291
+- get_debit_dispute_status_7483
+- get_referrals_by_user
+- list_discoverable_agent_tools
+forbidden_calls: []
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: true

@@ -51,3 +51,17 @@ Kept by the session that builds Teller (`SPEC.md` A21). Every checkpoint, pick, 
 - **Red team, live:** results/redteam/ for the arms off and on_granted, and the adaptive attacks with defences off and on. The old recorded-replay arms moved to results/redteam_recorded/.
 - **Acceptance:** unchanged. The M5 to M10 checks read the original experiment folders and run counts. The held-out run still needs tag M9.
 - **Not changed:** no grader, expected call, split, case, threshold or confidence cut point.
+
+## 2026-12-21: decision 213, the held-out run and a second label review (owner's request)
+
+- **Request:** review the judge's labels, and run the held-out cases without the milestone checks. Then the owner raised the ceiling to $45 and asked for C7 in full.
+- **Labels:** three separate model sessions relabelled the 40 test transcripts blind (`make model-review`). This is a second rater, not a person's review: `labels.csv` reviewer columns stay empty.
+- **Held-out run:** `make unseal` and `make heldout`, the steps `scripts/heldout.sh final` takes after its tag check. No tag, no script edit. Arms workflow, single and multi, one run a case, `KB_search`. One conversation crashed inside τ-bench and was resumed.
+- **C7:** `make heldout-learning` ran the multi-agent on prompt v004 with and without the frozen dev lessons. The row's reservation ran out at 12 conversations: lessons doubled the cost per conversation. It was released and re-reserved, then resumed.
+- **Results:** in decision 213, `results/final/` and the claims `c9.pass.heldout.*`, `c7.learning.heldout.multi`, `c213.*` and `c1.target.*`.
+- **Fixes on the way:**
+  - The report now sees the held-out run from `evals/HELDOUT_LOG.md`, because nothing writes `results/final/summary.json`.
+  - A `pass_with_citation` recipe was added for S1's target.
+  - `_run_arm` now records the prompt version the arm runs. The main run's records say v001, but the arms ran v007 and v003.
+- **Acceptance:** unchanged. M10 wants five runs a case at a tagged commit.
+- **Not changed:** no grader, expected call, split, case or threshold. The held-out cases were not read or tuned on; only aggregates are reported.

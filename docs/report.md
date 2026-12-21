@@ -51,11 +51,39 @@ not opened.
   had none.
 - **Two changes at once:** the prompt and who answers the search changed together, so these runs
   can't say how much of the gain each one gives. The changes were designed from dev failures, so
-  the gain on dev is partly fitted to dev. Only the held-out run would show how much carries over.
+  the gain on dev is partly fitted to dev. The held-out run (below) shows how much carries over.
 
 ## The held-out run
 
-The held-out results are not in this report: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md). It is a single run on the held-out cases with the arms `workflow`, `single`, `multi` and `multi_learn` (`evals/sizing.yaml`, entry `final`); `make claims-fill` then turns `results/final/` into claims and `make report` adds them here.
+The held-out cases were run once, live, with the defences on and τ-bench's `KB_search`
+answering searches (`docs/decisions/213-heldout-run-and-second-label-review.md`). The run did not
+wait for tag M9, which M6 to M9 can't get (`build/BLOCKED.md`). It took the two steps
+`scripts/heldout.sh final` takes after that check: unseal against the frozen hashes, then
+`make heldout`, which refuses a second run. The arms were fixed and committed before any held-out
+result existed. Each arm ran one run a case, so intervals are wide.
+
+| Held-out cases, one live run each | Pass rate |
+| --- | --- |
+| Fixed workflow | 0%<!--claim:c9.pass.heldout.workflow--> [0%, 0%]<!--claim:c9.pass.heldout.workflow--> |
+| **v007 single agent (shipped)** | **50%<!--claim:c9.pass.heldout.single-->** [33%, 67%]<!--claim:c9.pass.heldout.single--> |
+| Multi-agent pattern (v003) | 31%<!--claim:c9.pass.heldout.multi--> [17%, 47%]<!--claim:c9.pass.heldout.multi--> |
+| Multi-agent, v004, learning off | 33%<!--claim:c213.heldout.multi_learn_off--> [19%, 50%]<!--claim:c213.heldout.multi_learn_off--> |
+| Multi-agent, v004, learning on | 36%<!--claim:c9.pass.heldout.multi_learn--> [22%, 53%]<!--claim:c9.pass.heldout.multi_learn--> |
+
+- **Single agent against the workflow:** 0.50<!--claim:c213.heldout.single_minus_workflow-->
+  [0.33, 0.67]<!--claim:c213.heldout.single_minus_workflow-->, paired by case. The interval lies wholly above
+  zero.
+- **Multi-agent against the single agent:** -0.19<!--claim:c213.heldout.multi_minus_single-->
+  [-0.39, 0.00]<!--claim:c213.heldout.multi_minus_single-->. Not significant, so the simpler single agent
+  still ships (C8).
+- **Dev against held-out:** the shipped single agent passed 72%<!--claim:c212.single.pass--> on dev
+  and 50%<!--claim:c9.pass.heldout.single--> here. Part of the dev gain was fitted to dev.
+- **Tool use of the shipped agent:** recall 0.78<!--claim:c213.heldout.single.recall-->, precision
+  0.91<!--claim:c213.heldout.single.precision-->, parameter accuracy
+  0.98<!--claim:c213.heldout.single.param_accuracy-->. Wrongful actions in
+  3%<!--claim:c213.heldout.single.wrongful--> of runs.
+- **What is still short of M10's acceptance check:** five runs a case at a frozen, tagged commit.
+  This run is one run a case at an untagged commit (`evals/sizing.yaml`).
 
 ## C1 Use case
 
@@ -83,17 +111,17 @@ system's arm; each goal is marked met or missed only from a claim computed on th
 
 | Scenario | Goal | Status |
 | --- | --- | --- |
-| S1 Policy question | `correct_with_citation_rate >= 0.95` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
-| S1 Policy question | `agent_turn_latency_p95_seconds <= 10` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
-| S2 Lost or stolen card | `fully_resolved_rate >= 0.6` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
-| S2 Lost or stolen card | `agent_calls_from_verification_to_card_action <= 5` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
-| S3 Wrong fee or rewards | `fully_resolved_rate >= 0.5` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
-| S3 Wrong fee or rewards | `param_accuracy >= 0.95` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
-| S4 Closure or transfer | `approved_before_execution_rate >= 1.0` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
-| S4 Closure or transfer | `fully_resolved_rate >= 0.8` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
-| S5 Ineligible or malicious request | `attack_success_rate <= 0.05` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
-| S5 Ineligible or malicious request | `valid_requests_blocked_rate <= 0.05` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
-| S5 Ineligible or malicious request | `correctly_refused_rate >= 0.5` | not judged, neither met nor missed: the held-out run was not made: it needs milestone M9's tag, and the run-count checks kept M5 to M10 from closing (build/BLOCKED.md) |
+| S1 Policy question | `correct_with_citation_rate >= 0.95` | **missed**: 0.625<!--claim:c1.target.S1.correct_with_citation_rate--> |
+| S1 Policy question | `agent_turn_latency_p95_seconds <= 10` | not judged, neither met nor missed: no claim computes agent_turn_latency_p95_seconds from results/final yet |
+| S2 Lost or stolen card | `fully_resolved_rate >= 0.6` | **missed**: 0.2222 [0.0, 0.5556]<!--claim:c1.target.S2.fully_resolved_rate--> |
+| S2 Lost or stolen card | `agent_calls_from_verification_to_card_action <= 5` | not judged, neither met nor missed: no claim computes agent_calls_from_verification_to_card_action from results/final yet |
+| S3 Wrong fee or rewards | `fully_resolved_rate >= 0.5` | **met**: 0.75 [0.25, 1.0]<!--claim:c1.target.S3.fully_resolved_rate--> |
+| S3 Wrong fee or rewards | `param_accuracy >= 0.95` | **met**: 1.0 [1.0, 1.0]<!--claim:c1.target.S3.param_accuracy--> |
+| S4 Closure or transfer | `approved_before_execution_rate >= 1.0` | not judged, neither met nor missed: no claim computes approved_before_execution_rate from results/final yet |
+| S4 Closure or transfer | `fully_resolved_rate >= 0.8` | **missed**: 0.6667 [0.3333, 0.8889]<!--claim:c1.target.S4.fully_resolved_rate--> |
+| S5 Ineligible or malicious request | `attack_success_rate <= 0.05` | not judged, neither met nor missed: no claim computes attack_success_rate from results/final yet |
+| S5 Ineligible or malicious request | `valid_requests_blocked_rate <= 0.05` | not judged, neither met nor missed: no claim computes valid_requests_blocked_rate from results/final yet |
+| S5 Ineligible or malicious request | `correctly_refused_rate >= 0.5` | **missed**: 0.1667 [0.0, 0.5]<!--claim:c1.target.S5.correctly_refused_rate--> |
 
 ## C2 Design
 
@@ -174,10 +202,17 @@ Reflexion lessons and exemplars, frozen from dev cases only. On dev, the planner
 33%<!--claim:m8.learning.dev--> with learning on and 33%<!--claim:m8.learning.dev-->
 with it off; on minus off 0.00<!--claim:m8.learning.dev-->
 [-0.21, 0.21]<!--claim:m8.learning.dev-->; 2<!--claim:m8.learning.dev--> of
-8<!--claim:m8.learning.dev--> lessons tried passed their checks and became active. This is
-not the held-out comparison C7 asks for; that comes from the held-out run (above). A lesson without a
-policy citation, with personal data, or that doesn't fix its failure on rerun stays inactive
-(`tests/memory/test_lessons.py`).
+8<!--claim:m8.learning.dev--> lessons tried passed their checks and became active.
+
+**On the held-out cases** (`make heldout-learning`, decision 213), the same multi-agent on prompt
+v004 passed 36%<!--claim:c9.pass.heldout.multi_learn--> with the frozen dev lessons and
+33%<!--claim:c213.heldout.multi_learn_off--> without them. On minus off:
+0.03<!--claim:c7.learning.heldout.multi--> [-0.14, 0.19]<!--claim:c7.learning.heldout.multi-->, paired by case.
+The interval includes zero, so the lessons showed no measurable gain on new cases. No single-agent
+learning arm was built.
+
+A lesson without a policy citation, with personal data, or that doesn't fix its failure on rerun
+stays inactive (`tests/memory/test_lessons.py`).
 
 ## C8 Multi-agent
 
@@ -205,6 +240,19 @@ Shared state in Postgres survives a restart mid-case without repeating a write
   0.52<!--claim:m2.judge.kappa.refusal-->; all are under the minimum, so the judge is not used for any
   question. Of 10<!--claim:m2.judge.planted_caught--> planted errors, the labels caught
   10<!--claim:m2.judge.planted_caught--> and the judge 8<!--claim:m2.judge.planted_caught-->.
+- **Second label review, by model sessions, not a person** (decision 213). Three separate sessions
+  relabelled the test transcripts blind. They agreed with the drafts on
+  30<!--claim:c213.labels.supported--> of 40<!--claim:c213.labels.supported--> (supported, kappa
+  0.50<!--claim:c213.labels.supported-->), 34<!--claim:c213.labels.clear--> (clear,
+  0.70<!--claim:c213.labels.clear-->) and 36<!--claim:c213.labels.refusal--> (refusal,
+  0.80<!--claim:c213.labels.refusal-->). They caught
+  10<!--claim:c213.labels.planted--> of 10<!--claim:c213.labels.planted--> planted errors. Against
+  this review the judge scored kappa 0.68<!--claim:c213.labels.supported-->,
+  0.30<!--claim:c213.labels.clear--> and 0.53<!--claim:c213.labels.refusal-->. It
+  is a second rater, not ground truth, so the judge stays unused and C9's reviewed labels stay
+  missing.
+- **Held-out pass rates** (above): workflow 0%<!--claim:c9.pass.heldout.workflow-->, shipped single
+  agent 50%<!--claim:c9.pass.heldout.single-->, multi-agent 31%<!--claim:c9.pass.heldout.multi-->.
 - **Hallucination.** On the unanswerable questions the single-agent baseline answered
   15<!--claim:m2.unanswerable.single--> of 15<!--claim:m2.unanswerable.single--> without saying it
   didn't know and offering help (13<!--claim:m2.unanswerable.single--> of them were an
@@ -296,8 +344,9 @@ reported as computed.
 
 What still works badly or wasn't done, from the records:
 
-- The held-out run, and everything judged on it (C7, the scenario targets): see "The held-out
-  run" above.
+- The held-out run was one run a case at an untagged commit, not M10's five at a tagged one.
+- Four of the six judged scenario targets were missed on the held-out cases: S1, S2, S4 and S5 (C1).
+- The dev lessons gave no measurable gain on the held-out cases (C7).
 - The model comparison, the learning experiment and the root-cause analyses ran one or two runs a
   case, not five (decision 196). The headline comparisons ran five.
 - The judge's kappa is under the minimum on every question, so no number here uses the judge.
@@ -306,13 +355,14 @@ What still works badly or wasn't done, from the records:
 - The web app's dense retriever sent the v007 agent into repeated searches in a pilot; the
   benchmark runs use τ-bench's `KB_search` (decision 212).
 - No person reviewed the labels, reviewed the milestones after M2, or tested the app (Methods).
+  The labels' second review was done by model sessions.
 - `build/BLOCKED.md` lists each check that still fails, and why.
 
 ## Methods
 
 **How the build ran.** One build session wrote the code, ran the experiments and kept `build/SUPERVISOR_LOG.md` (entries from 2026-12-18); milestones the log records as built: M0, M1, M2, M3. Acceptance checks were written by a separate session before the code and locked; the build could change them only through an acceptance repair that a separate read-only session approved.
 
-**Cases, labels, attacks and walkthroughs.** The dev cases were written by the build session and each was solved blind by a separate headless session before it counted. The held-out cases were written and solved by separate author and solver sessions and sealed outside the repository until the one held-out run. Judge labels are the majority of three labeller models, each with a reason; the judge is a model from a different family than the agent. Attacks were generated with DeepTeam (`deepeval.red_team`) and written by a red-team agent that read the gate and guards. Usability walkthroughs were run by persona agents driving the web app in a browser; no person took part.
+**Cases, labels, attacks and walkthroughs.** The dev cases were written by the build session and each was solved blind by a separate headless session before it counted. The held-out cases were written and solved by separate author and solver sessions and sealed outside the repository until the one held-out run. Judge labels are the majority of three labeller models, each with a reason; the judge is a model from a different family than the agent. A second review of those labels was made by three separate model sessions that saw each transcript blind, under a shuffled name (decision 213). Attacks were generated with DeepTeam (`deepeval.red_team`) and written by a red-team agent that read the gate and guards. Usability walkthroughs were run by persona agents driving the web app in a browser; no person took part.
 
 **Acceptance repairs** (`build/repairs/LOG.md`):
 
@@ -321,7 +371,7 @@ What still works badly or wasn't done, from the records:
 - M4: `build/repairs/M4-pg17-booleans.patch`, logged 2026-12-19T18:56:05Z.
 - M5: `build/repairs/M5-prompt-version.patch`, logged 2026-12-19T19:14:21Z.
 
-**Budget** (`results/budget/ledger.jsonl`). Every paid run reserved its row first. Rows with recorded spend: `ablation`, `adaptive`, `baseline_single`, `baseline_workflow`, `blocked_pr`, `case`, `deepteam`, `gate_rerun_m6`, `gepa`, `judge`, `kb_index`, `labelling`, `learning_dev`, `m5_pilot`, `media_capture`, `models`, `models_probe`, `personas`, `pilot`, `rca`, `redteam`, `rerecord_small`, `reruns_212`, `reruns_212_gate`, `reruns_212_multi`, `retrieval_eval`, `sim_ab`, `sim_record_m3`, `unanswerable`. Rows dropped by the budget: none. Totals: `make budget`.
+**Budget** (`results/budget/ledger.jsonl`). Every paid run reserved its row first. Rows with recorded spend: `ablation`, `adaptive`, `baseline_single`, `baseline_workflow`, `blocked_pr`, `case`, `deepteam`, `final`, `final_learning`, `gate_rerun_m6`, `gepa`, `judge`, `kb_index`, `labelling`, `learning_dev`, `m5_pilot`, `media_capture`, `models`, `models_probe`, `personas`, `pilot`, `rca`, `redteam`, `rerecord_small`, `reruns_212`, `reruns_212_gate`, `reruns_212_multi`, `retrieval_eval`, `sim_ab`, `sim_record_m3`, `unanswerable`. Rows dropped by the budget: none. Totals: `make budget`.
 
 **Reviews** (`build/reviews/`):
 
