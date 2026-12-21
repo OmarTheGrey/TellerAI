@@ -5,6 +5,7 @@ start of a turn, the prompt grows append-only within a turn, and the top k asked
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 
 from teller.core.context import Budget, build_messages, estimate_tokens
@@ -102,6 +103,72 @@ def test_earlier_turns_shrink_to_ids_and_titles_and_timing_lines_go() -> None:
     old = [m for m in msgs if m["role"] == "tool"][0]["content"]
     assert "doc_a_1" in old and "Policy a1" in old and "word" not in old
     assert "Timing" not in old
+
+
+KEPT = replace(BUDGET, evidence="kept")
+
+
+def _search_log(turns: int, size: int = 3000) -> list[dict[str, Any]]:
+    """`turns` customer turns, each with one search (k=3) and an answer, then a new question."""
+    log: list[dict[str, Any]] = []
+    for t in range(turns):
+        log.append({"role": "user", "content": f"question {t}"})
+        log.append(
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": f"s{t}",
+                        "type": "function",
+                        "function": {
+                            "name": "search_policy",
+                            "arguments": json.dumps({"query": f"q{t}", "k": 3}),
+                        },
+                    }
+                ],
+            }
+        )
+        result = kb_search_text(size=size, tag=f"t{t}")
+        log.append({"role": "tool", "tool_call_id": f"s{t}", "content": result})
+        log.append({"role": "assistant", "content": f"answer {t}"})
+    log.append({"role": "user", "content": "next question"})
+    return log
+
+
+def test_kept_evidence_keeps_earlier_policy_text_shortened() -> None:
+    log = _search_log(1)
+    msgs = build_messages("SYSTEM", log, tool_schemas(), KEPT, NOTICES)
+    old = [m for m in msgs if m["role"] == "tool"][0]["content"]
+    assert "doc_t0_1" in old and "word" in old, "earlier policy text is kept, shortened"
+    assert "doc_t0_4" not in old, "only the k documents asked for"
+    assert len(old) < 3 * (KEPT.trimmed_doc_chars + 200)
+    assert "Timing" not in old
+
+
+def test_kept_evidence_drops_earlier_turns_before_cutting_this_turns_text() -> None:
+    log = _search_log(6)[:-1]  # end inside turn 5: its search result is this turn's
+    msgs = build_messages("SYSTEM", log, tool_schemas(), KEPT, NOTICES)
+    assert total(msgs, tool_schemas()) <= KEPT.total_input
+    this_turn = msgs[-2]["content"]
+    assert "doc_t5_1" in this_turn and "word" in this_turn, "this turn's policy text survives"
+
+
+def test_titles_mode_is_unchanged_by_default() -> None:
+    assert BUDGET.evidence == "titles"
+
+
+def test_kept_evidence_stays_within_budget_in_a_long_conversation() -> None:
+    llm = ScriptedLLM(default=searching(6))
+    d = deps(llm)
+    d.budget = KEPT
+    s = Session(d)
+    big = kb_search_text()
+    drive(s, s.start("What are the overdraft rules?", SessionConfig(thread_id="k")), "k", big)
+    for turn in range(4):
+        drive(s, s.resume("k", f"And what about case {turn}?"), "k", big)
+    for seen in llm.seen:
+        assert total(seen["messages"], seen["tools"] or []) <= KEPT.total_input
 
 
 def test_top_k_is_honoured_in_the_prompt() -> None:

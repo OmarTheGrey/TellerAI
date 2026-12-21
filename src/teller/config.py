@@ -80,6 +80,8 @@ class Settings(BaseModel):
     retrieval: dict[str, Any] = Field(default_factory=dict)
     # The OpenRouter embedding model the dense retrievers use (limits.yaml retrieval).
     embedding_model: str = ""
+    # limits.yaml single_agent: the single agent's prompt and context view by model mode.
+    single_agent_modes: dict[str, dict[str, str]] = Field(default_factory=dict)
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -132,6 +134,10 @@ class Settings(BaseModel):
             "retriever": get("TELLER_RETRIEVER")
             or str((limits.get("retrieval") or {}).get("default") or "bm25"),
             "embedding_model": str((limits.get("retrieval") or {}).get("embedding_model") or ""),
+            "single_agent_modes": {
+                mode: {k: str(v) for k, v in (cfg or {}).items()}
+                for mode, cfg in (limits.get("single_agent") or {}).items()
+            },
         }
         if defaults["model_mode"] == "recorded":
             # A role .env leaves empty takes the model the recordings were made with (decision 203).
@@ -144,6 +150,12 @@ class Settings(BaseModel):
                 defaults["fallback_model"] = str(rec["fallback"])
         defaults.update(data)
         return defaults
+
+    def single_agent(self) -> dict[str, str]:
+        """The single agent's prompt version and context view for this model mode (decision
+        212). Recorded runs replay the version the recordings were made with."""
+        default = {"prompt_version": "v001", "evidence": "titles"}
+        return {**default, **(self.single_agent_modes.get(self.model_mode) or {})}
 
     def model_for(self, role: str) -> str:
         if role not in self.models:

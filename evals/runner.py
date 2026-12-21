@@ -269,7 +269,17 @@ def _write_meta(out: Path, meta: dict[str, Any], runs_file: Path) -> None:
 # ---------------------------------------------------------------------------------------------
 
 AGENTS = {"single": "teller", "workflow": "teller_workflow", "multi": "teller_multi"}
-PROMPT_VERSIONS = {"single": "v001", "workflow": "v001", "multi": "v003"}
+
+
+def _live_single_version() -> str:
+    """The single agent's live prompt version (limits.yaml single_agent, decision 212)."""
+    import yaml
+
+    data = yaml.safe_load((ROOT / "src/teller/limits.yaml").read_text(encoding="utf-8"))
+    return str(((data.get("single_agent") or {}).get("live") or {}).get("prompt_version") or "v001")
+
+
+PROMPT_VERSIONS = {"single": _live_single_version(), "workflow": "v001", "multi": "v003"}
 AGENT_ROLES = ("single", "planner", "reader", "executor", "verifier")
 
 

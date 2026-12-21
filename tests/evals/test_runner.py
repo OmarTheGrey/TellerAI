@@ -268,6 +268,13 @@ def test_runner_accepts_the_multi_pattern() -> None:
     assert AGENTS["multi"] == "teller_multi" and PROMPT_VERSIONS["multi"] == "v003"
 
 
+def test_runner_labels_single_runs_with_the_live_prompt_version() -> None:
+    from evals.runner import PROMPT_VERSIONS
+    from teller.config import Settings
+
+    assert PROMPT_VERSIONS["single"] == Settings(model_mode="live").single_agent()["prompt_version"]
+
+
 def test_make_case_pattern(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("TELLER_CASE_PATTERN", raising=False)
     assert case_cli.pattern() == "single"

@@ -267,6 +267,8 @@ audit-verify: dev-image ; docker compose run --rm -T -e TELLER_AUDIT_DSN dev uv 
 # M6 paid runs (orchestrator): the 24 dev cases x 5 with the rule gate on (row gate_rerun_m6, into
 # results/gate/dev), its over-blocking comparison against M5's result, and the live fuzz pass.
 .PHONY: gate-rerun overblock fuzz-live
+# One arm of decision 212's reruns into results/$(EXP)/$(ARM)/ on row reruns_212 (reserve it first).
+rerun-arm: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.runner --experiment $(EXP) --arm $(ARM) --pattern $(or $(PATTERN),single) --row reruns_212 --runs $(or $(RUNS),5) --defenses $(or $(DEFENSES),off) --concurrency $(or $(CONC),6) $(ARGS)
 gate-rerun: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.runner --experiment gate --arm dev --pattern $(or $(PATTERN),single) --row gate_rerun_m6 --defenses on $(ARGS)
 overblock: dev-image ; $(DEV) uv run python -m evals.overblock results/gate/dev results/ablation/$(or $(BASE),single)
 fuzz-live: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.fuzz_live

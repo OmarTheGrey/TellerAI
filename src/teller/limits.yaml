@@ -80,8 +80,15 @@ web:                       # M9: the web host (decision 172)
   # {left} is Grafana Explore's state: a TraceQL search on the turn spans' thread_id (decision 211).
   trace_url: '{grafana}/explore?schemaVersion=1&orgId=1&panes={panes}'
 
+# The single agent's prompt and context view (decision 212). Live runs use the improved prompt
+# (search before answering, [doc:<id>] citations) and kept evidence (core/context.py). Recorded runs
+# replay what the recordings were made with, so their requests stay byte-identical.
+single_agent:
+  live: {prompt_version: v007, evidence: kept}
+  recorded: {prompt_version: v001, evidence: titles}
+
 search:
-  default_k: 5             # documents search_policy returns when the model doesn't say
+  default_k: 5            # documents search_policy returns when the model doesn't say
   max_k: 10                # the most it may ask for (the benchmark's KB_search returns 10)
 
 # The multi-agent pattern (plan 06; decisions 150 to 152). Read by teller.core.agents.common.

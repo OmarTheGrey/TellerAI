@@ -16,6 +16,11 @@ through untouched; this is only the core's view):
   this turn's oldest results shrink first, then the oldest messages of earlier turns are left out
   (with a note in the instructions), then this turn's oldest calls. Tool-call messages and their
   results are kept or dropped together. If it still doesn't fit, `ContextOverflow`.
+- **Kept evidence** (`Budget.evidence == "kept"`, decision 212; the single agent's live setting).
+  Earlier turns' search results keep each document's first `trimmed_doc_chars` instead of only its
+  ID and title. Over budget: earlier turns' results go to IDs and titles, then this turn's results
+  to the shortened form, then earlier turns are left out, and only then are this turn's results cut
+  to IDs and titles. The default, "titles", is decision 114's view, which the recordings replay.
 
 Tokens are estimated at one per three characters of JSON, deliberately high for English text.
 """
@@ -60,12 +65,19 @@ class Budget:
     tool_result_chars: int
     old_result_chars: int
     default_k: int
+    # "titles": decision 114's view (earlier search results as IDs and titles). "kept" (decision
+    # 212): earlier search results keep each document's first `trimmed_doc_chars`, and over budget
+    # earlier turns go before this turn's policy text is cut to titles.
+    evidence: str = "titles"
+    trimmed_doc_chars: int = 1200
 
     @classmethod
     def from_config(cls, path: Path = LIMITS_FILE) -> Budget:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         cb = data["context_budget"]
         return cls(
+            evidence=str(cb.get("evidence", "titles")),
+            trimmed_doc_chars=int(cb.get("trimmed_doc_chars", 1200)),
             total_input=int(cb["total_input"]),
             instructions_and_policy=int(cb["instructions_and_policy"]),
             plan_and_state=int(cb["plan_and_state"]),
@@ -123,6 +135,15 @@ class _View:
         text = "\n\n".join(self.t["search_full_entry"].format(**d) for d in docs[:k])
         return self.cut(text, self.b.tool_result_chars)
 
+    def trimmed_search(self, docs: list[dict[str, str]], k: int) -> str:
+        """Each of the top k documents with its first `trimmed_doc_chars` (decision 212)."""
+        n = self.b.trimmed_doc_chars
+        text = "\n\n".join(
+            self.t["search_full_entry"].format(**{**d, "content": self.cut(d["content"], n)})
+            for d in docs[:k]
+        )
+        return self.cut(text, self.b.tool_result_chars)
+
 
 def _groups(view: list[dict[str, Any]], start: int, end: int) -> list[tuple[int, int]]:
     """Index ranges [a, b) of messages that must stay together: an assistant message with tool
@@ -157,8 +178,11 @@ def build_messages(
                 args = {}
             calls[tc["id"]] = (fn.get("name", ""), args if isinstance(args, dict) else {})
 
+    kept = budget.evidence == "kept"
     view: list[dict[str, Any]] = []
     briefs: dict[int, str] = {}  # this turn's results, in their short form, for the budget step
+    trims: dict[int, str] = {}  # kept: this turn's search results with each document shortened
+    old_briefs: dict[int, str] = {}  # kept: earlier turns' search results as IDs and titles
     for i, m in enumerate(log):
         if m.get("role") != "tool":
             view.append(dict(m))
@@ -169,9 +193,17 @@ def build_messages(
         old = i < turn_start
         if docs:  # an empty search ("[]") is shown as it came, so the model sees "no documents"
             raw_k = args.get("k")
-            k = raw_k if isinstance(raw_k, int) else budget.default_k
-            shown = v.brief_search(docs) if old else v.full_search(docs, max(1, k))
-            brief = v.brief_search(docs[: max(1, k)])
+            k = max(1, raw_k if isinstance(raw_k, int) else budget.default_k)
+            brief = v.brief_search(docs[:k])
+            if old and kept:
+                shown = v.trimmed_search(docs, k)
+                old_briefs[i] = brief
+            elif old:
+                shown = v.brief_search(docs)
+            else:
+                shown = v.full_search(docs, k)
+                if kept:
+                    trims[i] = v.trimmed_search(docs, k)
         else:
             shown = v.cut(content, budget.old_result_chars if old else budget.tool_result_chars)
             brief = v.cut(content, budget.old_result_chars)
@@ -184,17 +216,31 @@ def build_messages(
     if allowed <= 0:
         raise ContextOverflow(f"instructions and tools alone take about {fixed} tokens")
     omitted = False
-    for i in sorted(briefs):  # 1. shrink this turn's results, oldest first
-        if estimate_tokens(view) <= allowed:
-            break
-        view[i] = {**view[i], "content": briefs[i]}
+
+    def shrink(steps: dict[int, str], offset: int = 0) -> None:
+        """Replace results with a shorter form, oldest first, until the view fits. The titles
+        view replaces unconditionally, as decision 114's code did, so recordings replay."""
+        for i in sorted(steps):
+            if estimate_tokens(view) <= allowed:
+                return
+            longer = len(steps[i]) >= len(str(view[i - offset].get("content") or ""))
+            if not (kept and longer):
+                view[i - offset] = {**view[i - offset], "content": steps[i]}
+
+    if kept:
+        shrink(old_briefs)  # 1. earlier turns' policy text to IDs and titles
+        shrink(trims)  # 2. this turn's policy text, oldest first, to each document's first part
+    else:
+        shrink(briefs)  # 1. shrink this turn's results, oldest first
     start = 0
-    for _a, b in _groups(view, 0, turn_start):  # 2. leave out earlier turns, oldest first
+    for _a, b in _groups(view, 0, turn_start):  # leave out earlier turns, oldest first
         if estimate_tokens(view[start:]) <= allowed:
             break
         start, omitted = b, True
     view = view[start:]
     turn_start -= start
+    if kept:
+        shrink(briefs, offset=start)  # 3. only then this turn's results to their short form
     while estimate_tokens(view) > allowed:  # 3. leave out this turn's oldest calls
         groups = _groups(view, turn_start + 1, len(view))
         if len(groups) <= 1:
