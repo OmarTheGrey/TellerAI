@@ -759,12 +759,19 @@ its license is listed in [`THIRD_PARTY.md`](THIRD_PARTY.md) (`make licenses`).
 
 ---
 
-## Project report (PDF)
+## Project report and slides (PDF)
 
-[`docs/teller-project-report.pdf`](docs/teller-project-report.pdf) is the standalone project report:
+Both are in the repository root:
+
+- [`teller-project-report.pdf`](teller-project-report.pdf): the project report.
+- [`teller-deck.pdf`](teller-deck.pdf): the slide deck, 22 slides on architecture, the screens,
+  Grafana monitoring, evaluation and results.
+
+The report is the standalone project report:
 executive summary, requirements, architecture with diagrams, the tech stack and how each piece is
 used, deployment, a walkthrough of every screen, the evaluation method, all results with intervals
 and claim IDs, operations, security, limitations and threats to validity, and appendices (decision
 records, repository map, commands, claims index, methods). Its source is
-[`docs/report-pdf/`](docs/report-pdf/); `make docs-pdf` rebuilds it from the screenshots in
-`docs/media/` and the claims in `evals/claims.yaml`.
+[`docs/report-pdf/`](docs/report-pdf/); `make docs-pdf` rebuilds it as
+`docs/teller-project-report.pdf` from the screenshots in `docs/media/` and the claims in
+`evals/claims.yaml`. The copy in the root is that file.
