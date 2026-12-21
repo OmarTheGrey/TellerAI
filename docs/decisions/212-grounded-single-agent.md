@@ -59,6 +59,28 @@ Option 3.
   - `tests/baselines/test_single_versions.py`;
   - `tests/evals/test_runner.py::test_runner_labels_single_runs_with_the_live_prompt_version`.
 
+### Who answers search_policy in the benchmark runs
+- **First pilot** (`results/v007/pilot`): v007 with the shipped dense retriever answering
+  `search_policy`. It passed 7 of 16 runs before its reservation ran out.
+  - The card cases escalated at the 40-calls-per-turn limit. The agent searched about 35 times in
+    one turn.
+  - The policy questions still failed `missing_call:search`.
+- **Why the questions fail:** their expected call is τ-bench's own `KB_search`. When the host
+  answers `search_policy` with its own retriever, no `KB_search` call reaches the benchmark's
+  trajectory. So since M4, no policy question could pass, whatever the agent did. The M2 baselines
+  ran before M4, with `KB_search` answering, and passed every policy question.
+- **Second pilot** (`results/v007/pilot_kb`): the same agent with τ-bench's `KB_search` answering
+  `search_policy` (`--retriever kb_search`, as before M4). It passed 19 of 24 runs. No wrongful
+  action, and 10 of 24 runs cite a document.
+- **Decision for the benchmark runs:** answer `search_policy` with τ-bench's own `KB_search`, so the
+  graded trajectory contains the search the cases expect. No grader or expected call changes.
+  - The web app keeps the dense retriever (decision 005), which retrieves better offline.
+  - The first pilot suggests the dense results send the agent into repeated searches. That is open
+    work for the app.
+- **Attribution:** the five-run arms change two things at once against the earlier experiments,
+  the prompt (v001 to v007) and who answers the search (dense to `KB_search`). The runs can't
+  separate their effects, and the report says so.
+
 ## What was not changed
 - No grader, expected call, split, case, threshold or confidence cut point.
 - The confidence model is refitted (`make confidence`) on the new runs, as decision 170 provides.
