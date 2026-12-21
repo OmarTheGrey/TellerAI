@@ -94,11 +94,14 @@ def test_protected_row_that_cannot_run_is_code_3(run: Run) -> None:
 
 
 def test_final_is_sized_by_the_sizing_file(rows: dict[str, Any]) -> None:
-    """Decision 196: the held-out run is 36 cases x 4 arms x the runs evals/sizing.yaml gives."""
+    """Decision 196: the held-out run is 36 cases x the arms x the runs evals/sizing.yaml gives;
+    decision 213: three arms, because multi_learn was never built."""
     from evals import sizing
+    from evals.vault import HELDOUT_ARMS
 
     e = sizing.entry("final")
-    assert rows["final"]["conversations"] == 36 * 4 * e["runs"] and e["cases"] == 36
+    assert e["arms"] == len(HELDOUT_ARMS) == 3
+    assert rows["final"]["conversations"] == 36 * e["arms"] * e["runs"] and e["cases"] == 36
     assert rows["final"]["protected"] is True
 
 
@@ -118,7 +121,7 @@ def test_rows_total_matches_the_sizing_file(rows: dict[str, Any]) -> None:
     ]
     assert (
         sum(rows[r]["conversations"] for r in handoff)
-        == 120 + 48 + 96 + 56 + 50 + 88 + 100 + 160 + 144 + 0  # rca: decision 197
+        == 120 + 48 + 96 + 56 + 50 + 88 + 100 + 160 + 108 + 0  # rca: 197; final: 213
     )
 
 

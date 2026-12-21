@@ -233,8 +233,31 @@ def test_heldout_resumes_and_logs_only_on_completion(tmp_path: Path) -> None:
 
 
 def test_heldout_refuses_arms_not_built(tmp_path: Path) -> None:
-    with pytest.raises(vault.HeldoutRefused, match="multi"):
-        vault.heldout(make_repo(tmp_path), env={"TELLER_ALLOW_HELDOUT": "1"})
+    arms = {"single": {"pattern": "single", "row": "final"},
+            "multi_learn": {"pattern": "multi_learn", "row": "final"}}  # fmt: skip
+    with pytest.raises(vault.HeldoutRefused, match="multi_learn"):
+        vault.heldout(make_repo(tmp_path), arms=arms, env={"TELLER_ALLOW_HELDOUT": "1"})
+
+
+def test_heldout_arms_are_the_built_patterns() -> None:
+    # Decision 213: multi_learn (M8) was never built as a runner pattern, so the run has three arms.
+    from evals.runner import AGENTS
+
+    assert set(vault.HELDOUT_ARMS) == {"workflow", "single", "multi"}
+    assert all(spec["pattern"] in AGENTS for spec in vault.HELDOUT_ARMS.values())
+
+
+def test_held_out_arms_answer_search_with_kb_search(monkeypatch: Any) -> None:
+    # Decision 212: benchmark runs answer search_policy with τ-bench's KB_search, so the graded
+    # trajectory holds the search the cases expect. The held-out run uses the same setup.
+    import evals.runner as runner
+
+    seen: list[Any] = []
+    monkeypatch.setattr(runner, "run_experiment", lambda s: seen.append(s) or Path("x"))
+    monkeypatch.setattr(vault, "_final_runs", lambda: 1)
+    vault._run_arm("single", vault.HELDOUT_ARMS["single"], [])
+    assert seen[0].retriever == "kb_search" and seen[0].defenses is True
+    assert seen[0].model_mode == "live"
 
 
 def test_no_case_text_in_output(tmp_path: Path, capsys: Any) -> None:

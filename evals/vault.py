@@ -519,13 +519,15 @@ def unseal(vault: Path, repo: Path = ROOT) -> int:
 HELDOUT_LOG = ROOT / "evals" / "HELDOUT_LOG.md"
 # The four arms the hand-off names (spec/02-milestones.md, between M9 and M10), plus the fifth when
 # the single agent ships (A6). Each maps to a runner pattern; an arm whose pattern isn't built yet
-# makes `make heldout` refuse rather than run a partial comparison.
+# makes `make heldout` refuse rather than run a partial comparison. Decision 213: multi_learn (M8)
+# was never built as a runner pattern, so the owner's run has the three built arms.
 HELDOUT_ARMS = {
     "workflow": {"pattern": "workflow", "row": "final"},
     "single": {"pattern": "single", "row": "final"},
     "multi": {"pattern": "multi", "row": "final"},
-    "multi_learn": {"pattern": "multi_learn", "row": "final"},
 }
+# Decision 212: benchmark runs answer search_policy with τ-bench's KB_search.
+HELDOUT_RETRIEVER = "kb_search"
 
 
 class HeldoutRefused(RuntimeError):
@@ -660,6 +662,7 @@ def _run_arm(arm: str, spec: dict[str, str], cases: list[Case]) -> Path:
     s = ExperimentSpec(
         experiment="final", arm=arm, cases=cases, runs=_final_runs(), pattern=spec["pattern"],
         budget_row=spec["row"], concurrency=3, model_mode="live", defenses=True,
+        retriever=HELDOUT_RETRIEVER,
     )  # fmt: skip
     return run_experiment(s)
 

@@ -30,7 +30,7 @@ OWNER = {
     "nightly": 0,
     "personas": 14,
     "rerecord_small": 40,
-    "final": 144,
+    "final": 108,  # decision 213: the three built arms (multi_learn was never built)
     "final_fifth_arm": 36,
     "tau_heldout": 0,
     "examiner": 16,

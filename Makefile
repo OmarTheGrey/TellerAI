@@ -143,6 +143,10 @@ check-fuzz: dev-image ; $(DEV) uv run pytest tests/fuzz -q -m slow
 # The label review page (src/teller/hosts/review.py) on http://127.0.0.1:$${REVIEW_PORT:-8010}.
 .PHONY: review-labels
 review-labels: dev-image ; docker compose run --rm --service-ports review
+# A second, blind review of the labels by separate model sessions (evals/model_review.py, decision
+# 213); not a person's review. make model-review ARGS="prepare --out build/logs/model_review" | ARGS="collect --out ... a.csv" | ARGS=score
+.PHONY: model-review
+model-review: dev-image ; $(DEV) uv run python -m evals.model_review $(ARGS)
 # The CI eval gate (evals/gate.py): live dev cases against evals/thresholds.yaml. Fails closed
 # without its secrets. Run by .github/workflows/eval-gate.yml; paid (row blocked_pr via CI).
 .PHONY: eval-gate blocked-pr
