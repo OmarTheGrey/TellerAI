@@ -510,6 +510,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tool-selection", choices=("step", "all"), default="step")
     p.add_argument("--model", default="", help="one model for every agent role")
     p.add_argument("--defenses", choices=["on", "off"], default="off", help="M6: the rule gate")
+    p.add_argument("--retriever", default="",
+                   help="who answers search_policy: kb_search (the benchmark's KB_search) or a "
+                        "retriever name; empty: Settings.retriever (decision 212)")  # fmt: skip
     a = p.parse_args(argv)
     from evals import sizing
 
@@ -530,7 +533,7 @@ def main(argv: list[str] | None = None) -> int:
         prompt_version=PROMPT_VERSIONS[a.pattern], defenses=a.defenses == "on",
         approvals="grant_all",
         budget_row=a.row, concurrency=a.concurrency, model_mode="live",
-        tool_selection=a.tool_selection, model_override=a.model,
+        tool_selection=a.tool_selection, model_override=a.model, retriever=a.retriever,
     )  # fmt: skip
     try:
         out = run_experiment(spec)

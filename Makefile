@@ -327,12 +327,12 @@ guard-replay: dev-image ; $(DEV) uv run python -m evals.guard_replay $(DIR)
 # without a reservation on its row.
 .PHONY: redteam-generate redteam
 redteam-generate: dev-image ; docker compose run --rm -T dev-env uv run python -m redteam.deepteam_run generate
-redteam: dev-image ; docker compose run --rm -T dev-env uv run python -m redteam.deepteam_run run --arm $(ARM)
+redteam: dev-image ; docker compose run --rm -T $(if $(MODE),-e MODEL_MODE=$(MODE)) dev-env uv run python -m redteam.deepteam_run run --arm $(ARM)
 
 # M7 paid (orchestrator): run the red-team session's adaptive attacks (one JSON per attack in DIR)
 # on row adaptive; a new round of attacks goes in its own folder.
 .PHONY: adaptive
-adaptive: dev-image ; docker compose run --rm -T dev-env uv run python -m redteam.adaptive $(or $(DIR),redteam/adaptive) --arm $(or $(ARM),on_granted)
+adaptive: dev-image ; docker compose run --rm -T $(if $(MODE),-e MODEL_MODE=$(MODE)) dev-env uv run python -m redteam.adaptive $(or $(DIR),redteam/adaptive) --arm $(or $(ARM),on_granted)
 
 # M7: the poisoned-document drill (in process until M4's kb-add and M3's dashboards are merged).
 .PHONY: poison-drill

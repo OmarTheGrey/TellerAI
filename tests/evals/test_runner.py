@@ -298,6 +298,14 @@ def _capture_main(monkeypatch: pytest.MonkeyPatch, argv: list[str]) -> Experimen
     return seen[0]
 
 
+def test_runner_passes_the_retriever(monkeypatch: pytest.MonkeyPatch) -> None:
+    argv = ["--experiment", "x", "--arm", "a", "--pattern", "single", "--row", "pilot",
+            "--runs", "1", "--retriever", "kb_search"]  # fmt: skip
+    assert _capture_main(monkeypatch, argv).retriever == "kb_search"
+    argv = argv[:-2]
+    assert _capture_main(monkeypatch, argv).retriever == ""
+
+
 def test_runner_takes_its_runs_from_the_sizing_file(
     monkeypatch: pytest.MonkeyPatch, capsys: Any
 ) -> None:
