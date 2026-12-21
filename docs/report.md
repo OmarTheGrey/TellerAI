@@ -234,7 +234,7 @@ What still works badly or wasn't done, from the records:
 - Confidence fell in one level on every run, so calibration across levels isn't shown.
 - The red-team rates come only from recorded replays and are not reported (C12).
 - No person reviewed the labels, reviewed the milestones after M2, or tested the app (Methods).
-- `build/BLOCKED.md` lists no open problem.
+- `build/BLOCKED.md` lists each check that still fails, and why.
 
 ## Methods
 
@@ -249,7 +249,7 @@ What still works badly or wasn't done, from the records:
 - M4: `build/repairs/M4-pg17-booleans.patch`, logged 2026-12-19T18:56:05Z.
 - M5: `build/repairs/M5-prompt-version.patch`, logged 2026-12-19T19:14:21Z.
 
-**Budget** (`results/budget/ledger.jsonl`). Every paid run reserved its row first. Rows with recorded spend: `ablation`, `adaptive`, `baseline_single`, `baseline_workflow`, `blocked_pr`, `case`, `deepteam`, `gate_rerun_m6`, `gepa`, `judge`, `kb_index`, `labelling`, `learning_dev`, `m5_pilot`, `models`, `models_probe`, `personas`, `pilot`, `rca`, `redteam`, `rerecord_small`, `retrieval_eval`, `sim_ab`, `sim_record_m3`, `unanswerable`. Rows dropped by the budget: none. Totals: `make budget`.
+**Budget** (`results/budget/ledger.jsonl`). Every paid run reserved its row first. Rows with recorded spend: `ablation`, `adaptive`, `baseline_single`, `baseline_workflow`, `blocked_pr`, `case`, `deepteam`, `gate_rerun_m6`, `gepa`, `judge`, `kb_index`, `labelling`, `learning_dev`, `m5_pilot`, `media_capture`, `models`, `models_probe`, `personas`, `pilot`, `rca`, `redteam`, `rerecord_small`, `retrieval_eval`, `sim_ab`, `sim_record_m3`, `unanswerable`. Rows dropped by the budget: none. Totals: `make budget`.
 
 **Reviews** (`build/reviews/`):
 

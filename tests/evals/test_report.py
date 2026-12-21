@@ -85,6 +85,26 @@ def test_recorded_runs_refused(tmp_path: Path) -> None:
 # --- structure ------------------------------------------------------------------------------
 
 
+def test_open_problems_reports_failing_checks_without_open_marker(tmp_path: Path) -> None:
+    (tmp_path / "build").mkdir()
+    (tmp_path / "build/BLOCKED.md").write_text(
+        "# Checks that can't pass honestly\n\n## Per milestone: what still fails\n\n| M5 | x |\n\n"
+        "## Resolved along the way\n\n- fixed\n",
+        encoding="utf-8",
+    )
+    text = report._open_problems(tmp_path)
+    assert "no open problem" not in text
+    assert "still fails" in text
+
+
+def test_open_problems_none_when_only_resolved(tmp_path: Path) -> None:
+    (tmp_path / "build").mkdir()
+    (tmp_path / "build/BLOCKED.md").write_text(
+        "# Checks\n\n## Resolved along the way\n\n- fixed\n", encoding="utf-8"
+    )
+    assert "no open problem" in report._open_problems(tmp_path)
+
+
 def test_ab_block_reads_as_a_sentence() -> None:
     claims_ = {
         "c11.ab": {

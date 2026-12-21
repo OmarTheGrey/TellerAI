@@ -435,10 +435,13 @@ def _tau_block(root: Path) -> str:
 
 def _open_problems(root: Path) -> str:
     text = _read(root, "build/BLOCKED.md")
-    heads = [h for h in re.findall(r"^## (.+)$", text, re.M) if "(open)" in h]
-    if not heads:
-        return "- `build/BLOCKED.md` lists no open problem."
-    return "\n".join(f"- {h} (`build/BLOCKED.md`)" for h in heads)
+    sections = re.findall(r"^## (.+)$", text, re.M)
+    heads = [h for h in sections if "(open)" in h]
+    if heads:
+        return "\n".join(f"- {h} (`build/BLOCKED.md`)" for h in heads)
+    if any(not h.lower().startswith("resolved") for h in sections):
+        return "- `build/BLOCKED.md` lists each check that still fails, and why."
+    return "- `build/BLOCKED.md` lists no open problem."
 
 
 GENERATED: dict[str, Callable[[Path, dict[str, dict[str, Any]]], str]] = {
