@@ -37,6 +37,29 @@
   shipped prompts (single v007 with kept evidence).
 - **The held-out cases are not opened.** Only aggregate results are reported, through claims.
 
+### C7: learning off and on, on the held-out cases
+- **The owner raised the ceiling to $45 and asked for C7 in full (2026-12-21).**
+- **`make heldout-learning`** (`evals/vault.py` `heldout_learning`) runs two more arms on the 36
+  cases, once, after the main run:
+  - `multi_learn_off`: the multi-agent on prompt v004, no lessons;
+  - `multi_learn`: the same, plus the frozen lesson snapshot M8's dev experiment built from dev
+    failures (`results/learning/memory.json`).
+- **Both copy the dev learning experiment** (`evals/m8.py` `spec_m8`): approvals granted, defences
+  on, live, one run per case. The only addition is `KB_search` answering searches, as in the main
+  run.
+- **Same guards as the main run:**
+  - `TELLER_ALLOW_HELDOUT=1`;
+  - the main run's log must exist;
+  - every case is checked against its frozen hash;
+  - a protected budget row, `final_learning`, of 72 conversations.
+  - On completion it appends a "Learning arms" section to `evals/HELDOUT_LOG.md`, with the snapshot's
+    hash, and refuses to run again.
+- **The C7 comparison is `multi_learn` minus `multi_learn_off`.** The pending claim
+  `c7.learning.heldout.multi` compared against the main run's `multi` arm instead. That arm runs
+  prompt v003, so the claim would have mixed the lessons with a prompt change. Both learning arms
+  share v004, as in the dev experiment.
+- **No single-agent learning arm was built** (`single_learn`), so it has no held-out number.
+
 ### Second label review
 - **Separate model sessions label every transcript again, blind:** `evals/model_review.py`,
   `make model-review`.

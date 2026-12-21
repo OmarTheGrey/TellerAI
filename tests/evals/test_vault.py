@@ -232,6 +232,73 @@ def test_heldout_resumes_and_logs_only_on_completion(tmp_path: Path) -> None:
         vault.heldout(repo, **kw)
 
 
+def _done_main_run(tmp_path: Path) -> Path:
+    v, repo = make_vault(tmp_path, mix(FULL)), make_repo(tmp_path)
+    assert vault.seal(v, repo, validator=agree_except(set())) == 0
+    assert vault.unseal(v, repo) == 0
+    (repo / "evals" / "HELDOUT_LOG.md").write_text("# Held-out run\n", encoding="utf-8")
+    return repo
+
+
+def _fake_arm(repo: Path, seen: list[tuple[str, dict[str, str]]]) -> Any:
+    from evals.results import RUN_FIELDS, append_run
+
+    def run_arm(arm: str, spec: dict[str, str], cases: list[Any]) -> Path:
+        seen.append((arm, spec))
+        folder = repo / "results" / "final" / arm
+        for c in cases:
+            append_run(folder / "runs.jsonl", {**dict.fromkeys(RUN_FIELDS), "case_id": c.id,
+                                               "run": 1})  # fmt: skip
+        return folder
+
+    return run_arm
+
+
+def test_heldout_learning_needs_the_flag_and_the_main_run(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    with pytest.raises(vault.HeldoutRefused, match="TELLER_ALLOW_HELDOUT=1"):
+        vault.heldout_learning(repo, env={})
+    with pytest.raises(vault.HeldoutRefused, match="main held-out run"):
+        vault.heldout_learning(repo, env={"TELLER_ALLOW_HELDOUT": "1"})
+
+
+def test_heldout_learning_runs_off_and_on_once(tmp_path: Path) -> None:
+    # Decision 213: C7's before/after on held-out data, with the dev learning experiment's setup:
+    # the multi-agent on v004's prompts, off, then on with the frozen lesson snapshot.
+    repo = _done_main_run(tmp_path)
+    snap = repo / "prompts" / "memory" / "snapshot-x.json"
+    snap.parent.mkdir(parents=True)
+    snap.write_text("{}", encoding="utf-8")
+    seen: list[tuple[str, dict[str, str]]] = []
+    reserved: list[list[str]] = []
+    kw = dict(run_arm=_fake_arm(repo, seen), reserve=reserved.append, snapshot=snap,
+              env={"TELLER_ALLOW_HELDOUT": "1"})  # fmt: skip
+    assert vault.heldout_learning(repo, **kw) == 0
+    assert [a for a, _ in seen] == ["multi_learn_off", "multi_learn"]
+    off, on = seen[0][1], seen[1][1]
+    assert off["memory"] == "" and on["memory"] == str(snap)
+    assert off["prompt_version"] == on["prompt_version"] == "v004"
+    assert reserved == [["final_learning"]]
+    log = (repo / "evals" / "HELDOUT_LOG.md").read_text("utf-8")
+    assert "## Learning arms" in log and "multi_learn_off 36" in log and "multi_learn 36" in log
+    assert "snapshot-x.json" in log
+    with pytest.raises(vault.HeldoutRefused, match="already"):
+        vault.heldout_learning(repo, **kw)
+
+
+def test_learning_arm_spec_matches_the_dev_experiment(monkeypatch: Any) -> None:
+    import evals.runner as runner
+
+    seen: list[Any] = []
+    monkeypatch.setattr(runner, "run_experiment", lambda s: seen.append(s) or Path("x"))
+    vault._run_learning_arm("multi_learn", {"memory": "m.json", "prompt_version": "v004"}, [])
+    s = seen[0]
+    assert (s.pattern, s.prompt_version, s.memory, s.approvals) == ("multi", "v004", "m.json",
+                                                                    "grant_all")  # fmt: skip
+    assert s.defenses is True and s.model_mode == "live" and s.retriever == "kb_search"
+    assert s.experiment == "final" and s.budget_row == "final_learning" and s.runs == 1
+
+
 def test_heldout_refuses_arms_not_built(tmp_path: Path) -> None:
     arms = {"single": {"pattern": "single", "row": "final"},
             "multi_learn": {"pattern": "multi_learn", "row": "final"}}  # fmt: skip

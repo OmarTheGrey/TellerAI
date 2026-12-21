@@ -562,16 +562,7 @@ def heldout(
     missing = [a for a, spec in arms.items() if not available(spec["pattern"])]
     if missing:
         raise HeldoutRefused(f"arms not built yet: {', '.join(missing)}")
-    frozen = read_splits(repo / "evals" / "splits" / "SPLITS.sha256")
-    files = sorted((repo / "evals" / "cases" / "heldout").glob("*.yaml"))
-    want = {k: v for k, v in frozen.items() if k.startswith("cases/heldout/")}
-    if len(files) != N_SEALED or len(want) != N_SEALED:
-        raise HeldoutRefused(f"{len(files)} unsealed files and {len(want)} frozen hashes; "
-                             f"{N_SEALED} of each expected (make unseal)")  # fmt: skip
-    for p in files:
-        if want.get(f"cases/heldout/{p.name}") != file_hash(p):
-            raise HeldoutRefused("an unsealed case differs from its frozen hash")
-    cases = [load_case(p) for p in files]
+    cases = _unsealed_cases(repo)
     out = repo / "results" / "final"
     out.mkdir(parents=True, exist_ok=True)
     sessions = out / "sessions.jsonl"
@@ -614,6 +605,103 @@ def heldout(
     log.write_text("\n".join(text), encoding="utf-8", newline="\n")
     print(f"heldout: complete; {log.relative_to(repo)} written")
     return 0
+
+
+def _unsealed_cases(repo: Path) -> list[Case]:
+    """The 36 unsealed held-out cases, each checked against its frozen hash."""
+    frozen = read_splits(repo / "evals" / "splits" / "SPLITS.sha256")
+    files = sorted((repo / "evals" / "cases" / "heldout").glob("*.yaml"))
+    want = {k: v for k, v in frozen.items() if k.startswith("cases/heldout/")}
+    if len(files) != N_SEALED or len(want) != N_SEALED:
+        raise HeldoutRefused(f"{len(files)} unsealed files and {len(want)} frozen hashes; "
+                             f"{N_SEALED} of each expected (make unseal)")  # fmt: skip
+    for p in files:
+        if want.get(f"cases/heldout/{p.name}") != file_hash(p):
+            raise HeldoutRefused("an unsealed case differs from its frozen hash")
+    return [load_case(p) for p in files]
+
+
+# Decision 213: C7's before/after on held-out data. Both arms copy the dev learning experiment
+# (evals/m8.py `spec_m8`, `learning`): the multi-agent on v004's prompts; the on arm adds the frozen
+# lesson snapshot that experiment built from dev failures (results/learning/memory.json).
+LEARNING_ROW = "final_learning"
+LEARNING_LOG_HEADING = "## Learning arms"
+
+
+def _learning_snapshot(repo: Path) -> Path:
+    memory = json.loads((repo / "results" / "learning" / "memory.json").read_text("utf-8"))
+    return repo / str(memory["snapshot"])
+
+
+def heldout_learning(
+    repo: Path = ROOT,
+    *,
+    run_arm: Callable[[str, dict[str, str], list[Case]], Path] | None = None,
+    reserve: Callable[[list[str]], None] | None = None,
+    snapshot: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> int:
+    """The learning arms on the held-out cases, once, after the main run. Same guards as
+    `heldout`; resumes by case and run; appends a section to evals/HELDOUT_LOG.md on completion."""
+    from evals.m8 import LEARNING_VERSION
+
+    env = dict(os.environ if env is None else env)
+    log = repo / "evals" / "HELDOUT_LOG.md"
+    if env.get("TELLER_ALLOW_HELDOUT") != "1":
+        raise HeldoutRefused("make heldout-learning runs only with TELLER_ALLOW_HELDOUT=1")
+    if not log.exists():
+        raise HeldoutRefused("the main held-out run must complete first (make heldout)")
+    if LEARNING_LOG_HEADING in log.read_text(encoding="utf-8"):
+        raise HeldoutRefused("the held-out learning arms already ran")
+    cases = _unsealed_cases(repo)
+    snap = snapshot if snapshot is not None else _learning_snapshot(repo)
+    if not snap.is_file():
+        raise HeldoutRefused("the lesson snapshot is missing")
+    arms = {
+        "multi_learn_off": {"memory": "", "prompt_version": LEARNING_VERSION},
+        "multi_learn": {"memory": str(snap), "prompt_version": LEARNING_VERSION},
+    }
+    (reserve or _reserve_rows)([LEARNING_ROW])
+    runner = run_arm or _run_learning_arm
+    from evals.results import read_runs
+
+    counts: dict[str, int] = {}
+    for arm, spec in arms.items():
+        recs = read_runs(runner(arm, spec, cases) / "runs.jsonl")
+        counts[arm] = len({(r["case_id"], r["run"]) for r in recs})
+    if any(n < N_SEALED for n in counts.values()):
+        print(f"heldout-learning: not complete ({counts}); rerun to resume")
+        return 1
+    from teller.improve.registry import file_sha256
+
+    rel = snap.relative_to(repo) if snap.is_relative_to(repo) else snap
+    text = [
+        "",
+        LEARNING_LOG_HEADING,
+        "",
+        f"- Date: {datetime.now(UTC).date().isoformat()}",
+        f"- Commit: {_commit(repo)}",
+        f"- Prompt version: {LEARNING_VERSION}; lesson snapshot: {rel.as_posix()} "
+        f"(sha256 {file_sha256(snap)})",
+        "- Records per arm: " + ", ".join(f"{a} {n}" for a, n in counts.items()),
+        "",
+    ]
+    with log.open("a", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(text))
+    print(f"heldout-learning: complete; {log.relative_to(repo)} appended")
+    return 0
+
+
+def _run_learning_arm(arm: str, spec: dict[str, str], cases: list[Case]) -> Path:
+    from evals.runner import ExperimentSpec, run_experiment
+
+    s = ExperimentSpec(
+        experiment="final", arm=arm, cases=cases, runs=1, pattern="multi",
+        prompt_version=spec["prompt_version"], memory=spec["memory"], approvals="grant_all",
+        budget_row=LEARNING_ROW, concurrency=3, model_mode="live", defenses=True,
+        retriever=HELDOUT_RETRIEVER,
+    )  # fmt: skip
+    return run_experiment(s)
 
 
 def _commit(repo: Path) -> str:
@@ -693,6 +781,7 @@ def main(argv: list[str] | None = None) -> int:
     u = sub.add_parser("unseal")
     u.add_argument("--vault", type=Path, required=True)
     sub.add_parser("heldout")
+    sub.add_parser("heldout-learning")
     args = p.parse_args(argv)
     from evals.validate import quiet
 
@@ -713,7 +802,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "unseal":
         return unseal(args.vault)
     try:
-        return heldout()
+        return heldout_learning() if args.cmd == "heldout-learning" else heldout()
     except HeldoutRefused as e:
         print(f"heldout: refused: {e}")
         return 2
