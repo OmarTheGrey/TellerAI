@@ -41,3 +41,13 @@ Kept by the session that builds Teller (`SPEC.md` A21). Every checkpoint, pick, 
   - **Still failing:** listed in `build/BLOCKED.md`. That covers the run-count checks for M5 to M10, and submission items 1, 2 and 13.
   - **Review:** M3 to M9 got no review, at the owner's request. No person reviewed the labels and no person tested the app. Usability rests on simulated persona walkthroughs.
   - **Report:** `docs/report.md` says plainly that no held-out run was made and marks every target "not judged".
+
+## 2026-12-21: decision 212, the improved single agent (owner's request)
+
+- **Request:** raise confidence and the pass rate, then update the numbers. The owner raised the ceiling to $40.
+- **Change:** prompt v007 (search first, `[doc:<id>]` citations, no repeated searches, verify before refusing, make the correction) and the kept-evidence context, for live runs only. Recorded runs keep v001 and the titles view, so every recording still replays.
+- **Benchmark runs:** τ-bench's `KB_search` answers `search_policy` (`--retriever kb_search`). With the dense retriever the policy questions can't pass, because their expected `KB_search` call never reaches the trajectory.
+- **Reruns, 24 dev × 5, results/v007/:** the single agent, the single agent with the gate, and the multi-agent pattern. Plus two 24 × 1 pilots.
+- **Red team, live:** results/redteam/ for the arms off and on_granted, and the adaptive attacks with defences off and on. The old recorded-replay arms moved to results/redteam_recorded/.
+- **Acceptance:** unchanged. The M5 to M10 checks read the original experiment folders and run counts. The held-out run still needs tag M9.
+- **Not changed:** no grader, expected call, split, case, threshold or confidence cut point.

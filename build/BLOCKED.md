@@ -59,3 +59,10 @@ those listed.
   004, 007 and 010 were completed.
 - **M7:** the poisoned-document drill searches with BM25 and passes all seven checks (decision 201).
   The dense retriever still needs a paid `make kb-index` after `make kb-add`.
+
+## Decision 212 (2026-12-21)
+
+The improved single agent's five-run reruns are in `results/v007/`, and the live red team is in
+`results/redteam/`. They don't change any acceptance check: those checks read the original
+experiment folders, and the held-out run still needs tag M9. Real-user testing and a person's
+review of the judge labels are still not done.

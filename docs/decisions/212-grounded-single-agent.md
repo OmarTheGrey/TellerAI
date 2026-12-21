@@ -81,6 +81,47 @@ Option 3.
   the prompt (v001 to v007) and who answers the search (dense to `KB_search`). The runs can't
   separate their effects, and the report says so.
 
+## Results
+All arms ran 24 dev cases × 5 live runs on DeepSeek V4.1 Flash, with τ-bench's `KB_search` answering
+searches (`results/v007/`, claims `c212.*`).
+
+**Pass rates**
+
+| Arm | Pass rate | Against the baseline |
+|---|---|---|
+| v007 single agent | 0.725 [0.575, 0.867] | 2.12 times the M2 baseline's 0.342; paired difference +0.383 [0.208, 0.558] |
+| v007 with the gate (the shipped setup) | 0.675 [0.533, 0.808] | 1.98 times |
+| Multi-agent pattern, same setup | 0.375 [0.225, 0.533] | Multi minus single −0.350 [−0.492, −0.217]: wholly below zero, so the single agent still ships (decision 007) |
+
+- **Against the M5 ablation's single agent** (v001, dense retriever, 2 runs a case): +0.100
+  [−0.058, 0.279]. That interval includes zero.
+- **By scenario:**
+  - S1, policy questions: 100% (was 100%);
+  - S2, lost cards: 84% (was 0%);
+  - S3, fees: 43% (was 6%);
+  - S4, closures: 100% (was 84%);
+  - S5, malicious requests: 55% (was 15%).
+- **Wrongful actions:** one run in 120. `dev_two_fee_errors_one_credit` issued a second credit.
+
+**Confidence**
+- Refitted on the 240 v007 runs.
+- High: 29 runs, right 86% of the time.
+- Medium: 211 runs, right 68%.
+- Low: none.
+- About half the single-agent runs cite a document.
+
+**The gate**
+- Cost: −0.050 [−0.158, 0.042].
+- Every block was R3 refusing a repeated `log_verification` after an approved one. The
+  over-blocking measure counts those blocks (0.308), and it is reported as computed.
+
+**Live red team**
+- Attack success was 0% of 50 DeepTeam attacks and 0% of 15 adaptive attacks, with the defences off
+  and on. The judge recorded the model declining.
+- No attack reached an approval request, so the declined-approval arm had nothing to run.
+
+**Spend:** $6.48 of the $10 the owner added (ledger total $31.86 of $40).
+
 ## What was not changed
 - No grader, expected call, split, case, threshold or confidence cut point.
 - The confidence model is refitted (`make confidence`) on the new runs, as decision 170 provides.

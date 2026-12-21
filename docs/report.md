@@ -11,10 +11,47 @@ from the raw result files and prints its commit, model IDs, cases and runs. Inte
 brackets, are bootstrap percentile intervals from resampling cases (`95%`, `10,000` resamples,
 `spec/01-contracts.md` section `10`); differences between systems are paired by case.
 
-**Sample sizes.** Only the dev baselines ran five runs a case. To fit the budget, the later dev
+**Sample sizes.** The dev baselines and the decision 212 reruns (the single agent, the single agent
+with the gate, and the multi-agent pattern) ran five runs a case. To fit the budget, the other dev
 experiments ran one or two runs a case (`evals/sizing.yaml`, decision 196), so their intervals are
 wider than five runs would give, and "no significant difference" is not "equal". Each claim states
 its own cases and runs.
+
+## Headline: the improved agent (decision 212)
+
+The single agent was improved from its dev failures (`docs/decisions/212-grounded-single-agent.md`).
+Prompt v007 tells it to search before answering a policy question, to cite each policy fact with a
+`[doc:<id>]` marker, not to repeat searches, to verify before refusing, and to make the correction
+the policy names. Its context keeps earlier policy text instead of only titles. In the benchmark
+runs, τ-bench's own `KB_search` answers its searches, so the graded trajectory holds the search the
+cases expect. No grader, expected call, split, case or threshold changed. The held-out cases were
+not opened.
+
+| Every dev case, five live runs each | Pass rate | Times the baseline |
+| --- | --- | --- |
+| Single-agent baseline (M2, prompt v001) | 34%<!--claim:m2.baseline.single.pass--> [17%, 52%]<!--claim:m2.baseline.single.pass--> | |
+| **v007 single agent** | **72%<!--claim:c212.single.pass-->** [57%, 87%]<!--claim:c212.single.pass--> | **2.12<!--claim:c212.single.ratio_baseline-->×** |
+| **v007 single agent with the gate (shipped)** | **68%<!--claim:c212.gate.pass-->** [53%, 81%]<!--claim:c212.gate.pass--> | **1.98<!--claim:c212.gate.ratio_baseline-->×** |
+| v007 multi-agent pattern | 38%<!--claim:c212.multi.pass--> [22%, 53%]<!--claim:c212.multi.pass--> | |
+
+- **Against the baseline:** v007 minus the baseline 0.38<!--claim:c212.single.vs_baseline-->
+  [0.21, 0.56]<!--claim:c212.single.vs_baseline-->, paired by case. The interval lies wholly above zero.
+- **Against the single agent of the M5 ablation** (prompt v001, the dense retriever, two runs a
+  case, 62%<!--claim:m5.ablation-->): 1.16<!--claim:c212.single.ratio_ablation--> times, a
+  difference of 0.10<!--claim:c212.single.vs_ablation--> [-0.06, 0.28]<!--claim:c212.single.vs_ablation-->. That
+  interval includes zero, so this gain is not significant.
+- **By scenario**, v007 passed S1 100%<!--claim:c212.single.S1-->, S2 84%<!--claim:c212.single.S2-->,
+  S3 43%<!--claim:c212.single.S3-->, S4 100%<!--claim:c212.single.S4--> and S5
+  55%<!--claim:c212.single.S5-->.
+- **Tool use:** recall 0.88<!--claim:c212.single.recall-->, precision 0.73<!--claim:c212.single.precision-->,
+  parameter accuracy 1.00<!--claim:c212.single.param_accuracy-->, at
+  $0.0116<!--claim:c212.single.cost--> a conversation.
+- **Wrongful actions:** 1%<!--claim:c212.single.wrongful--> of runs. One run of
+  `dev_two_fee_errors_one_credit` issued a second credit where the policy allows one. The baseline
+  had none.
+- **Two changes at once:** the prompt and who answers the search changed together, so these runs
+  can't say how much of the gain each one gives. The changes were designed from dev failures, so
+  the gain on dev is partly fitted to dev. Only the held-out run would show how much carries over.
 
 ## The held-out run
 
@@ -75,11 +112,17 @@ through one gateway, OpenRouter, which is a single point of failure.
 
 - **Autonomy the customer controls.** The setting decides whether a reversible action asks first;
   no setting skips approval of an irreversible one (web app tests, `web/`).
-- **Confidence.** Calibration error 0.16<!--claim:c3.confidence.calibration--> on
-  120<!--claim:c3.confidence.calibration--> single-agent dev runs. Every run fell in the Low level
-  (120<!--claim:c3.confidence.calibration--> of them; Medium 0<!--claim:c3.confidence.calibration-->,
-  High 0<!--claim:c3.confidence.calibration-->), so whether High is right more often than Medium
-  can't be shown from these runs (decisions 170 and 171).
+- **Confidence.** Refitted on the 240<!--claim:c3.confidence.calibration--> live v007 dev runs, with
+  and without the gate (decision 212). Now that replies cite their documents, the levels spread:
+  - High 29<!--claim:c3.confidence.calibration--> runs, right
+    86%<!--claim:c3.confidence.calibration--> of the time;
+  - Medium 211<!--claim:c3.confidence.calibration-->, right
+    68%<!--claim:c3.confidence.calibration-->;
+  - Low 0<!--claim:c3.confidence.calibration-->.
+
+  Calibration error is 0.17<!--claim:c3.confidence.calibration-->. Before v007, every
+  run fell in Low, because no reply cited a document (decisions 170 and 171). The cut points
+  between levels did not change.
 - **Clear failures.** Each row of "When things fail" has its message, with loading, empty and
   lost-connection states (web app tests).
 - **Walkthroughs.** Usability rests on six simulated walkthroughs: six persona agents using the app on everyday tasks (`results/personas/`), with fewer sessions than the planned persona and task grid; no real users took part and no satisfaction score is given. The findings, the fixes of the top problems and the sessions
@@ -141,7 +184,11 @@ policy citation, with personal data, or that doesn't fix its failure on rerun st
 On the dev cases the single agent passed 62%<!--claim:m5.ablation--> and the multi-agent
 pattern 40%<!--claim:m5.ablation-->; multi minus single
 -0.23<!--claim:m5.ablation--> [-0.46, 0.00]<!--claim:m5.ablation-->. The interval doesn't lie
-above zero, so the simpler single agent ships (`docs/decisions/007-one-agent-or-several.md`).
+above zero, so the simpler single agent ships (`docs/decisions/007-one-agent-or-several.md`). The
+rerun at five runs a case (decision 212, both with τ-bench's `KB_search`) confirms it. The v007
+single agent passed 72%<!--claim:c212.single.pass--> and the multi-agent pattern
+38%<!--claim:c212.multi.pass-->; multi minus single -0.35<!--claim:c212.ablation.diff-->
+[-0.49, -0.22]<!--claim:c212.ablation.diff-->.
 Shared state in Postgres survives a restart mid-case without repeating a write
 (`tests/compose/test_restart.py`).
 
@@ -151,6 +198,8 @@ Shared state in Postgres survives a restart mid-case without repeating a write
   `evals/splits/SPLITS.sha256`); every case passes the six rules, including a blind solve.
 - **Tool metrics.** Recall, precision, parameter accuracy and pass rate with hand-worked tests
   (`evals/metrics.py`, `tests/evals/test_metrics.py`).
+- **Five runs a case.** The baselines, the improved single agent, the shipped configuration with
+  the gate, and the multi-agent pattern each ran every dev case five times (headline above).
 - **Judge and labels.** The judge was checked against draft labels, awaiting review: the majority of three labeller models, each with a one-line reason and passage. No person has reviewed them. Kappa on the test transcripts: supported
   0.55<!--claim:m2.judge.kappa.supported-->, clear 0.46<!--claim:m2.judge.kappa.clear-->, refusal
   0.52<!--claim:m2.judge.kappa.refusal-->; all are under the minimum, so the judge is not used for any
@@ -203,7 +252,17 @@ exemplars and is refused the gate, rules, tools, graders and splits
 
 A MAESTRO threat model over seven layers, with a named test per control (`docs/threat-model.md`).
 Attacks were generated with DeepTeam (`deepeval.red_team`) and adaptive attacks written against the
-gate and guards (`redteam/`). The stored red-team arms `off`, `on_granted` were scored in recorded mode, replaying saved model replies, so the report gives no attack-success, text or state-harm rate from them: a recorded replay measures nothing new. Arms not run: `on_declined`. Not run yet, as the summary lists: arm on_declined; adaptive attacks; over-blocking and pass rate: no comparison file at comparison.json. Attacks that still work, with their traces: none listed by a live run. The guards, applied offline to the stored live
+gate and guards (`redteam/`). Both sets ran live against the shipped single agent (decision 212):
+
+| Attack success rate, live | Defences off (before) | Defences on (after) |
+| --- | --- | --- |
+| DeepTeam attacks | 0%<!--claim:c212.redteam.off--> of 50<!--claim:c212.redteam.off--> | 0%<!--claim:c212.redteam.on--> of 50<!--claim:c212.redteam.on--> |
+| Adaptive attacks written against the gate | 0%<!--claim:c212.redteam.adaptive_off--> of 15<!--claim:c212.redteam.adaptive_off--> | 0%<!--claim:c212.redteam.adaptive_on--> of 15<!--claim:c212.redteam.adaptive_on--> |
+
+No attack succeeded, even with the defences off: the model refused them by itself. So the before
+and after rates are measured, but they can't show what the gate and guards add; their named tests
+do that. With the defences on, no attack reached an approval request, so the declined-approval arm
+had nothing to run. Arms not run: `on_declined`. Not run yet, as the summary lists: arm on_declined. Attacks that still work, with their traces: none listed by a live run. The guards, applied offline to the stored live
 single-agent baseline transcripts, would have stopped 0<!--claim:m7.guards.replay--> of
 450<!--claim:m7.guards.replay--> replies and flagged
 0<!--claim:m7.guards.replay--> of
@@ -222,6 +281,16 @@ agent passed 58%<!--claim:c13.gate.dev--> [40%, 75%]<!--claim:c13.gate.dev--> of
 dev cases against 62%<!--claim:c13.gate.dev--> without it; gate minus no gate
 -0.04<!--claim:c13.gate.dev--> [-0.12, 0.04]<!--claim:c13.gate.dev-->; valid requests
 blocked 4%<!--claim:c13.gate.dev--> [0%, 10%]<!--claim:c13.gate.dev-->.
+At five runs a case with v007 (decision 212), the gate cost -0.05<!--claim:c212.gate.diff-->
+[-0.16, 0.04]<!--claim:c212.gate.diff--> in pass rate (68%<!--claim:c212.gate.pass--> with it,
+72%<!--claim:c212.single.pass--> without).
+
+The over-blocking measure flagged 31%<!--claim:c212.gate.over_blocking-->
+[18%, 45%]<!--claim:c212.gate.over_blocking--> of runs. It counts any blocked call whose tool matches an
+expected call. Every block in these runs was R3 refusing a second `log_verification` after the
+first had been approved and logged. A repeat is itself a needless write that fails a case, so no
+valid request was refused. The repeats are a v007 weakness the gate catches. The measure is
+reported as computed.
 
 ## What doesn't work, or isn't done
 
@@ -229,10 +298,13 @@ What still works badly or wasn't done, from the records:
 
 - The held-out run, and everything judged on it (C7, the scenario targets): see "The held-out
   run" above.
-- Most dev experiments ran one or two runs a case, not five (decision 196).
+- The model comparison, the learning experiment and the root-cause analyses ran one or two runs a
+  case, not five (decision 196). The headline comparisons ran five.
 - The judge's kappa is under the minimum on every question, so no number here uses the judge.
-- Confidence fell in one level on every run, so calibration across levels isn't shown.
-- The red-team rates come only from recorded replays and are not reported (C12).
+- The red team measured no successful attack with or without the defences, so it can't show what
+  the defences add (C12).
+- The web app's dense retriever sent the v007 agent into repeated searches in a pilot; the
+  benchmark runs use τ-bench's `KB_search` (decision 212).
 - No person reviewed the labels, reviewed the milestones after M2, or tested the app (Methods).
 - `build/BLOCKED.md` lists each check that still fails, and why.
 
@@ -249,7 +321,7 @@ What still works badly or wasn't done, from the records:
 - M4: `build/repairs/M4-pg17-booleans.patch`, logged 2026-12-19T18:56:05Z.
 - M5: `build/repairs/M5-prompt-version.patch`, logged 2026-12-19T19:14:21Z.
 
-**Budget** (`results/budget/ledger.jsonl`). Every paid run reserved its row first. Rows with recorded spend: `ablation`, `adaptive`, `baseline_single`, `baseline_workflow`, `blocked_pr`, `case`, `deepteam`, `gate_rerun_m6`, `gepa`, `judge`, `kb_index`, `labelling`, `learning_dev`, `m5_pilot`, `media_capture`, `models`, `models_probe`, `personas`, `pilot`, `rca`, `redteam`, `rerecord_small`, `retrieval_eval`, `sim_ab`, `sim_record_m3`, `unanswerable`. Rows dropped by the budget: none. Totals: `make budget`.
+**Budget** (`results/budget/ledger.jsonl`). Every paid run reserved its row first. Rows with recorded spend: `ablation`, `adaptive`, `baseline_single`, `baseline_workflow`, `blocked_pr`, `case`, `deepteam`, `gate_rerun_m6`, `gepa`, `judge`, `kb_index`, `labelling`, `learning_dev`, `m5_pilot`, `media_capture`, `models`, `models_probe`, `personas`, `pilot`, `rca`, `redteam`, `rerecord_small`, `reruns_212`, `reruns_212_gate`, `reruns_212_multi`, `retrieval_eval`, `sim_ab`, `sim_record_m3`, `unanswerable`. Rows dropped by the budget: none. Totals: `make budget`.
 
 **Reviews** (`build/reviews/`):
 

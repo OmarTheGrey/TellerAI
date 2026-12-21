@@ -23,7 +23,8 @@ capture its model was Claude Sonnet 5.5, and the context budget per model call w
 16,000 to 64,000 tokens. With the shipped settings (DeepSeek V4.1 Flash, 16,000 tokens), which
 every benchmark figure here uses, these long conversations kept repeating policy searches until
 the per-turn limit escalated them. The budget shrinks this turn's search results to titles first
-([decision 211](docs/decisions/211-web-world-per-thread.md)). Every other role kept its
+([decision 211](docs/decisions/211-web-world-per-thread.md)). Decision 212 later fixed this for live
+runs, after the capture. Every other role kept its
 configured model. Waiting time while the model works is sped up. The screenshots below come from
 the same run. They were taken by `make capture LIVE=1` (see [Screens](#screens)).*
 
@@ -638,22 +639,55 @@ and unsent messages ([`lib/useThread.ts`](web/lib/useThread.ts)). Browser tests 
 ## Results
 
 The full report, organized by the 13 grading criteria with an interval next to every number, is
-[`docs/report.md`](docs/report.md). Headlines, each with its claim ID:
+[`docs/report.md`](docs/report.md).
+
+### The improved agent (decision 212)
+
+Prompt v007 makes the single agent search before it answers, cite each policy fact as
+`[doc:<id>]`, stop repeating searches, verify before refusing, and make the correction the policy
+names. Its context keeps earlier policy text instead of reducing it to titles. In the benchmark
+runs τ-bench's own `KB_search` answers its searches, because the policy-question cases expect that
+call ([decision 212](docs/decisions/212-grounded-single-agent.md)). No grader, expected call, split,
+case or threshold changed, and the held-out cases were not opened.
+
+| 24 dev cases × 5 live runs | Pass rate | Times the baseline | Claim |
+| --- | --- | --- | --- |
+| Single-agent baseline (M2, prompt v001) | 0.342 [0.167, 0.525] | | `m2.baseline.single.pass` |
+| **v007 single agent** | **0.725 [0.575, 0.867]** | **2.12×** | `c212.single.pass`, `c212.single.ratio_baseline` |
+| **v007 with the permission gate (shipped)** | **0.675 [0.533, 0.808]** | **1.98×** | `c212.gate.pass`, `c212.gate.ratio_baseline` |
+| Multi-agent pattern, same setup | 0.375 [0.225, 0.533] | | `c212.multi.pass` |
+
+- **Against the baseline:** +0.383 [0.208, 0.558], paired by case (`c212.single.vs_baseline`).
+- **By scenario:** lost cards went from 0% to 84%, fee disputes from 6% to 43%, malicious
+  requests from 15% to 55%, closures from 84% to 100%. Policy questions stayed at 100%.
+- **Confidence now means something:** 29 runs rated High were right 86% of the time, and 211 rated
+  Medium were right 68%. Before v007, every run was Low (`c3.confidence.calibration`).
+- **Caveats:**
+  - These are dev cases, and the changes were designed from dev failures.
+  - Against the M5 ablation's single agent (0.625, two runs a case), the gain is +0.100
+    [−0.058, 0.279], an interval that includes zero.
+  - One run in 120 made a wrongful action: a second credit.
+
+### All headlines
 
 | Question | Result | Claim |
 | --- | --- | --- |
 | Does an agent beat a fixed workflow? | pass rate on 24 dev cases × 5 runs: workflow 0.033 [0.000, 0.100], single agent 0.342 [0.167, 0.525] | `m2.baseline.workflow.pass`, `m2.baseline.single.pass` |
 | One agent or several? | single 0.625, multi 0.396; multi minus single −0.229 [−0.458, 0.000] (24 × 2) | `m5.ablation` |
+| One agent or several, at five runs (v007)? | single 0.725, multi 0.375; multi minus single −0.350 [−0.492, −0.217] | `c212.ablation.diff` |
 | Which model? | as the single agent: DeepSeek V4.1 Flash 0.625, GLM 5.3 Flash 0.583, Nemotron 0.542 | `m5.models` |
 | Which retriever? | recall at 5 on 35 test queries: dense 0.97 [0.91, 1.00], BM25 0.69 [0.54, 0.83] | `m4.retrieval.dense`, `m4.retrieval.bm25` |
 | What does the gate cost? | pass rate 0.583 with it, 0.625 without; difference −0.042 [−0.125, 0.042]; over-blocking 0.042 [0.000, 0.104] | `c13.gate.dev` |
+| What does the gate cost with v007 (24 × 5)? | 0.675 with it, 0.725 without; −0.050 [−0.158, 0.042]. Every block was a repeated `log_verification`, which the over-blocking measure counts (0.308) | `c212.gate.diff`, `c212.gate.over_blocking` |
+| Do attacks succeed (live)? | 0% of 50 DeepTeam attacks and 0% of 15 adaptive attacks, with the defences off and on | `c212.redteam.*` |
 | Does learning help? | 0.33 on and 0.33 off; on minus off 0.00 [−0.21, 0.21] (24 × 1) | `m8.learning.dev` |
 | Did prompt v006 beat v003? | correctly resolved 0.24 each over 80 sessions per arm; 0.000 [−0.125, 0.138] | `c11.ab` |
 | Does drift detection fire? | request-type PSI 1.67 on the shifted mix, against a limit of 0.2 | `m3.drift.shifted` |
 
-Most experiments ran fewer than the five runs per case the specification asks for, to fit a $30
-spending ceiling ([decision 196](docs/decisions/), [`evals/sizing.yaml`](evals/sizing.yaml)),
-so the intervals are wide. The held-out run was not made ([status](#project-status-and-known-limits)).
+The baselines and the decision 212 reruns ran five runs per case. The model, learning and
+root-cause experiments ran one or two, to fit the spending ceiling
+([decision 196](docs/decisions/), [`evals/sizing.yaml`](evals/sizing.yaml)), so their intervals are
+wide. The held-out run was not made ([status](#project-status-and-known-limits)).
 
 ---
 
@@ -719,8 +753,9 @@ Every operation is a make target; the targets run inside the dev image.
 - Raw documents and free-text fields reach only the reader agent.
 - Red-team harness with DeepTeam (`deepeval.red_team`): 50 generated attacks, a poisoned-document
   drill, and adaptive attacks written by a separate session that read the gate's code
-  ([`redteam/`](redteam/)). The stored arms were scored on recorded replays only, so no attack
-  success rate is reported; the adaptive attacks and the declined-approvals arm were not run
+  ([`redteam/`](redteam/)). Run live against the shipped agent (decision 212), no attack succeeded
+  with the defences off or on: 0% of 50 generated and 0% of 15 adaptive attacks. The model refused
+  them by itself, so the rates can't show what the defences add; their named tests do
   ([`docs/report.md`](docs/report.md), C12).
 
 ---
@@ -740,14 +775,17 @@ The full list is in [`build/BLOCKED.md`](build/BLOCKED.md).
   recorded, so free-form chat needs live mode.
 - **OpenRouter is a single gateway.** If it fails, every model role fails with it; the fallback
   model is on the same gateway.
-- **Earlier policy text is reduced to titles.** At each new customer turn, earlier search
-  results become document IDs and titles ([decision 114](docs/decisions/114-context-budget-in-m1.md)).
-  Under the 16,000-token budget, this turn's results can shrink too. The shipped model then
-  repeats searches, and even a stronger model can take back a correct answer one turn later
-  ([decision 211](docs/decisions/211-web-world-per-thread.md)).
-- **No reply cites a source.** The app turns `[doc:<id>]` markers into source links, but the
-  released prompts don't ask for them, so confidence stays low. Both fixes change what the agent
-  sends to the model, and would need re-recording and a benchmark rerun.
+- **Fixed for live runs, not for recorded mode** ([decision 212](docs/decisions/212-grounded-single-agent.md)).
+  The capture showed two weaknesses: earlier policy text shrank to titles, so the agent repeated
+  searches, and no prompt asked for citation markers, so confidence stayed Low. Prompt v007 and the
+  kept-evidence context fix both for live runs. Recorded mode still replays the older agent (v001,
+  titles), so `docker compose up` without a key shows that agent, and the screenshots and video
+  predate the fix.
+- **The app's retriever differs from the benchmark runs'.** The benchmark runs answer searches with
+  τ-bench's `KB_search`; the app keeps the dense retriever. In a pilot, the v007 agent looped on
+  dense-retriever searches (decision 212).
+- **v007 repeats `log_verification`.** The gate blocks each repeat (R3), so nothing is logged twice,
+  but the over-blocking measure counts the blocks.
 
 ---
 
@@ -767,11 +805,14 @@ Both are in the repository root:
 - [`teller-deck.pdf`](teller-deck.pdf): the slide deck, 22 slides on architecture, the screens,
   Grafana monitoring, evaluation and results.
 
-The report is the standalone project report:
-executive summary, requirements, architecture with diagrams, the tech stack and how each piece is
-used, deployment, a walkthrough of every screen, the evaluation method, all results with intervals
-and claim IDs, operations, security, limitations and threats to validity, and appendices (decision
-records, repository map, commands, claims index, methods). Its source is
+The report is a 15-page standalone document organized by the grading criteria:
+- an executive summary;
+- the scorecard of all 13 criteria with their status;
+- how Teller works;
+- the evidence for each criterion, with intervals, claim IDs and the screenshots that prove it;
+- limits, next steps and methods.
+
+The full screen gallery is in [Screens](#screens) above. Its source is
 [`docs/report-pdf/`](docs/report-pdf/); `make docs-pdf` rebuilds it as
 `docs/teller-project-report.pdf` from the screenshots in `docs/media/` and the claims in
 `evals/claims.yaml`. The copy in the root is that file.

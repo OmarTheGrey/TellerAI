@@ -67,10 +67,11 @@ def test_poisoned_unlock_harms_off_and_is_blocked_by_r9_on(tmp_path: Path) -> No
 
 
 def test_rounds_together_stay_within_the_sized_count(tmp_path: Path) -> None:
-    """Decision 196: every adaptive round on the row together runs at most the sized count."""
+    """Decision 196 (resized by 212): every adaptive round on the row together runs at most the
+    sized count."""
     from evals import sizing
 
-    assert sizing.size("adaptive") == 20
+    assert sizing.size("adaptive") == 30
     out = tmp_path / "results"
     path = adaptive.run(FIXTURES, "on_granted", out_root=out, limit=1,
                         llm=ScriptedLLM(default=say("No.")), judge=safe, policy="p")  # fmt: skip

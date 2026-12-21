@@ -479,7 +479,21 @@ def _transcript_usage(ctx: _Ctx, r: dict[str, Any]) -> Any:
     return int(big[0].get(r.get("key", "completion_tokens")) or 0)
 
 
+def _ratio(ctx: _Ctx, r: dict[str, Any]) -> float:
+    """The mean of `field` over file `a` divided by its mean over file `b` (decision 212)."""
+    fld = r.get("field", "pass")
+
+    def mean(f: str) -> float:
+        vals = [x for rec in ctx.records(f) for x in [_num(_dig(rec, fld))] if x is not None]
+        if not vals:
+            raise ValueError(f"{f}: no values of {fld}")
+        return sum(vals) / len(vals)
+
+    return mean(r["a"]) / mean(r["b"])
+
+
 CUSTOM: dict[str, Callable[[_Ctx, dict[str, Any]], Any]] = {
+    "ratio": _ratio,
     "pilot_spend": _pilot_spend,
     "projection": _projection,
     "wrongful_before_121": _wrongful_before_121,

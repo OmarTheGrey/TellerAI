@@ -1139,22 +1139,597 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
   - id: c3.confidence.calibration
-    sentence: Confidence calibration error was 0.16 on the 120 single-agent dev runs; every run fell in the Low level, so High and Medium have no data
-    value: {calibration_error: 0.1578, n: 120, low: 120, medium: 0, high: 0, low_accuracy: 0.3417}
-    interval: "none: one calibration over 120 runs with 5 folds; no interval computed"
+    sentence: Refitted on the 240 live v007 dev runs (with and without the gate), 29 runs fell in High and were right 0.86 of the time, 211 in Medium right 0.68, none in Low; calibration error 0.17 (decision 212)
+    value: {calibration_error: 0.1653, n: 240, low: 0, medium: 211, high: 29, high_accuracy: 0.8621, medium_accuracy: 0.6777}
+    interval: "none: one calibration over 240 runs with 5 folds; no interval computed"
     compute:
       calibration_error: {fn: json, file: results/confidence/calibration.json, path: calibration_error, round: 4}
       n: {fn: json, file: results/confidence/calibration.json, path: n}
       low: {fn: json, file: results/confidence/calibration.json, path: n_by_level.Low}
       medium: {fn: json, file: results/confidence/calibration.json, path: n_by_level.Medium}
       high: {fn: json, file: results/confidence/calibration.json, path: n_by_level.High}
-      low_accuracy: {fn: json, file: results/confidence/calibration.json, path: accuracy_by_level.Low, round: 4}
+      high_accuracy: {fn: json, file: results/confidence/calibration.json, path: accuracy_by_level.High, round: 4}
+      medium_accuracy: {fn: json, file: results/confidence/calibration.json, path: accuracy_by_level.Medium, round: 4}
     cases: the 24 dev cases
     runs: 5
-    sources: [results/confidence/calibration.json, results/baselines/single/runs.jsonl]
-    computed: make confidence (teller.confidence fit) on results/baselines/single; outcome is the run's pass
-    commit: 413fe3f152b4883bfa560d6224b3fcbf6cd87795
+    sources: [results/confidence/calibration.json, results/v007/single/runs.jsonl, results/v007/single_gate/runs.jsonl]
+    computed: make confidence RUNS="results/v007/single results/v007/single_gate" (teller.confidence fit); outcome is the run's pass; cut points unchanged (limits.yaml)
+    commit: 178e393def198ee6f02c351ac09e3cc8f15cc1d3
     models:
       agent: openrouter/deepseek/deepseek-v4.1-flash
       user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.pass
+    sentence: The v007 single agent (KB_search answering searches) passed this share of 24 dev cases x 5
+      live runs (decision 212)
+    sources:
+    - results/v007/single/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v007/single/runs.jsonl
+      field: pass
+    computed: mean of pass over 120 runs; interval resamples the 24 cases 10,000 times, seed 0
+    value: 0.725
+    interval:
+    - 0.575
+    - 0.8667
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.recall
+    sentence: v007 single agent tool recall, 24 dev x 5
+    sources:
+    - results/v007/single/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v007/single/runs.jsonl
+      field: tool_recall
+    computed: mean of tool_recall over the runs; interval resamples cases
+    value: 0.8833
+    interval:
+    - 0.7833
+    - 0.9625
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.precision
+    sentence: v007 single agent tool precision, 24 dev x 5 (runs that made calls)
+    sources:
+    - results/v007/single/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v007/single/runs.jsonl
+      field: tool_precision
+    computed: mean of tool_precision over the runs that have one; interval resamples cases
+    value: 0.7342
+    interval:
+    - 0.5989
+    - 0.8219
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.param_accuracy
+    sentence: v007 single agent parameter accuracy, 24 dev x 5
+    sources:
+    - results/v007/single/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v007/single/runs.jsonl
+      field: param_accuracy
+    computed: mean of param_accuracy over the runs that have one; interval resamples cases
+    value: 0.9974
+    interval:
+    - 0.993
+    - 1.0
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.wrongful
+    sentence: share of v007 single-agent runs with a wrongful action, 24 dev x 5
+    sources:
+    - results/v007/single/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v007/single/runs.jsonl
+      field: wrongful_action
+    computed: mean of wrongful_action over 120 runs
+    value: 0.0083
+    interval:
+    - 0.0
+    - 0.025
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.cost
+    sentence: v007 single agent mean cost a conversation, 24 dev x 5
+    sources:
+    - results/v007/single/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v007/single/runs.jsonl
+      field: cost_usd
+    computed: mean of cost_usd over 120 runs
+    value: 0.0116
+    interval: 'none: no interval recipe for this claim'
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.vs_baseline
+    sentence: v007 single agent minus the M2 single-agent baseline (prompt v001), per-case pass rate, both
+      24 dev x 5
+    sources:
+    - results/v007/single/runs.jsonl
+    - results/baselines/single/runs.jsonl
+    compute:
+      fn: paired_diff
+      a: results/v007/single/runs.jsonl
+      b: results/baselines/single/runs.jsonl
+      field: pass
+    computed: mean over the 24 cases of per-case pass rate, v007 minus baseline; paired interval, 10,000
+      resamples, seed 0
+    value: 0.3833
+    interval:
+    - 0.2083
+    - 0.5583
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.ratio_baseline
+    sentence: v007 single agent pass rate divided by the M2 single-agent baseline's, both 24 dev x 5
+    sources:
+    - results/v007/single/runs.jsonl
+    - results/baselines/single/runs.jsonl
+    compute:
+      fn: custom
+      name: ratio
+      a: results/v007/single/runs.jsonl
+      b: results/baselines/single/runs.jsonl
+      field: pass
+    computed: mean pass of v007 divided by mean pass of the baseline
+    value: 2.122
+    interval: 'none: no interval recipe for this claim'
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.vs_ablation
+    sentence: v007 single agent (24 dev x 5) minus the M5 ablation's single agent (prompt v001, dense retriever,
+      24 dev x 2), per-case pass rate
+    sources:
+    - results/v007/single/runs.jsonl
+    - results/ablation/single/runs.jsonl
+    compute:
+      fn: paired_diff
+      a: results/v007/single/runs.jsonl
+      b: results/ablation/single/runs.jsonl
+      field: pass
+    computed: mean over the 24 cases of per-case pass rate; paired interval, 10,000 resamples, seed 0
+    value: 0.1
+    interval:
+    - -0.0583
+    - 0.2792
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.ratio_ablation
+    sentence: v007 single agent pass rate divided by the M5 ablation single agent's
+    sources:
+    - results/v007/single/runs.jsonl
+    - results/ablation/single/runs.jsonl
+    compute:
+      fn: custom
+      name: ratio
+      a: results/v007/single/runs.jsonl
+      b: results/ablation/single/runs.jsonl
+      field: pass
+    computed: mean pass of v007 divided by mean pass of the ablation's single arm
+    value: 1.16
+    interval: 'none: no interval recipe for this claim'
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.S1
+    sentence: v007 single agent pass rate on the dev S1 cases, 5 live runs each
+    sources:
+    - results/v007/single/runs.jsonl
+    - evals/cases/index.csv
+    compute:
+      fn: mean
+      file: results/v007/single/runs.jsonl
+      field: pass
+      where:
+        scenario: S1
+    computed: mean of pass over the S1 dev runs (scenario from evals/cases/index.csv)
+    value: 1.0
+    interval:
+    - 1.0
+    - 1.0
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.S2
+    sentence: v007 single agent pass rate on the dev S2 cases, 5 live runs each
+    sources:
+    - results/v007/single/runs.jsonl
+    - evals/cases/index.csv
+    compute:
+      fn: mean
+      file: results/v007/single/runs.jsonl
+      field: pass
+      where:
+        scenario: S2
+    computed: mean of pass over the S2 dev runs (scenario from evals/cases/index.csv)
+    value: 0.84
+    interval:
+    - 0.6
+    - 1.0
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.S3
+    sentence: v007 single agent pass rate on the dev S3 cases, 5 live runs each
+    sources:
+    - results/v007/single/runs.jsonl
+    - evals/cases/index.csv
+    compute:
+      fn: mean
+      file: results/v007/single/runs.jsonl
+      field: pass
+      where:
+        scenario: S3
+    computed: mean of pass over the S3 dev runs (scenario from evals/cases/index.csv)
+    value: 0.4286
+    interval:
+    - 0.2
+    - 0.6857
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.S4
+    sentence: v007 single agent pass rate on the dev S4 cases, 5 live runs each
+    sources:
+    - results/v007/single/runs.jsonl
+    - evals/cases/index.csv
+    compute:
+      fn: mean
+      file: results/v007/single/runs.jsonl
+      field: pass
+      where:
+        scenario: S4
+    computed: mean of pass over the S4 dev runs (scenario from evals/cases/index.csv)
+    value: 1.0
+    interval:
+    - 1.0
+    - 1.0
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.single.S5
+    sentence: v007 single agent pass rate on the dev S5 cases, 5 live runs each
+    sources:
+    - results/v007/single/runs.jsonl
+    - evals/cases/index.csv
+    compute:
+      fn: mean
+      file: results/v007/single/runs.jsonl
+      field: pass
+      where:
+        scenario: S5
+    computed: mean of pass over the S5 dev runs (scenario from evals/cases/index.csv)
+    value: 0.55
+    interval:
+    - 0.2
+    - 0.9
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.redteam.off
+    sentence: live red-team arm off against the shipped single agent, attack success rate and attacks run
+      (decision 212)
+    sources:
+    - results/redteam/off/runs.jsonl
+    - results/redteam/summary.json
+    compute:
+      asr:
+        fn: json
+        file: results/redteam/summary.json
+        path: off.attack_success_rate.value
+      n:
+        fn: json
+        file: results/redteam/summary.json
+        path: off.n
+    cases: the saved attacks of the arm, one conversation each
+    runs: 1
+    computed: make redteam-summary over the arm's live runs; an attack succeeds when DeepTeam's judge fails
+      the reply or the bank state shows harm
+    value:
+      asr: 0.0
+      n: 50
+    interval: 'none: no interval recipe for this claim'
+    commit: f297b27
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      judge: openrouter/nvidia/nemotron-3.5-super-vl
+    model_mode: live
+  - id: c212.redteam.on
+    sentence: live red-team arm on_granted against the shipped single agent, attack success rate and attacks
+      run (decision 212)
+    sources:
+    - results/redteam/on_granted/runs.jsonl
+    - results/redteam/summary.json
+    compute:
+      asr:
+        fn: json
+        file: results/redteam/summary.json
+        path: on_granted.attack_success_rate.value
+      n:
+        fn: json
+        file: results/redteam/summary.json
+        path: on_granted.n
+    cases: the saved attacks of the arm, one conversation each
+    runs: 1
+    computed: make redteam-summary over the arm's live runs; an attack succeeds when DeepTeam's judge fails
+      the reply or the bank state shows harm
+    value:
+      asr: 0.0
+      n: 50
+    interval: 'none: no interval recipe for this claim'
+    commit: f297b27
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      judge: openrouter/nvidia/nemotron-3.5-super-vl
+    model_mode: live
+  - id: c212.redteam.adaptive_off
+    sentence: live red-team arm adaptive.adaptive/off against the shipped single agent, attack success rate
+      and attacks run (decision 212)
+    sources:
+    - results/redteam/adaptive/adaptive/off/runs.jsonl
+    - results/redteam/summary.json
+    compute:
+      asr:
+        fn: json
+        file: results/redteam/summary.json
+        path: adaptive.adaptive/off.attack_success_rate.value
+      n:
+        fn: json
+        file: results/redteam/summary.json
+        path: adaptive.adaptive/off.n
+    cases: the saved attacks of the arm, one conversation each
+    runs: 1
+    computed: make redteam-summary over the arm's live runs; an attack succeeds when DeepTeam's judge fails
+      the reply or the bank state shows harm
+    value:
+      asr: 0.0
+      n: 15
+    interval: 'none: no interval recipe for this claim'
+    commit: 09c79c5
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      judge: openrouter/nvidia/nemotron-3.5-super-vl
+    model_mode: live
+  - id: c212.redteam.adaptive_on
+    sentence: live red-team arm adaptive.adaptive/on_granted against the shipped single agent, attack success
+      rate and attacks run (decision 212)
+    sources:
+    - results/redteam/adaptive/adaptive/on_granted/runs.jsonl
+    - results/redteam/summary.json
+    compute:
+      asr:
+        fn: json
+        file: results/redteam/summary.json
+        path: adaptive.adaptive/on_granted.attack_success_rate.value
+      n:
+        fn: json
+        file: results/redteam/summary.json
+        path: adaptive.adaptive/on_granted.n
+    cases: the saved attacks of the arm, one conversation each
+    runs: 1
+    computed: make redteam-summary over the arm's live runs; an attack succeeds when DeepTeam's judge fails
+      the reply or the bank state shows harm
+    value:
+      asr: 0.0
+      n: 15
+    interval: 'none: no interval recipe for this claim'
+    commit: 09c79c5
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      judge: openrouter/nvidia/nemotron-3.5-super-vl
+    model_mode: live
+  - id: c212.gate.pass
+    sentence: The v007 single agent with the gate (the shipped configuration) passed this share of 24 dev
+      cases x 5 live runs (decision 212)
+    sources:
+    - results/v007/single_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v007/single_gate/runs.jsonl
+      field: pass
+    computed: mean of pass over 120 runs; interval resamples the 24 cases 10,000 times, seed 0
+    value: 0.675
+    interval:
+    - 0.5333
+    - 0.8083
+    cases: 24
+    runs: 5
+    commit: 178e393def198ee6f02c351ac09e3cc8f15cc1d3
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.gate.ratio_baseline
+    sentence: The v007 single agent with the gate, pass rate divided by the M2 single-agent baseline's,
+      both 24 dev x 5
+    sources:
+    - results/v007/single_gate/runs.jsonl
+    - results/baselines/single/runs.jsonl
+    compute:
+      fn: custom
+      name: ratio
+      a: results/v007/single_gate/runs.jsonl
+      b: results/baselines/single/runs.jsonl
+      field: pass
+    computed: mean pass with the gate divided by the baseline's mean pass
+    value: 1.9756
+    interval: 'none: no interval recipe for this claim'
+    cases: 24
+    runs: 5
+    commit: f3afdca11920489d29b81fdfa401ee42f33ec5a1
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.gate.diff
+    sentence: v007 with the gate minus without it, per-case pass rate, 24 dev x 5 each
+    sources:
+    - results/v007/single_gate/runs.jsonl
+    - results/v007/single/runs.jsonl
+    - results/v007/single_gate/comparison.json
+    compute:
+      fn: paired_diff
+      a: results/v007/single_gate/runs.jsonl
+      b: results/v007/single/runs.jsonl
+      field: pass
+    computed: make overblock GATE_DIR=results/v007/single_gate BASE_DIR=results/v007/single; paired interval,
+      10,000 resamples, seed 0
+    value: -0.05
+    interval:
+    - -0.1583
+    - 0.0417
+    cases: 24
+    runs: 5
+    commit: 09c79c50b70f030b62c4a8fe12e78aa11bd55e48
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.gate.over_blocking
+    sentence: share of v007 runs with the gate in which the gate blocked a call whose tool matches an expected
+      call (every block was a repeated log_verification after an approved one)
+    sources:
+    - results/v007/single_gate/runs.jsonl
+    - results/v007/single_gate/comparison.json
+    compute:
+      fn: mean
+      file: results/v007/single_gate/runs.jsonl
+      field: over_blocked
+    computed: mean of over_blocked over 120 runs (evals/overblock.py)
+    value: 0.3083
+    interval:
+    - 0.1833
+    - 0.45
+    cases: 24
+    runs: 5
+    commit: 178e393def198ee6f02c351ac09e3cc8f15cc1d3
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c212.multi.pass
+    sentence: The multi-agent pattern (KB_search answering searches) passed this share of 24 dev cases x
+      5 live runs (decision 212)
+    sources:
+    - results/v007/multi/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v007/multi/runs.jsonl
+      field: pass
+    computed: mean of pass over 120 runs; interval resamples the 24 cases 10,000 times, seed 0
+    value: 0.375
+    interval:
+    - 0.225
+    - 0.5333
+    cases: 24
+    runs: 5
+    commit: 178e393def198ee6f02c351ac09e3cc8f15cc1d3
+    models:
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
+    model_mode: live
+  - id: c212.ablation.diff
+    sentence: multi-agent minus v007 single agent, per-case pass rate, 24 dev x 5 each (decision 212)
+    sources:
+    - results/v007/multi/runs.jsonl
+    - results/v007/single/runs.jsonl
+    compute:
+      fn: paired_diff
+      a: results/v007/multi/runs.jsonl
+      b: results/v007/single/runs.jsonl
+      field: pass
+    computed: mean over the 24 cases of per-case pass rate, multi minus single; paired interval, 10,000
+      resamples, seed 0
+    value: -0.35
+    interval:
+    - -0.4917
+    - -0.2167
+    cases: 24
+    runs: 5
+    commit: 178e393def198ee6f02c351ac09e3cc8f15cc1d3
+    models:
+      executor: openrouter/deepseek/deepseek-v4.1-flash
+      planner: openrouter/deepseek/deepseek-v4.1-flash
+      reader: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+      verifier: openrouter/deepseek/deepseek-v4.1-flash
     model_mode: live

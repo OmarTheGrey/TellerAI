@@ -21,7 +21,7 @@ OWNER = {
     "fuzz_live": 0,
     "redteam": 100,
     "redteam_declined": 25,
-    "adaptive": 20,
+    "adaptive": 30,  # decision 212: the same 15 attacks with defences on and off
     "redteam_generate": 300,
     "rca": 50,  # decision 197: 20 reruns
     "gepa": 40,

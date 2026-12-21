@@ -148,6 +148,16 @@ def test_fill_turns_pending_claims_into_claims_once_results_exist(tmp_path: Path
     assert left["pending"] == []
 
 
+def test_ratio_of_means(tmp_path: Path) -> None:
+    root = make_repo(tmp_path)
+    write_runs(root / "results/x/a/runs.jsonl", {"h1": [True], "h2": [True], "h3": [True]})
+    write_runs(root / "results/x/b/runs.jsonl", {"h1": [True], "h2": [False], "h3": [False]})
+    ctx = claims._Ctx(root)
+    recipe = {"fn": "custom", "name": "ratio", "a": "results/x/a/runs.jsonl",
+              "b": "results/x/b/runs.jsonl", "field": "pass"}  # fmt: skip
+    assert claims._eval(ctx, recipe) == pytest.approx(3.0)
+
+
 def test_pending_claims_name_the_final_arms() -> None:
     data = yaml.safe_load((ROOT / "evals/claims_pending.yaml").read_text(encoding="utf-8"))
     ids = {p["id"] for p in data["pending"]}
