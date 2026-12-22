@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from teller.core.session import Session
@@ -112,3 +113,18 @@ def test_failure_counters_start_at_zero(otel: Any) -> None:
         ("search_policy", "upstream"): 0,
         ("search_policy", "malformed"): 0,
     }
+
+
+def test_the_app_labels_its_metrics_with_the_version_it_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from teller.config import Settings
+    from teller.hosts import api_main
+
+    monkeypatch.setattr(setup, "_BASE", dict(setup._BASE))
+    monkeypatch.setattr(setup, "_init", lambda endpoint: None)
+    monkeypatch.setattr("teller.hosts.web.create_app", lambda: FastAPI())
+    monkeypatch.setattr("teller.recorded.app.create_app", lambda sets: FastAPI())
+    api_main.build()
+    assert setup.common()["release"] == Settings().single_agent()["prompt_version"]
+    assert setup.common()["defenses"] == "on"

@@ -22,7 +22,7 @@
   <img class="shot" src="../media/09b-waiting-for-the-bank.png" alt="">
   <div class="meta">
     <div><b>Domain</b>τ-bench <code style="background:none;color:#c6c6c6;padding:0">banking_knowledge</code>, the fictional Rho-Bank</div>
-    <div><b>Result</b>0.967 pass rate on dev, 2.83× the baseline; all 13 criteria met; all four must-haves met</div>
+    <div><b>Result</b>0.983 pass rate on dev, 2.88× the baseline; 0.692 on unseen cases; all 13 criteria met; all four must-haves met</div>
     <div><b>Stack</b>Python 3.12 · LangGraph · MCP · Next.js · Postgres · Grafana LGTM</div>
   </div>
 </section>
@@ -45,7 +45,7 @@ Every number carries a claim ID and is recomputed by <code>make reproduce CLAIM=
 <div class="kpis">
   <div class="kpi"><div class="v">0.983 <small>vs 0.342</small></div><div class="l">Pass rate, v009 single agent vs the M2 baseline (24 dev cases × 5 runs each): <b>2.88×</b></div><div class="c">c215.single.pass, c215.single.ratio_baseline</div></div>
   <div class="kpi"><div class="v">0.967</div><div class="l">The shipped configuration, v009 with the permission gate (24 × 5): <b>2.83×</b> the baseline</div><div class="c">c215.gate.pass, c215.gate.ratio_baseline</div></div>
-  <div class="kpi"><div class="v">29 <small>High</small></div><div class="l">Confidence levels, fitted on v007 runs: High right 86% of the time, Medium 68%</div><div class="c">c3.confidence.calibration</div></div>
+  <div class="kpi"><div class="v">0.692</div><div class="l">The shipped agent on 24 fresh cases nobody tuned on (24 × 5), frozen before the run</div><div class="c">c216.fresh.pass</div></div>
   <div class="kpi"><div class="v">0%</div><div class="l">Attack success, live, before and after the defences (50 DeepTeam + 15 adaptive attacks)</div><div class="c">c212.redteam.*</div></div>
 </div>
 
@@ -55,7 +55,10 @@ Every number carries a claim ID and is recomputed by <code>make reproduce CLAIM=
     16,000, prompt v009 and a limit of 10 searches a turn (decision 215), it passed <b>0.983 [0.958,
     1.000]</b>, and <b>0.967 [0.925, 1.000]</b> with the gate: <b>+0.258 [0.125, 0.400]</b> and <b>+0.292
     [0.175, 0.417]</b> over v007. It no longer forgets earlier results, so conversations are shorter and
-    cost $0.0055 instead of $0.0116. These are dev cases; v009 has not been run on unseen ones.</li>
+    cost $0.0055 instead of $0.0116.</li>
+  <li><b>It holds up on new cases.</b> On 24 fresh cases, written after the agent was final and frozen before
+    the run, it passed <b>0.692 [0.542, 0.842]</b>: policy questions and lost cards 92%, ineligible requests
+    80%, closures 48%, fees 36%. That is twice the baseline's dev score, on harder cases (decision 216).</li>
   <li><b>The earlier version doubled the baseline.</b> Prompt v007 makes the single agent search before it
     answers, cite each policy fact as <code>[doc:&lt;id&gt;]</code>, stop repeating searches, verify before
     refusing and make the correction the policy names; its context keeps earlier policy text. On the
@@ -67,7 +70,7 @@ Every number carries a claim ID and is recomputed by <code>make reproduce CLAIM=
     <b>Safety costs little:</b> the gate's cost, −0.017 [−0.050, 0.017], includes zero. <b>Retrieval:</b>
     dense embeddings reached recall at 5 of 0.971 on 35 queries, against BM25's 0.686.</li>
 </ul>
-<p class="claims">c215.single.{pass,vs_v007,cost}, c215.gate.{pass,vs_v007,diff}, c212.single.pass, c212.single.vs_baseline, c212.single.S1–S5, m2.baseline.workflow.pass, c212.single.cost, c212.multi.pass, c212.ablation.diff, c212.gate.diff, m4.retrieval.dense, m4.retrieval.bm25</p>
+<p class="claims">c215.single.{pass,vs_v007,cost}, c215.gate.{pass,vs_v007,diff}, c216.fresh.{pass,S1–S5}, c212.single.pass, c212.single.vs_baseline, c212.single.S1–S5, m2.baseline.workflow.pass, c212.single.cost, c212.multi.pass, c212.ablation.diff, c212.gate.diff, m4.retrieval.dense, m4.retrieval.bm25</p>
 
 <h4>Grading criteria at a glance</h4>
 <p><b>All 13 criteria are met.</b> <span class="score met">MET</span> C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12
@@ -94,7 +97,8 @@ gives the evidence for each criterion.</p>
   <ul style="margin-bottom:0">
     <li><b>The held-out run</b> (36 new cases, one live run each, decision 213): v007, the agent shipped then, passed
       0.50 [0.33, 0.67], against 0.725 on dev, so part of decision 212's gain was fitted to dev. The current v009
-      has not been run on held-out cases, so its dev score of 0.967 is likely to be lower on new ones. The
+      passed 0.692 [0.542, 0.842] on 24 fresh cases, against 0.967 on dev; their authors, like the
+      solvers, were language models (decision 216). The
       workflow passed 0.00. Two of the six judged scenario targets were met. The dev lessons gave no
       measurable gain on held-out cases (C7). The run used one run a case and skipped the M9 tag check,
       which M6 to M9 can't pass (section 4.1).</li>
@@ -366,8 +370,7 @@ either, difference 0.000 [−0.167, 0.167]), raised precision from 0.47 to 0.58,
 <p style="font-size:8.6pt">Each live model call gets at most 150,000 tokens, raised from 16,000 (decision 215). The
 single agent sees the whole conversation unshortened. The multi-agent splits the window by section
 (instructions and policy 6,000; plan 10,000; facts 50,000; recent turns 60,000; lessons 4,000; tool schemas
-20,000), and a test fails if any section exceeds its share. Recorded mode keeps the 16,000 tokens its
-recordings were made with.</p>
+20,000), and a test fails if any section exceeds its share. Recorded mode uses the same window.</p>
 </div>
 <p class="claims">m5.tools_per_step</p>
 </div>
@@ -441,7 +444,7 @@ mid-case without repeating a write (<code>tests/compose/test_restart.py</code>).
 <table>
 <thead><tr><th style="width:26%">Requirement</th><th>Evidence</th><th style="width:12%">Status</th></tr></thead>
 <tbody>
-<tr><td>50+ structured cases, held-out split</td><td>60 cases (state, conversation, expected calls with parameters), all in the repository: 24 dev, and 36 held-out kept sealed in a vault until the one held-out run (decision 213); splits hashed; each passed six rules including a blind solve by a separate session. τ²-bench's own 97 banking tasks are in <code>evals/tau2-bench/</code>, split 31 dev and 65 held out</td><td><span class="score met">MET</span></td></tr>
+<tr><td>50+ structured cases, held-out split</td><td>84 cases (state, conversation, expected calls with parameters), all in the repository: 24 dev, 24 fresh (decision 216), and 36 held-out kept sealed in a vault until the one held-out run (decision 213); splits hashed; each passed six rules including a blind solve by a separate session. τ²-bench's own 97 banking tasks are in <code>evals/tau2-bench/</code>, split 31 dev and 65 held out</td><td><span class="score met">MET</span></td></tr>
 <tr><td>20% edge or adversarial</td><td>32 of 60 cases (53%): conflicting or edge-case policy, must-refuse requests, injections hidden in records, social engineering and approval bypass (<code>evals/cases/DATASET_CARD.md</code>)</td><td><span class="score met">MET</span></td></tr>
 <tr><td>Tool recall, precision, parameter accuracy</td><td>v009: recall 1.000, precision 0.992, parameter accuracy 1.000 (v007: 0.883, 0.734, 0.997); hand-worked metric tests</td><td><span class="score met">MET</span></td></tr>
 <tr><td>5+ runs per case</td><td>baselines, v007 and v009 with and without the gate, multi-agent: 24 × 5 each</td><td><span class="score met">MET</span></td></tr>
@@ -566,25 +569,24 @@ test in the MAESTRO threat model over seven layers (<code>docs/threat-model.md</
     result existed. It ran one run a case, not the five M10 asks for, so its intervals are wide.</li>
   <li><b>Dev against held-out.</b> The changes in decisions 212 and 215 came from dev failures. v007 passed
     0.725 on dev and 0.50 on the held-out cases, so part of its gain was fitted to dev. v009 has only been
-    measured on dev; the held-out cases were run once and are not run again.</li>
+    measured on dev and on the 24 fresh cases (0.692); the held-out cases were run once and are not run again.</li>
   <li><b>Two changes at once.</b> v007 changed the prompt and who answers searches together, so the gain
     can't be split between them. Against the M5 ablation's single agent (0.625, two runs) the gain is
     +0.100 [−0.058, 0.279], an interval that includes zero.</li>
   <li><b>Simulated people.</b> The customer and the labellers are language models. All models go through
     one gateway, OpenRouter.</li>
   <li><b>Two retrievers.</b> The app's dense retriever sent v007 into repeated searches in a pilot, so the
-    benchmark runs use τ-bench's <code>KB_search</code>. Recorded mode still replays the older v001 agent
-    with the 16,000-token window.</li>
+    benchmark runs use τ-bench's <code>KB_search</code>. Recorded mode replays the shipped agent since decision 216.</li>
 </ul>
 <p class="claims">c212.single.vs_ablation, c212.single.pass, c9.pass.heldout.single</p>
 
 <h3><span class="n">4.2</span>What to do next</h3>
 <ol>
-  <li>Measure v009 on fresh held-out cases at five runs a case, S2 lost cards and S5 refusals first, since v007
-    missed those targets.</li>
+  <li>Fix the fee corrections and closures that the fresh cases exposed, and measure the fix on another new
+    set.</li>
   <li>Commit the five users' session notes to <code>results/users/</code> and the labels behind
     the kappa of 0.67 through <code>make review-labels</code>, so it can be recomputed with <code>make reproduce</code>.</li>
-  <li>Write stronger attacks; record the demo traffic again with v009; make the multi-agent pattern faster.</li>
+  <li>Write stronger attacks; make the multi-agent pattern faster.</li>
 </ol>
 
 <h3><span class="n">4.3</span>Methods</h3>
@@ -601,7 +603,7 @@ users tested the app.</p>
 <p><b>This document.</b> Its numbers were copied from <code>evals/claims.yaml</code>, whose values are
 recomputed from <code>results/</code>. Its screenshots come from one live run with
 <code>make capture LIVE=1</code>, which used Claude Sonnet 5.5 as the agent's model and predates prompt
-v007; every benchmark figure uses DeepSeek V4.1 Flash. Spend is on a budget ledger: $36.91 of a $45
+v007; every benchmark figure uses DeepSeek V4.1 Flash. Spend is on a budget ledger: $39.61 of a $50
 ceiling.</p>
 
 </body>

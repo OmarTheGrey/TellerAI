@@ -232,6 +232,9 @@ capture: dev-image ; GREP="$(GREP)" LIVE="$(LIVE)" bash scripts/capture.sh
 # The project report as a PDF (docs/report-pdf/ -> docs/teller-project-report.pdf), from docs/media/.
 .PHONY: docs-pdf
 docs-pdf: dev-image ; $(DEV) uv run python scripts/report_pdf.py && $(DEV) sh -c 'cd web && node scripts/report-pdf.mjs'
+# The slide deck (docs/deck/ -> teller-deck.pdf); its numbers come from evals/claims.yaml.
+.PHONY: deck
+deck: dev-image ; $(DEV) uv run python -m scripts.deck && $(DEV) sh -c 'cd web && node scripts/deck-pdf.mjs'
 # make browse S=<session> DO='open <url>' | 'read' | 'click "<name>"' | 'type "<name>" "<text>"' |
 # 'wait <seconds>': one command in the named browser session (the browse service keeps it).
 .PHONY: browse browse-stop

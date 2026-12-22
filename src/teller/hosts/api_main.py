@@ -18,14 +18,17 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def build() -> Any:
+    from teller.config import Settings
     from teller.hosts.web import create_app
     from teller.recorded.app import create_app as recorded_app
     from teller.recorded.store import RecordingSet
     from teller.telemetry import spans
-    from teller.telemetry.setup import init_telemetry
+    from teller.telemetry.setup import init_telemetry, set_defaults
     from teller.tools.catalogue import load_catalogue
     from teller.tools.schemas import SEARCH_POLICY
 
+    # The dashboards' release and defenses labels: what this app really runs.
+    set_defaults(release=Settings().single_agent()["prompt_version"], defenses=True)
     init_telemetry(None)
     spans.declare_tools([*load_catalogue(), SEARCH_POLICY])
     app = create_app()

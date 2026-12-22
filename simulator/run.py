@@ -513,8 +513,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--row", default=ROW, help="the budget row a live run spends from")
     p.add_argument("--fault", default="", help="only the sessions with this fault (alert demos)")
     a = p.parse_args(argv)
-    from teller.telemetry.setup import init_telemetry
+    from teller.telemetry.setup import init_telemetry, set_defaults
 
+    set_defaults(release=PROFILE["prompt_version"])
     init_telemetry(None)
     specs = build_specs()
     if a.fault:

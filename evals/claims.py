@@ -189,11 +189,16 @@ class _Ctx:
         return node
 
     def case_labels(self) -> dict[str, dict[str, str]]:
-        """Scenario and category per case ID: dev case files, then the held-out index (IDs and
-        labels only; the held-out case files are never read here)."""
+        """Scenario and category per case ID: dev and fresh case files, then the held-out index
+        (IDs and labels only; the held-out case files are never read here)."""
         if self._labels is None:
             labels: dict[str, dict[str, str]] = {}
-            for p in sorted((self.root / "evals/cases/dev").glob("*.yaml")):
+            files = [
+                p
+                for folder in ("evals/cases/dev", "evals/fresh/cases")
+                for p in sorted((self.root / folder).glob("*.yaml"))
+            ]
+            for p in files:
                 d = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
                 cid = str(d.get("id") or p.stem)
                 lab = {

@@ -86,3 +86,13 @@ Kept by the session that builds Teller (`SPEC.md` A21). Every checkpoint, pick, 
 - **Results (dev, live):** single agent 0.983 and 0.967 with the gate (24 × 5 each); multi-agent 5 of 10 before its row ran out. Records in `results/v215/`, claims `c215.*`.
 - **Not done:** recorded mode (traffic, ci12, e2e) still replays v001 with 16,000 tokens. Recording the traffic set again costs more than the budget leaves outside its 15% reserve.
 - **Not changed:** no grader, expected call, split, case or threshold. The held-out cases were not opened or run.
+
+## Decision 216 (2026-12-22): fresh cases, demo rehearsal, recorded mode on v009 (owner's request: make it ready to submit)
+
+- **Budget:** the owner raised the ceiling to $50.
+- **Fresh set:** 24 cases by two author sessions, solved blind by two others, frozen in `540205b`, run once: 0.692.
+- **Demo checks:** all five pass on two examiner sets (`build/exam/`). The rehearsal found that the web app exported no tool, turn or escalation telemetry, that the policy search couldn't be broken, and that a Markdown document's header was ignored. All fixed with tests.
+- **Recorded mode:** traffic (320 sessions) and ci12 recorded again, live, with v009 and the 150,000-token window.
+- **Report:** the author's statements on users and kappa are stored as statements; Methods is generated again; the deck has a source (`docs/deck/`, `make deck`).
+- **Not done, by the owner's choice:** the screenshots and the video were not retaken.
+- **Not changed:** no grader, expected call, split, dev or held-out case, or threshold.

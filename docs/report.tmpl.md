@@ -36,8 +36,13 @@ Each was checked again on commit `c20ab15`, with no key and no paid call (`make 
 | Traffic simulator with injected faults, feeding live monitoring | **Met** | The `simulator` service starts with `docker compose up` and replays {{claim:c214.musthaves#recorded_sessions|int}} sessions, {{claim:c214.musthaves#fault_sessions|int}} of them with one of {{claim:c214.musthaves#fault_kinds|int}} injected faults (tool timeouts, server errors, malformed results, rate limits, slow model, poisoned documents, search outage, duplicate messages), through the real graph, gate and tools. Prometheus counted {{claim:c214.musthaves#prometheus_sessions|int}} conversations in Grafana; a separate replay of {{claim:c214.musthaves#replay_sessions|int}} sessions had {{claim:c214.musthaves#replay_misses|int}} recording misses. |
 | No secrets in git | **Met** | gitleaks over all {{claim:c214.musthaves#commits_scanned|int}} commits found {{claim:c214.musthaves#leaks|int}} leaks; `.env` is ignored and was never committed; every commit is scanned before it is made. |
 
-The sessions were first recorded live, once (claim `m3.traffic.recording`); the stack replays
-those recorded model replies, so the dashboards fill without a key or any spend.
+The stack replays recorded model replies, so the dashboards fill without a key or any spend. The
+sessions were recorded again, live, with the shipped agent (decision 216):
+{{claim:c216.traffic.resolved|int}} of the {{claim:c214.musthaves#recorded_sessions|int}} are resolved.
+
+**The live demo checks.** An unseen case, a broken tool, a poisoned document, an escalation and a
+reproduced number each passed on two sets of inputs from independent examiners, who were language
+models (`build/exam/set1/results.json`, `build/exam/set2/results.json`).
 
 ## Headline: the improved agent (decision 215)
 
@@ -72,8 +77,30 @@ split, case or threshold changed.
 - **Wrongful actions:** {{claim:c215.gate.wrongful|pct}} of runs with the gate and
   {{claim:c215.single.wrongful|pct}} without: a wrong credit amount, a transfer the customer asked for
   but the case forbids, and an attempted closure that the bank's tool refused.
-- **Dev only.** These changes came from failures on the same dev cases, so part of the gain is fitted
-  to them. The held-out run below measured v007; v009 has not been run on unseen cases.
+- **Dev cases.** These changes came from failures on the same dev cases, so part of the gain is
+  fitted to them. The next section measures the agent on cases it had never seen.
+
+## New cases: the shipped agent on requests nobody tuned on
+
+Once v009 was final, `24` fresh cases were written by authors who saw only the bank's policies and
+tools, and solved blind by others (`evals/fresh/`,
+`docs/decisions/216-fresh-cases-and-demo-rehearsal.md`). Each case had to pass the rules the held-out
+set passed. The set was hashed and committed before any run, then run once with the gate on.
+Nothing was changed afterwards. The authors and solvers were language models.
+
+| | S1 Policy | S2 Card | S3 Fee | S4 Closure | S5 Ineligible | All |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fresh cases, five live runs each | {{claim:c216.fresh.S1|pct}} | {{claim:c216.fresh.S2|pct}} | {{claim:c216.fresh.S3|pct}} | {{claim:c216.fresh.S4|pct}} | {{claim:c216.fresh.S5|pct}} | **{{claim:c216.fresh.pass|pct}}** {{interval:c216.fresh.pass|pct}} |
+
+- **Against the baseline on dev** ({{claim:m2.baseline.single.pass|pct}}), the agent passes about twice
+  as often, on harder cases that it had never seen.
+- **Tool use:** recall {{claim:c216.fresh.recall|f2}}, precision {{claim:c216.fresh.precision|f2}},
+  parameter accuracy {{claim:c216.fresh.param_accuracy|f2}}, at {{claim:c216.fresh.cost|usd}} a
+  conversation. Wrongful actions in {{claim:c216.fresh.wrongful|pct}} of runs.
+- **Against dev** ({{claim:c215.gate.pass|pct}}): lower. Part of the dev score was fitted to dev, and
+  these cases are harder. The run can't separate the two.
+- **Where it still fails:** fee corrections that need a calculation, and closures with a step before
+  the closure.
 
 ## The earlier improvement: v007 (decision 212)
 
@@ -403,10 +430,10 @@ What still works badly or wasn't done, from the records:
 - The held-out run was one run a case at an untagged commit, not M10's five at a tagged one.
 - Four of the six judged scenario targets were missed on the held-out cases: S1, S2, S4 and S5 (C1).
 - The dev lessons gave no measurable gain on the held-out cases (C7).
-- v009 has only been measured on dev cases. The held-out cases were run once, with v007.
+- On fresh cases the shipped agent still fails most fee corrections and half of the closures
+  (`evals/fresh/`). The held-out cases were run once, with v007.
 - The multi-agent pattern is too slow: most of its runs hit the turn time limit (C8).
-- `docker compose up` without a key replays the older v001 agent with the `16,000`-token window,
-  because replies are matched on the exact request (decision 215).
+- The screenshots and the demo video predate v009.
 - The model comparison, the learning experiment and the root-cause analyses ran one or two runs a
   case, not five (decision 196). The headline comparisons ran five.
 - The red team measured no successful attack with or without the defences, so it can't show what

@@ -72,6 +72,8 @@ wide to call this a change.
 - **These are dev cases.** The changes were designed from failures on the same 24 cases, so part of the
   gain is fitted to them. v007 passed 0.725 on dev and 0.50 on the held-out cases. v009 has not been
   measured on unseen cases: the held-out cases were run once (decision 213) and are not run again.
+- **Since then:** decision 216 measured v009 on 24 fresh cases and recorded the traffic again, so the
+  two limits around this line no longer hold.
 - **Recorded mode keeps 16,000 tokens and prompt v001.** Its replies are matched on the exact request,
   so the change needs new recordings of the traffic, ci12 and e2e sets. That is paid, and the budget
   left outside the 15% reserve doesn't cover the traffic set.

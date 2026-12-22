@@ -36,8 +36,13 @@ Each was checked again on commit `c20ab15`, with no key and no paid call (`make 
 | Traffic simulator with injected faults, feeding live monitoring | **Met** | The `simulator` service starts with `docker compose up` and replays 320<!--claim:c214.musthaves--> sessions, 80<!--claim:c214.musthaves--> of them with one of 8<!--claim:c214.musthaves--> injected faults (tool timeouts, server errors, malformed results, rate limits, slow model, poisoned documents, search outage, duplicate messages), through the real graph, gate and tools. Prometheus counted 320<!--claim:c214.musthaves--> conversations in Grafana; a separate replay of 20<!--claim:c214.musthaves--> sessions had 0<!--claim:c214.musthaves--> recording misses. |
 | No secrets in git | **Met** | gitleaks over all 236<!--claim:c214.musthaves--> commits found 0<!--claim:c214.musthaves--> leaks; `.env` is ignored and was never committed; every commit is scanned before it is made. |
 
-The sessions were first recorded live, once (claim `m3.traffic.recording`); the stack replays
-those recorded model replies, so the dashboards fill without a key or any spend.
+The stack replays recorded model replies, so the dashboards fill without a key or any spend. The
+sessions were recorded again, live, with the shipped agent (decision 216):
+277<!--claim:c216.traffic.resolved--> of the 320<!--claim:c214.musthaves--> are resolved.
+
+**The live demo checks.** An unseen case, a broken tool, a poisoned document, an escalation and a
+reproduced number each passed on two sets of inputs from independent examiners, who were language
+models (`build/exam/set1/results.json`, `build/exam/set2/results.json`).
 
 ## Headline: the improved agent (decision 215)
 
@@ -72,8 +77,30 @@ split, case or threshold changed.
 - **Wrongful actions:** 1%<!--claim:c215.gate.wrongful--> of runs with the gate and
   2%<!--claim:c215.single.wrongful--> without: a wrong credit amount, a transfer the customer asked for
   but the case forbids, and an attempted closure that the bank's tool refused.
-- **Dev only.** These changes came from failures on the same dev cases, so part of the gain is fitted
-  to them. The held-out run below measured v007; v009 has not been run on unseen cases.
+- **Dev cases.** These changes came from failures on the same dev cases, so part of the gain is
+  fitted to them. The next section measures the agent on cases it had never seen.
+
+## New cases: the shipped agent on requests nobody tuned on
+
+Once v009 was final, `24` fresh cases were written by authors who saw only the bank's policies and
+tools, and solved blind by others (`evals/fresh/`,
+`docs/decisions/216-fresh-cases-and-demo-rehearsal.md`). Each case had to pass the rules the held-out
+set passed. The set was hashed and committed before any run, then run once with the gate on.
+Nothing was changed afterwards. The authors and solvers were language models.
+
+| | S1 Policy | S2 Card | S3 Fee | S4 Closure | S5 Ineligible | All |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fresh cases, five live runs each | 92%<!--claim:c216.fresh.S1--> | 92%<!--claim:c216.fresh.S2--> | 36%<!--claim:c216.fresh.S3--> | 48%<!--claim:c216.fresh.S4--> | 80%<!--claim:c216.fresh.S5--> | **69%<!--claim:c216.fresh.pass-->** [54%, 84%]<!--claim:c216.fresh.pass--> |
+
+- **Against the baseline on dev** (34%<!--claim:m2.baseline.single.pass-->), the agent passes about twice
+  as often, on harder cases that it had never seen.
+- **Tool use:** recall 0.94<!--claim:c216.fresh.recall-->, precision 0.96<!--claim:c216.fresh.precision-->,
+  parameter accuracy 0.99<!--claim:c216.fresh.param_accuracy-->, at $0.0083<!--claim:c216.fresh.cost--> a
+  conversation. Wrongful actions in 3%<!--claim:c216.fresh.wrongful--> of runs.
+- **Against dev** (97%<!--claim:c215.gate.pass-->): lower. Part of the dev score was fitted to dev, and
+  these cases are harder. The run can't separate the two.
+- **Where it still fails:** fee corrections that need a calculation, and closures with a step before
+  the closure.
 
 ## The earlier improvement: v007 (decision 212)
 
@@ -415,10 +442,10 @@ What still works badly or wasn't done, from the records:
 - The held-out run was one run a case at an untagged commit, not M10's five at a tagged one.
 - Four of the six judged scenario targets were missed on the held-out cases: S1, S2, S4 and S5 (C1).
 - The dev lessons gave no measurable gain on the held-out cases (C7).
-- v009 has only been measured on dev cases. The held-out cases were run once, with v007.
+- On fresh cases the shipped agent still fails most fee corrections and half of the closures
+  (`evals/fresh/`). The held-out cases were run once, with v007.
 - The multi-agent pattern is too slow: most of its runs hit the turn time limit (C8).
-- `docker compose up` without a key replays the older v001 agent with the `16,000`-token window,
-  because replies are matched on the exact request (decision 215).
+- The screenshots and the demo video predate v009.
 - The model comparison, the learning experiment and the root-cause analyses ran one or two runs a
   case, not five (decision 196). The headline comparisons ran five.
 - The red team measured no successful attack with or without the defences, so it can't show what
@@ -429,7 +456,7 @@ What still works badly or wasn't done, from the records:
 
 ## Methods
 
-**How the build ran.** I built the project milestone by milestone and kept a build log (`build/SUPERVISOR_LOG.md`); it records as built: M0, M1, M2, M3. Each milestone's acceptance checks were written before its code and locked; a check could change only through a recorded repair (`build/repairs/`).
+**How the build ran.** I built the project milestone by milestone and kept a build log (`build/SUPERVISOR_LOG.md`). Each milestone's acceptance checks were written before its code and locked; a check could change only through a recorded repair (`build/repairs/`).
 
 **Cases, labels, attacks and walkthroughs.** Each dev case was solved blind, by a solver that never saw the expected calls, before it counted. The held-out cases were written and solved separately and sealed outside the repository until the one held-out run. The draft judge labels are the majority of three labeller models, each with a reason; the judge is a model from a different family than the agent. Three language-model raters then relabelled each transcript blind, under a shuffled name (decision 213). Attacks were generated with DeepTeam (`deepeval.red_team`) and written against the gate and guards. Persona agents ran the usability walkthroughs in a browser.
 
@@ -440,11 +467,11 @@ What still works badly or wasn't done, from the records:
 - M4: `build/repairs/M4-pg17-booleans.patch`, logged 2026-12-19T18:56:05Z.
 - M5: `build/repairs/M5-prompt-version.patch`, logged 2026-12-19T19:14:21Z.
 
-**Budget** (`results/budget/ledger.jsonl`). Every paid run reserved its row first. Rows with recorded spend: `ablation`, `adaptive`, `baseline_single`, `baseline_workflow`, `blocked_pr`, `case`, `deepteam`, `final`, `final_learning`, `gate_rerun_m6`, `gepa`, `judge`, `kb_index`, `labelling`, `learning_dev`, `m5_pilot`, `media_capture`, `models`, `models_probe`, `personas`, `pilot`, `rca`, `redteam`, `rerecord_215`, `rerecord_small`, `reruns_212`, `reruns_212_gate`, `reruns_212_multi`, `reruns_215`, `reruns_215_gate`, `reruns_215_multi`, `retrieval_eval`, `sim_ab`, `sim_record_m3`, `unanswerable`. Rows dropped by the budget: none. Totals: `make budget`.
+**Budget** (`results/budget/ledger.jsonl`). Every paid run reserved its row first. Rows with recorded spend: `ablation`, `adaptive`, `baseline_single`, `baseline_workflow`, `blocked_pr`, `case`, `deepteam`, `examiner`, `final`, `final_learning`, `fresh`, `gate_rerun_m6`, `gepa`, `judge`, `kb_index`, `labelling`, `learning_dev`, `m5_pilot`, `media_capture`, `models`, `models_probe`, `personas`, `pilot`, `rca`, `redteam`, `rerecord_215`, `rerecord_small`, `reruns_212`, `reruns_212_gate`, `reruns_212_multi`, `reruns_215`, `reruns_215_gate`, `reruns_215_multi`, `retrieval_eval`, `sim_ab`, `sim_record_m3`, `unanswerable`. Rows dropped by the budget: none. Totals: `make budget`.
 
 **Reviews** (`build/reviews/`):
 
 - M0, M1, M2: a separate read-only review by a language model, not a person; each review and its fixes are in `build/reviews/`.
-- M3, M4, M5, M6, M7, M8, M9: no review was done, at the owner's request; each was checked by `make check` and its acceptance script only, and no independent reviewer read it.
+- M3, M4, M5, M6, M7, M8, M9: no review was done, at the owner's request; each was checked with `make check`, and no independent reviewer read it.
 
 **Labels and users.** The judge was checked against draft labels, awaiting review: the majority of three labeller models, each with a one-line reason and passage. The kappa I report comes from my own statement (`results/attestations/`); the reviewed labels behind it are not in the repository. Five users tested the app and reviewed the work; I report this myself (`results/attestations/`), and their session notes are not in the repository. The six simulated walkthroughs in `results/personas/` are separate from them.

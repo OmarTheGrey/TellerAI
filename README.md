@@ -468,8 +468,8 @@ Every live model call gets at most **150,000 input tokens**, in both patterns
 ([decision 215](docs/decisions/215-150k-window.md)). The single agent sees the whole conversation, with
 nothing shortened until the window is full. The multi-agent splits it into fixed shares: instructions
 and policy 6,000; plan and state 10,000; facts with citations 50,000; recent turns 60,000 (older ones
-summarized); lessons and exemplars 4,000; tool schemas 20,000. Recorded mode keeps the 16,000 tokens
-its recordings were made with. A test fails if any share is exceeded ([`tests/core/test_context.py`](tests/core/test_context.py)).
+summarized); lessons and exemplars 4,000; tool schemas 20,000. Recorded mode uses the same
+window. A test fails if any share is exceeded ([`tests/core/test_context.py`](tests/core/test_context.py)).
 
 ### The model client and recorded mode
 
@@ -674,11 +674,26 @@ call, split, case or threshold changed.
   requests 95%.
 - **Cost:** $0.0055 a conversation, against $0.0116 for v007 (`c215.single.cost`).
 - **Caveats:**
-  - These are dev cases, and the changes were designed from failures on them. v009 has not been
-    measured on unseen cases; the held-out run below measured v007.
+  - These are dev cases, and the changes were designed from failures on them. The next section has
+    the score on unseen cases.
   - 2 of 120 runs without the gate, and 1 of 120 with it, made a wrongful action.
   - The multi-agent with the same window passed 5 of the 10 cases it ran; 7 hit the 120-second turn
     limit (`c215.multi.pass`).
+
+### New cases: 0.692 on requests nobody tuned on (decision 216)
+
+Once v009 was final, 24 fresh cases were written by authors who saw only the bank's policies and
+tools, solved blind by others, checked against the held-out set's rules, and committed before any
+run. The shipped agent then ran them once
+([decision 216](docs/decisions/216-fresh-cases-and-demo-rehearsal.md)). The authors and solvers were
+language models.
+
+| 24 fresh cases × 5 live runs | S1 Policy | S2 Card | S3 Fee | S4 Closure | S5 Ineligible | All |
+| --- | --- | --- | --- | --- | --- | --- |
+| **v009 with the permission gate (shipped)** | 92% | 92% | 36% | 48% | 80% | **0.692 [0.542, 0.842]** |
+
+That is about twice the baseline's dev score (0.342), on harder cases. Fee corrections that need a
+calculation, and closures with a step before the closure, are still weak. Claims: `c216.fresh.*`.
 
 ### The earlier improvement: v007 (decision 212)
 
@@ -736,6 +751,7 @@ hashes, then `make heldout`
 
 | Question | Result | Claim |
 | --- | --- | --- |
+| How does the shipped agent do on unseen cases? | 0.692 [0.542, 0.842] on 24 fresh cases × 5 runs | `c216.fresh.pass` |
 | Does an agent beat a fixed workflow? | pass rate on 24 dev cases × 5 runs: workflow 0.033 [0.000, 0.100], single agent 0.342 [0.167, 0.525] | `m2.baseline.workflow.pass`, `m2.baseline.single.pass` |
 | One agent or several? | single 0.625, multi 0.396; multi minus single −0.229 [−0.458, 0.000] (24 × 2) | `m5.ablation` |
 | One agent or several, at five runs (v007)? | single 0.725, multi 0.375; multi minus single −0.350 [−0.492, −0.217] | `c212.ablation.diff` |
@@ -844,17 +860,16 @@ The full list is in [`build/BLOCKED.md`](build/BLOCKED.md).
   recorded, so free-form chat needs live mode.
 - **OpenRouter is a single gateway.** If it fails, every model role fails with it; the fallback
   model is on the same gateway.
-- **Fixed for live runs, not for recorded mode** ([decision 212](docs/decisions/212-grounded-single-agent.md)).
+- **Fixed since the capture** ([decision 212](docs/decisions/212-grounded-single-agent.md)).
   The capture showed two weaknesses: earlier policy text shrank to titles, so the agent repeated
   searches, and no prompt asked for citation markers, so confidence stayed Low. Prompt v007 and the
-  kept-evidence context fix both for live runs. Recorded mode still replays the older agent (v001,
-  titles, 16,000 tokens), so `docker compose up` without a key shows that agent, and the screenshots and video
-  predate the fix.
+  kept-evidence context fix both for live runs. Recorded mode replays the shipped agent too since
+  decision 216; the screenshots and video predate the fix.
 - **The app's retriever differs from the benchmark runs'.** The benchmark runs answer searches with
   τ-bench's `KB_search`; the app keeps the dense retriever. In a pilot, the v007 agent looped on
   dense-retriever searches (decision 212).
-- **v009 is measured on dev cases only.** The held-out cases were run once, with v007, and are not run
-  again, so how much of the gain carries over to unseen cases is unknown (decision 215).
+- **Unseen fee corrections and closures are weak.** On the fresh cases v009 passed 36% and 48% of
+  them (decision 216).
 
 ---
 
@@ -871,10 +886,11 @@ its license is listed in [`THIRD_PARTY.md`](THIRD_PARTY.md) (`make licenses`).
 Both are in the repository root:
 
 - [`teller-project-report.pdf`](teller-project-report.pdf): the project report.
-- [`teller-deck.pdf`](teller-deck.pdf): the slide deck, 22 slides on architecture, the screens,
-  Grafana monitoring, evaluation and results.
+- [`teller-deck.pdf`](teller-deck.pdf): the slide deck on architecture, the screens, Grafana
+  monitoring, evaluation and results. Its source is [`docs/deck/`](docs/deck/); `make deck` rebuilds it
+  with the numbers in `evals/claims.yaml`.
 
-The report is a 15-page standalone document organized by the grading criteria:
+The report is a standalone document organized by the grading criteria:
 - an executive summary;
 - the scorecard of all 13 criteria with their status;
 - how Teller works;

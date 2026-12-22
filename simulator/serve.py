@@ -38,10 +38,11 @@ def replay_slice(k: int, procs: int, run: str, done: Any = None, stop: Any = Non
     normal mix into the shifted one. Its own replay endpoint and telemetry. When it has finished it
     counts itself in `done` and waits for `stop`: a process that exited would stop exporting its
     counters, and Prometheus would drop them five minutes later, so the sessions would vanish."""
-    from simulator.run import run_sessions
+    from simulator.run import PROFILE, run_sessions
     from simulator.sessions import build_specs
-    from teller.telemetry.setup import init_telemetry
+    from teller.telemetry.setup import init_telemetry, set_defaults
 
+    set_defaults(release=PROFILE["prompt_version"])
     init_telemetry(None)
     specs = build_specs()
     n = int(os.environ.get("SIM_N", "0") or 0)

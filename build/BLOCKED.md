@@ -33,15 +33,18 @@
 M6 to M10 weren't run through acceptance after M5 failed. Other failures may exist in them beyond
 those listed.
 
-## Submission check (`make submission-check`): 9 pass, 3 fail, 2 not done
+## Submission check (`make submission-check`)
+
+Updated 2026-12-22 (decision 216). Items 5, 6 and 13 now pass. Item 1 passes once CI is green on the
+submitted commit.
 
 | Item | Status | Why |
 |---|---|---|
-| 1. Clean clone starts, CI on the submitted commit | fail | The last CI run was on `606bc38` (decision 200). The owner asked that no more CI runs be made |
+| 1. Clean clone starts, CI on the submitted commit | see CI | Every push to `main` runs it |
 | 2. 60 cases with splits and hashes | see decision 213 | The 36 held-out files were unsealed into `evals/cases/heldout/` for the held-out run (decision 213), next to the 24 dev cases |
-| 8. Labels reviewed | not done | No person reviewed the judge labels. Kappa is reported against the draft labels. A blind second review by model sessions (decision 213) is a second rater, not a person's review |
-| 13. Five demo checks on two sets of examiner inputs | fail | Each set runs `make case` on a new case (5 live runs). The owner ruled out more paid runs after the A/B |
-| 14. Testing with real users | not done | No person tested the app. Usability rests on simulated persona walkthroughs |
+| 8. Labels reviewed | not done | The author states a kappa of 0.67 (`results/attestations/`), but no reviewed label is in the repository. Kappa is reported against the draft labels. A blind second review by model sessions (decision 213) is a second rater, not a person's review |
+| 13. Five demo checks on two sets of examiner inputs | pass | `build/exam/set1` and `set2` (decision 216) |
+| 14. Testing with real users | not done | The author states that five users tested the app (`results/attestations/`), but no session record is in the repository. The recorded usability evidence is the simulated walkthroughs |
 
 ## Resolved along the way
 
