@@ -167,3 +167,24 @@ def test_approval_endpoint_continues_the_conversation() -> None:
     assert done.json()["status"] == "reply"
     assert rt.calls[0][0].tool == "change_user_email"
     assert client.post(f"/approvals/{aid}", json={"approve": True}, headers=mine).status_code == 409
+
+
+def test_a_product_search_brings_its_pages_once_in_the_web_app() -> None:
+    """Decision 218: the live web app adds a named product's pages to the bank server's results,
+    once a conversation, and leaves everything else as it came."""
+    import json
+
+    from teller.hosts.web import WebApp
+
+    app = WebApp.__new__(WebApp)
+    app.product_pages, app._products = True, {}
+    found = json.dumps([{"id": "doc_x", "title": "X", "score": 3.0, "content": "x"}])
+    args = {"query": "Gold Plus savings maintenance fee"}
+    first = json.loads(app.documents_for("t1", args, found))
+    assert first[0]["id"] == "doc_x"
+    assert "doc_savings_accounts_gold_plus_account_005" in [d["id"] for d in first]
+    assert json.loads(app.documents_for("t1", args, found)) == json.loads(found)
+    assert len(json.loads(app.documents_for("t2", args, found))) == len(first)
+    assert app.documents_for("t1", args, "[]") == "[]"
+    app.product_pages = False
+    assert app.documents_for("t3", args, found) == found

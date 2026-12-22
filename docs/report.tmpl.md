@@ -46,7 +46,7 @@ models (`build/exam/set1/results.json`, `build/exam/set2/results.json`).
 
 ## Headline: the improved agent (decision 215)
 
-The shipped agent runs prompt v009 with a context window of `150,000` tokens, up from `16,000`
+Prompt v009 runs with a context window of `150,000` tokens, up from `16,000`
 (`docs/decisions/215-150k-window.md`). With the small window, the agent forgot earlier results,
 verified the customer again and searched in circles. It now sees the whole conversation. Prompts
 v008 and v009 tell it to verify the customer first and only once, and to combine fee corrections,
@@ -59,7 +59,7 @@ split, case or threshold changed.
 | Single-agent baseline (M2, prompt v001) | {{claim:m2.baseline.single.pass|pct}} {{interval:m2.baseline.single.pass|pct}} | |
 | v007 single agent (decision 212, below) | {{claim:c212.single.pass|pct}} {{interval:c212.single.pass|pct}} | {{claim:c212.single.ratio_baseline|f2}}× |
 | **v009 single agent** | **{{claim:c215.single.pass|pct}}** {{interval:c215.single.pass|pct}} | **{{claim:c215.single.ratio_baseline|f2}}×** |
-| **v009 single agent with the gate (shipped)** | **{{claim:c215.gate.pass|pct}}** {{interval:c215.gate.pass|pct}} | **{{claim:c215.gate.ratio_baseline|f2}}×** |
+| **v009 single agent with the gate** | **{{claim:c215.gate.pass|pct}}** {{interval:c215.gate.pass|pct}} | **{{claim:c215.gate.ratio_baseline|f2}}×** |
 
 - **Against v007:** {{claim:c215.single.vs_v007|f2}} {{interval:c215.single.vs_v007|f2}} without the
   gate and {{claim:c215.gate.vs_v007|f2}} {{interval:c215.gate.vs_v007|f2}} with it, paired by case.
@@ -80,17 +80,18 @@ split, case or threshold changed.
 - **Dev cases.** These changes came from failures on the same dev cases, so part of the gain is
   fitted to them. The next section measures the agent on cases it had never seen.
 
-## New cases: the shipped agent on requests nobody tuned on
+## New cases: at first sight, and after fixing what failed
 
 Once v009 was final, `24` fresh cases were written by authors who saw only the bank's policies and
 tools, and solved blind by others (`evals/fresh/`,
 `docs/decisions/216-fresh-cases-and-demo-rehearsal.md`). Each case had to pass the rules the held-out
-set passed. The set was hashed and committed before any run, then run once with the gate on.
-Nothing was changed afterwards. The authors and solvers were language models.
+set passed. The set was hashed and committed before any run, and v009 ran it with the gate on. The
+authors and solvers were language models.
 
 | | S1 Policy | S2 Card | S3 Fee | S4 Closure | S5 Ineligible | All |
 | --- | --- | --- | --- | --- | --- | --- |
-| Fresh cases, five live runs each | {{claim:c216.fresh.S1|pct}} | {{claim:c216.fresh.S2|pct}} | {{claim:c216.fresh.S3|pct}} | {{claim:c216.fresh.S4|pct}} | {{claim:c216.fresh.S5|pct}} | **{{claim:c216.fresh.pass|pct}}** {{interval:c216.fresh.pass|pct}} |
+| v009, first run, five live runs a case | {{claim:c216.fresh.S1|pct}} | {{claim:c216.fresh.S2|pct}} | {{claim:c216.fresh.S3|pct}} | {{claim:c216.fresh.S4|pct}} | {{claim:c216.fresh.S5|pct}} | {{claim:c216.fresh.pass|pct}} {{interval:c216.fresh.pass|pct}} |
+| **v012 (shipped), same cases after the fixes** | {{claim:c218.again.S1|pct}} | {{claim:c218.again.S2|pct}} | {{claim:c218.again.S3|pct}} | {{claim:c218.again.S4|pct}} | {{claim:c218.again.S5|pct}} | **{{claim:c218.again.pass|pct}}** {{interval:c218.again.pass|pct}} |
 
 - **Against the baseline on dev** ({{claim:m2.baseline.single.pass|pct}}), the agent passes about twice
   as often, on harder cases that it had never seen.
@@ -99,8 +100,12 @@ Nothing was changed afterwards. The authors and solvers were language models.
   conversation. Wrongful actions in {{claim:c216.fresh.wrongful|pct}} of runs.
 - **Against dev** ({{claim:c215.gate.pass|pct}}): lower. Part of the dev score was fitted to dev, and
   these cases are harder. The run can't separate the two.
-- **Where it still fails:** fee corrections that need a calculation, and closures with a step before
-  the closure.
+- **What failed, and the fix** (`docs/decisions/218-whole-documents-and-fee-fixes.md`): in the first run
+  {{claim:c218.cut_documents#share|pct}} of the policy documents shown were cut at their first numbered
+  step, a product's own page often didn't come up, and credits were made before the sum was checked.
+  With those fixed, the same cases gained {{claim:c218.again.diff|f2}} {{interval:c218.again.diff|f2}}.
+- **What the second row means:** the fixes came from these cases, so it checks the fixes. The first row is
+  the result on unseen cases. On the dev cases v012 passed {{claim:c218.dev.pass|pct}}, one run each.
 
 ## The earlier improvement: v007 (decision 212)
 
@@ -270,7 +275,9 @@ Four retrievers on the held-back test queries (`results/retrieval/`, decision 00
 
 The query set was checked by an independent agent (decision 138). Customer memory can't be written
 before verification, expired rows are never returned, and one customer can't read another's rows
-(`tests/memory/`). Policy claims carry document IDs (citation check).
+(`tests/memory/`). The app and the scored runs search by keyword and add the pages of a product the
+query names: on English queries a key document then arrives {{claim:c218.product_pages#english_received|pct}}
+of the time, against {{claim:c218.product_pages#english_keyword|pct}} (decision 218). Policy claims carry document IDs (citation check).
 
 ## C7 Learning
 
@@ -423,9 +430,8 @@ searchable, marked unreviewed, and can't justify a write or a tool unlock (decis
 
 ## Scope and next steps
 
-- **Unseen requests.** The shipped agent passes {{claim:c216.fresh.pass|pct}} of runs on fresh cases.
-  Fee corrections ({{claim:c216.fresh.S3|pct}}) and closures ({{claim:c216.fresh.S4|pct}}) have the most
-  room to grow, and are the next target.
+- **Unseen requests.** v009 passed {{claim:c216.fresh.pass|pct}} of runs on fresh cases. v012 fixes
+  what failed there, and hasn't run on a new set yet.
 - **The held-out run** was made once, with v007, at one run a case (decision 213). S3's two targets
   were met; S1, S2, S4 and S5 came in below theirs (C1).
 - **Learning** was measured on held-out cases and made no measurable difference (C7), so the gains
@@ -436,8 +442,8 @@ searchable, marked unreviewed, and can't justify a write or a tool unlock (decis
   experiment and the root-cause analyses ran one or two, to fit the budget (decision 196).
 - **Red team.** No attack succeeded with the defences on or off, so the value of each defence rests on
   its own test (C12). Stronger attacks are next.
-- **Search.** The app uses the dense retriever; the benchmark runs use τ-bench's `KB_search`
-  (decision 212).
+- **Search.** Dense search is the best of the four, but the bank server has no internet. The app and
+  the benchmark runs search by keyword, with the named product's pages (decision 218).
 - **Media.** The screenshots and the demo video were taken before v009.
 {{gen:open_problems}}
 

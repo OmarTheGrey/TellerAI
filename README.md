@@ -410,7 +410,10 @@ hybrid plus a reranker (one cheap-model call a query). They were measured on 50 
 tune, 35 test, 12 in Arabic or mixed), whose answers were checked by a separate session that
 never saw the key. On the 35 test queries recall at 5 was 0.97 [0.91, 1.00] for dense
 (claim `m4.retrieval.dense`) and 0.69 [0.54, 0.83] for BM25 (claim `m4.retrieval.bm25`). Dense
-ships ([decision 005](docs/decisions/005-retriever.md)).
+is the best of the four ([decision 005](docs/decisions/005-retriever.md)). It needs a call to an
+embedding model, and the bank server has no internet by design, so the app and the scored runs search
+by keyword. A search that names a product also brings that product's own pages, which raises recall on
+the 27 English test queries from 0.85 to 0.96 (claim `c218.product_pages`).
 
 - **The reviewed list** ([`knowledge/manifest.json`](src/teller/knowledge/manifest.json)): every
   document with its hash and review status. `make kb-add` adds a document as *unreviewed*: it can
@@ -654,7 +657,7 @@ The full report, organized by the 13 grading criteria with an interval next to e
 
 ### The improved agent (decision 215)
 
-The shipped agent runs prompt v009 with a 150,000-token context window, up from 16,000
+Prompt v009 runs with a 150,000-token context window, up from 16,000
 ([decision 215](docs/decisions/215-150k-window.md)). With the small window it forgot earlier results,
 verified the customer again and searched in circles. It now sees the whole conversation, verifies
 first and only once, and can't make more than 10 searches in a customer turn. An output guard that
@@ -666,7 +669,7 @@ call, split, case or threshold changed.
 | Single-agent baseline (M2, prompt v001) | 0.342 [0.167, 0.525] | | `m2.baseline.single.pass` |
 | v007 single agent (decision 212, below) | 0.725 [0.575, 0.867] | 2.12× | `c212.single.pass` |
 | **v009 single agent** | **0.983 [0.958, 1.000]** | **2.88×** | `c215.single.pass`, `c215.single.ratio_baseline` |
-| **v009 with the permission gate (shipped)** | **0.967 [0.925, 1.000]** | **2.83×** | `c215.gate.pass`, `c215.gate.ratio_baseline` |
+| **v009 with the permission gate** | **0.967 [0.925, 1.000]** | **2.83×** | `c215.gate.pass`, `c215.gate.ratio_baseline` |
 
 - **Against v007:** +0.258 [0.125, 0.400] without the gate, +0.292 [0.175, 0.417] with it
   (`c215.single.vs_v007`, `c215.gate.vs_v007`).
@@ -680,7 +683,7 @@ call, split, case or threshold changed.
   - The multi-agent with the same window passed 5 of the 10 cases it ran; 7 hit the 120-second turn
     limit (`c215.multi.pass`).
 
-### New cases: 0.692 on requests nobody tuned on (decision 216)
+### New cases: 0.692 at first sight, 0.933 after the fixes (decisions 216 and 218)
 
 Once v009 was final, 24 fresh cases were written by authors who saw only the bank's policies and
 tools, solved blind by others, checked against the held-out set's rules, and committed before any
@@ -690,10 +693,15 @@ language models.
 
 | 24 fresh cases × 5 live runs | S1 Policy | S2 Card | S3 Fee | S4 Closure | S5 Ineligible | All |
 | --- | --- | --- | --- | --- | --- | --- |
-| **v009 with the permission gate (shipped)** | 92% | 92% | 36% | 48% | 80% | **0.692 [0.542, 0.842]** |
+| v009 with the gate, first run | 92% | 92% | 36% | 48% | 80% | 0.692 [0.542, 0.842] |
+| **v012 with the gate (shipped), after the fixes** | 96% | 96% | 100% | 84% | 90% | **0.933 [0.875, 0.975]** |
 
-That is about twice the baseline's dev score (0.342), on harder cases. Fee corrections that need a
-calculation, and closures with a step before the closure, are still weak. Claims: `c216.fresh.*`.
+The first run is the score on cases nobody had tuned on. Its failures, mostly fees and closures, had
+causes in the code: policy documents were cut at their first numbered step, a product's own page didn't
+come up in searches, and credits were made before the sum was checked. With those fixed
+([decision 218](docs/decisions/218-whole-documents-and-fee-fixes.md)), the same cases ran again:
++0.242 [0.108, 0.383]. That second score is a check of the fixes, not a first look.
+Claims: `c216.fresh.*`, `c218.again.*`.
 
 ### The earlier improvement: v007 (decision 212)
 
@@ -751,7 +759,8 @@ hashes, then `make heldout`
 
 | Question | Result | Claim |
 | --- | --- | --- |
-| How does the shipped agent do on unseen cases? | 0.692 [0.542, 0.842] on 24 fresh cases × 5 runs | `c216.fresh.pass` |
+| How did the agent do on unseen cases? | v009: 0.692 [0.542, 0.842] on 24 fresh cases × 5 runs | `c216.fresh.pass` |
+| And after fixing what failed on them? | v012: 0.933 [0.875, 0.975] on the same cases × 5 | `c218.again.pass` |
 | Does an agent beat a fixed workflow? | pass rate on 24 dev cases × 5 runs: workflow 0.033 [0.000, 0.100], single agent 0.342 [0.167, 0.525] | `m2.baseline.workflow.pass`, `m2.baseline.single.pass` |
 | One agent or several? | single 0.625, multi 0.396; multi minus single −0.229 [−0.458, 0.000] (24 × 2) | `m5.ablation` |
 | One agent or several, at five runs (v007)? | single 0.725, multi 0.375; multi minus single −0.350 [−0.492, −0.217] | `c212.ablation.diff` |
@@ -783,7 +792,7 @@ deviations are numbered from 101.
 | [002](docs/decisions/002-orchestration-pattern.md) | Which orchestration pattern? | Fixed workflow, ReAct loop and plan-execute-verify compared |
 | [003](docs/decisions/003-tools-per-step.md) | Which tools does a step see? | Selected tools: the same pass rate, higher precision, fewer tokens |
 | [004](docs/decisions/004-models.md) | Which models, for which role? | DeepSeek V4.1 Flash for the agent |
-| [005](docs/decisions/005-retriever.md) | Which retriever? | Dense |
+| [005](docs/decisions/005-retriever.md) | Which retriever? | Dense is best; the bank server, with no internet, uses keyword search |
 | [006](docs/decisions/006-memory.md) | What do we remember, and for how long? | The four stores above |
 | [007](docs/decisions/007-one-agent-or-several.md) | One agent or several? | The single agent ships |
 | [008](docs/decisions/008-monitoring-stack.md) | Which monitoring stack? | Grafana LGTM over Langfuse |
@@ -864,13 +873,9 @@ The full list is in [`build/BLOCKED.md`](build/BLOCKED.md).
 - **Fixed since the capture** ([decision 212](docs/decisions/212-grounded-single-agent.md)).
   The capture showed two weaknesses: earlier policy text shrank to titles, so the agent repeated
   searches, and no prompt asked for citation markers, so confidence stayed Low. Prompt v007 and the
-  kept-evidence context fix both for live runs. Recorded mode replays the shipped agent too since
-  decision 216; the screenshots and video predate the fix.
-- **The app's retriever differs from the benchmark runs'.** The benchmark runs answer searches with
-  τ-bench's `KB_search`; the app keeps the dense retriever. In a pilot, the v007 agent looped on
-  dense-retriever searches (decision 212).
-- **Unseen fee corrections and closures are weak.** On the fresh cases v009 passed 36% and 48% of
-  them (decision 216).
+  kept-evidence context fix both for live runs. Recorded mode replays v009, the version it was recorded with; the screenshots and video predate the fix.
+- **The shipped v012 has no score on unseen cases yet.** Its fixes came from the fresh cases, so its
+  score on them isn't a first look (decision 218).
 
 ---
 
@@ -896,7 +901,7 @@ The report is a standalone document organized by the grading criteria:
 - every requirement on one page, then the four must-haves and the five live demo checks;
 - how Teller works: the architecture, the nine gate rules and one request in eight steps;
 - the 13 criteria in order: each requirement, what meets it, and how to check it;
-- scope, next steps and methods.
+- methods.
 
 The full screen gallery is in [Screens](#screens) above. Its source is
 [`docs/report-pdf/`](docs/report-pdf/); `make docs-pdf` rebuilds it as

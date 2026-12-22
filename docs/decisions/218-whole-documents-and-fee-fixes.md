@@ -47,5 +47,27 @@ whatever it is, beside the first run's 0.692.
 **What the number means.** These cases are no longer unseen: their failures guided the changes. The first run is
 the result on cases nobody had tuned on. This one shows that the failures found there are fixed.
 
+## Result
+**0.933 [0.875, 0.975]**, 112 of 120 (`results/v218/fresh_gate/`, claims `c218.again.*`), against 0.692 in the first
+run: +0.242 [0.108, 0.383], paired by case.
+
+| Run | S1 Policy | S2 Card | S3 Fee | S4 Closure | S5 Ineligible |
+| --- | --- | --- | --- | --- | --- |
+| v009, first run | 92% | 92% | 36% | 48% | 80% |
+| v012, after the fixes | 96% | 96% | 100% | 84% | 90% |
+
+- $0.0091 a conversation and 35 seconds, against $0.0083 and 54. The gate blocked no expected call.
+- 2 of 120 runs made a wrongful action, against 4.
+- **The 8 failures:** three closures that added a reason or lost a step, one closure reason not logged, two limit
+  requests declined for the wrong reason, one handover not made and one turn over the time limit.
+
+**Search in the app.** On the 35 test queries (`make retrieval-pages`, claim `c218.product_pages`), a key document
+reaches the agent for 0.80 of queries with product pages against 0.69 without, and for 0.96 against 0.85 of the 27
+English ones. The report said the app used the dense retriever. It doesn't: the bank server has no internet
+(decision 144), and the planned move of search into the web host was never made. The report now says so.
+
+## What would change this
+A second fresh set. It is the only way to learn how far these fixes carry.
+
 ## Not changed
 No grader, expected call, split, case or threshold. No held-out case was opened.

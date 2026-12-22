@@ -36,11 +36,13 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import yaml
 
 from evals.retrieval.build import QUERIES, load
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "results" / "retrieval"
+LIMITS = ROOT / "src" / "teller" / "limits.yaml"
 RECORDING = "retrieval"
 ROW = "retrieval_eval"
 SEED = 300
@@ -283,6 +285,37 @@ def probe(mode: str, query: str, k: int = 5) -> dict[str, int]:
     return hits
 
 
+def run_pages(out: Path = RESULTS) -> dict[str, Any]:
+    """What the live agent receives for each test query (decision 218): keyword search's best
+    documents, then the pages of a product the query names. No model call. `received` is 1 when any
+    key document is among them; `documents` is how many arrive."""
+    from teller.knowledge.search import search_policy, with_product_pages
+
+    k = int(yaml.safe_load(LIMITS.read_text(encoding="utf-8"))["search"]["default_k"])
+    rows = []
+    for q in [q for q in load(QUERIES) if q["split"] == "test"]:
+        docs = with_product_pages(q["text"], search_policy(q["text"], k, "bm25"), set())
+        ids = [str(d["id"]) for d in docs]
+        rows.append({"id": q["id"], "lang": q["lang"], "documents": len(ids),
+                     "keyword": float(bool(set(ids[:k]) & set(q["gold"]))),
+                     "received": float(bool(set(ids) & set(q["gold"])))})  # fmt: skip
+    english = [r for r in rows if r["lang"] == "en"]
+    body = {
+        "retriever": "bm25 with product pages", "split": "test", "k": k, "n_queries": len(rows),
+        "keyword_alone": metric([r["keyword"] for r in rows]),
+        "received": metric([r["received"] for r in rows]),
+        "documents": metric([float(r["documents"]) for r in rows]),
+        "english": {"n_queries": len(english),
+                    "keyword_alone": metric([r["keyword"] for r in english]),
+                    "received": metric([r["received"] for r in english])},
+        "model_mode": "none", "queries": rows,
+    }  # fmt: skip
+    (out / "product_pages.json").write_text(
+        json.dumps(body, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+    )
+    return body
+
+
 def run_eval(mode: str, names: Sequence[str] = NAMES, out: Path = RESULTS) -> dict[str, Any]:
     from teller.knowledge.retrievers import RetrievalConfig, get_retriever
 
@@ -415,6 +448,11 @@ def main(argv: list[str] | None = None) -> int:
         if args[:1] == ["eval"] and len(args) >= 2 and args[1] in ("live", "replay"):
             run_eval(args[1], args[2:] or NAMES)
             return 0
+        if args == ["pages"]:
+            b = run_pages()
+            print(f"retrieval: received {b['received']['value']}, keyword search alone "
+                  f"{b['keyword_alone']['value']}")  # fmt: skip
+            return 0
         if args == ["tune"] or args == ["tune", "replay"]:
             tune("replay" if args[-1] == "replay" else "live")
             return 0
@@ -430,7 +468,7 @@ def main(argv: list[str] | None = None) -> int:
     if args[:1] == ["probe"]:
         print("usage: python -m evals.retrieval.run probe live|replay QUERY")
         return 2
-    print("usage: python -m evals.retrieval.run eval live|replay [NAMES] | tune [replay] | "
+    print("usage: python -m evals.retrieval.run eval live|replay [NAMES] | pages | tune [replay] | "
           "calibrate [replay]")  # fmt: skip
     return 2
 

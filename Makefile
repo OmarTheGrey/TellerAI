@@ -312,6 +312,9 @@ fuzz-live: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev
 rules-table: dev-image ; $(DEV) uv run python scripts/rules_table.py
 
 
+# What the live agent receives for the 35 test queries: keyword search plus product pages (decision 218).
+.PHONY: retrieval-pages
+retrieval-pages: dev-image ; $(DEV) uv run python -m evals.retrieval.run pages
 # M4: retrieval and memory.
 # The query set (evals/retrieval/build.py): prepare writes the checker's file (no answer key);
 # query-check prints the query-checker agent's brief (the agent runs from the orchestrating

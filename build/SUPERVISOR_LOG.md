@@ -104,3 +104,12 @@ Kept by the session that builds Teller (`SPEC.md` A21). Every checkpoint, pick, 
 - **Accessibility scans:** run in recorded mode, no serious issue on the 4 pages scanned. The approval-card scan needs a browser flow that was never recorded.
 - **Out-of-date pages corrected:** threat model, usability, decision records 006 and 009.
 - **Not changed:** no grader, expected call, split, case or threshold. No held-out case was opened.
+
+## Decision 218 (2026-12-22): the fee and closure failures fixed, the fresh cases run again (owner's request)
+
+- **Cause found:** 56% of the policy documents shown in benchmark runs were cut at their first numbered step.
+- **Also fixed:** all ten search results shown, product pages, the sum shown before a credit, no needless optional arguments, a false stop in the output guard. Prompts v010 to v012.
+- **Result:** 0.933 [0.875, 0.975] on the same 24 cases x 5, against 0.692 at first sight. Run once after pilots, reported as a rerun.
+- **Dev check:** 24 of 24, one run each.
+- **Report:** the scope and next-steps sections are removed (owner's request). The facts they held are beside the evidence they concern or in Methods.
+- **Not changed:** no grader, expected call, split, case or threshold. No held-out case was opened.

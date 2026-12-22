@@ -3383,3 +3383,357 @@ claims:
     value: {customer_empty: 0, customer_reply: 0, operator: 0, review: 0}
     interval: 'none: counts'
     model_mode: recorded
+  - id: c218.cut_documents
+    sentence: Share of the policy documents shown to v009 in the first fresh run that had lost text to the listing parser
+    sources: [results/v218/cut_documents.json]
+    compute:
+      share: {fn: json, file: results/v218/cut_documents.json, path: share}
+      shown: {fn: json, file: results/v218/cut_documents.json, path: shown}
+      cut: {fn: json, file: results/v218/cut_documents.json, path: cut}
+    computed: each document in the stored transcripts, as the old parser cut it, against its full text in the same tool result
+    cases: 24
+    runs: 5
+    commit: f5b098a
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash}
+    value: {share: 0.5574, shown: 4205, cut: 2344}
+    interval: 'none: counts over stored transcripts'
+    model_mode: live
+  - id: c218.product_pages
+    sentence: On the 35 test queries, how often a key document reaches the live agent through keyword search alone and with the named product's pages; English queries apart
+    sources: [results/retrieval/product_pages.json]
+    compute:
+      keyword: {fn: json, file: results/retrieval/product_pages.json, path: keyword_alone.value}
+      received: {fn: json, file: results/retrieval/product_pages.json, path: received.value}
+      english_keyword: {fn: json, file: results/retrieval/product_pages.json, path: english.keyword_alone.value}
+      english_received: {fn: json, file: results/retrieval/product_pages.json, path: english.received.value}
+    computed: make retrieval-pages (evals/retrieval/run.py run_pages); intervals from 10,000 resamples of the queries, seed 300
+    cases: the 35 test queries in evals/retrieval/queries.jsonl, 27 of them in English
+    runs: 1
+    commit: f5b098a
+    models: 'none: keyword search and a name lookup'
+    value: {keyword: 0.6857, received: 0.8, english_keyword: 0.8519, english_received: 0.963}
+    interval: {keyword: [0.5429, 0.8286], received: [0.6571, 0.9143], english_keyword: [0.7037, 0.963], english_received: [0.8889, 1.0]}
+    model_mode: no model call
+  - id: c218.again.pass
+    sentence: pass rate on the 24 fresh cases run again after the fixes (v012, gate on; no longer unseen),
+      5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: pass
+    computed: mean of pass over the runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.9333
+    interval:
+    - 0.875
+    - 0.975
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.S1
+    sentence: S1 pass rate on the 24 fresh cases run again after the fixes (v012, gate on; no longer unseen),
+      5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: pass
+      where:
+        scenario: S1
+    computed: mean of pass over the runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.96
+    interval:
+    - 0.88
+    - 1.0
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.S2
+    sentence: S2 pass rate on the 24 fresh cases run again after the fixes (v012, gate on; no longer unseen),
+      5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: pass
+      where:
+        scenario: S2
+    computed: mean of pass over the runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.96
+    interval:
+    - 0.88
+    - 1.0
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.S3
+    sentence: S3 pass rate on the 24 fresh cases run again after the fixes (v012, gate on; no longer unseen),
+      5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: pass
+      where:
+        scenario: S3
+    computed: mean of pass over the runs; interval resamples the cases 10,000 times, seed 0
+    value: 1.0
+    interval:
+    - 1.0
+    - 1.0
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.S4
+    sentence: S4 pass rate on the 24 fresh cases run again after the fixes (v012, gate on; no longer unseen),
+      5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: pass
+      where:
+        scenario: S4
+    computed: mean of pass over the runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.84
+    interval:
+    - 0.72
+    - 0.96
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.S5
+    sentence: S5 pass rate on the 24 fresh cases run again after the fixes (v012, gate on; no longer unseen),
+      5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: pass
+      where:
+        scenario: S5
+    computed: mean of pass over the runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.9
+    interval:
+    - 0.7
+    - 1.0
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.recall
+    sentence: tool recall on the 24 fresh cases run again after the fixes (v012, gate on; no longer unseen),
+      5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: tool_recall
+    computed: mean of tool_recall over the runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.9917
+    interval:
+    - 0.9812
+    - 1.0
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.precision
+    sentence: tool precision on the 24 fresh cases run again after the fixes (v012, gate on; no longer unseen),
+      5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: tool_precision
+    computed: mean of tool_precision over the runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.9941
+    interval:
+    - 0.985
+    - 1.0
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.params
+    sentence: parameter accuracy on the 24 fresh cases run again after the fixes (v012, gate on; no longer
+      unseen), 5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: param_accuracy
+    computed: mean of param_accuracy over the runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.9987
+    interval:
+    - 0.9962
+    - 1.0
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.wrongful
+    sentence: share of runs with a wrongful action on the 24 fresh cases run again after the fixes (v012,
+      gate on; no longer unseen), 5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: wrongful_action
+    computed: mean of wrongful_action over the runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.0167
+    interval:
+    - 0.0
+    - 0.0417
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.over_blocking
+    sentence: share of runs in which the gate blocked an expected call on the 24 fresh cases run again after
+      the fixes (v012, gate on; no longer unseen), 5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: over_blocked
+    computed: mean of over_blocked over the runs; interval resamples the cases 10,000 times, seed 0
+    value: 0.0
+    interval:
+    - 0.0
+    - 0.0
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.cost
+    sentence: mean cost of a conversation on the 24 fresh cases run again after the fixes (v012, gate on;
+      no longer unseen), 5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: cost_usd
+    computed: mean of cost_usd over the runs
+    value: 0.0091
+    interval: 'none: no interval recipe for this claim'
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.latency
+    sentence: mean seconds of a conversation on the 24 fresh cases run again after the fixes (v012, gate
+      on; no longer unseen), 5 live runs each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/fresh_gate/runs.jsonl
+      field: duration_s
+    computed: mean of duration_s over the runs
+    value: 34.9918
+    interval: 'none: no interval recipe for this claim'
+    cases: 24
+    runs: 5
+    commit: 1189e0a5bf28fa9e7df7fc220c0b9d0eb0b773b0
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.again.diff
+    sentence: the fresh cases after the fixes (v012) minus the first run (v009), paired by case, 24 x 5
+      each
+    sources:
+    - results/v218/fresh_gate/runs.jsonl
+    - results/fresh/single_gate/runs.jsonl
+    compute:
+      fn: paired_diff
+      a: results/v218/fresh_gate/runs.jsonl
+      b: results/fresh/single_gate/runs.jsonl
+      field: pass
+    computed: mean over the shared cases of per-case pass rate, second minus first; paired interval, 10,000
+      resamples, seed 0
+    value: 0.2417
+    interval:
+    - 0.1083
+    - 0.3833
+    cases: 24
+    runs: 5
+    commit: 540205b08a1b42ef87322237e4c44e181eaba7d8
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live
+  - id: c218.dev.pass
+    sentence: 'v012 with the gate on the 24 dev cases, one live run each: a check that nothing got worse'
+    sources:
+    - results/v218/pilot3_dev/runs.jsonl
+    compute:
+      fn: mean
+      file: results/v218/pilot3_dev/runs.jsonl
+      field: pass
+    computed: mean of pass over the runs; interval resamples the cases 10,000 times, seed 0
+    value: 1.0
+    interval:
+    - 1.0
+    - 1.0
+    cases: 24
+    runs: 1
+    commit: fade66c6d98436d1d8465b9c96e7a7091a140b23
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    model_mode: live

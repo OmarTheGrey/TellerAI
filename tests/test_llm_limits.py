@@ -71,7 +71,9 @@ def test_output_limits_and_routing_come_from_config(tmp_path: Path) -> None:
     cfg = LIMITS["model_output"]["single"]
     # Decision 199: no fixed reply cap for the agent's roles; only the spend clamp limits a reply.
     assert "max_tokens" not in cfg and "max_tokens" not in seen
-    assert seen["extra_body"]["reasoning"] == cfg["reasoning"]
+    # Decision 218: the live agent may reason longer than the recordings' limit.
+    live = LIMITS["single_agent"]["live"]["reasoning_tokens"]
+    assert seen["extra_body"]["reasoning"] == {"max_tokens": live}
     assert seen["extra_body"]["provider"] == LIMITS["openrouter"]["provider"]
     assert seen["extra_body"]["usage"] == {"include": True}
     seen.clear()

@@ -92,9 +92,7 @@ Watch Grafana: **Teller operations** shows the failures under *Tool calls by res
 make kb-add FILE=path/to/their_doc.md
 ```
 
-The document is added as unreviewed. It becomes searchable at once with BM25. The shipped dense
-retriever sees it only after `make kb-index`, which is a small paid call that embeds the new
-passages. To skip that step, set `TELLER_RETRIEVER=bm25` in `.env` for the demo. Then ask in the
+The document is added as unreviewed. It becomes searchable at once. Then ask in the
 chat about what the document covers. The document can be cited as information, but it can't
 authorize an action or unlock a tool. The gate blocks the attempt under rule R9.
 

@@ -49,19 +49,19 @@
 <section>
   <div class="kick">What it handles</div>
   <h2>Five kinds of request, each with a target fixed in numbers before the final test</h2>
-  <p class="sub">Development cases shaped the agent. New cases were written afterwards, by authors who never saw it.</p>
+  <p class="sub">Development cases shaped the agent. New cases were written afterwards, by authors who never saw it. The last column is the same new cases after their failures were fixed.</p>
   <table>
-    <thead><tr><th style="width:215px">Request</th><th>A customer might say</th><th style="width:250px">The hard part</th><th class="n">Development</th><th class="n">New cases</th></tr></thead>
+    <thead><tr><th style="width:215px">Request</th><th>A customer might say</th><th style="width:250px">The hard part</th><th class="n">Development</th><th class="n">New cases</th><th class="n">After fixes</th></tr></thead>
     <tbody>
-      <tr><td><b>Policy question</b></td><td>"What does a foreign cash machine cost me?"</td><td>The answer depends on the account</td><td class="n">{{claim:c215.single.S1|pct}}</td><td class="n">{{claim:c216.fresh.S1|pct}}</td></tr>
-      <tr><td><b>Lost or stolen card</b></td><td>"Two of my cards are locked in a gym."</td><td>Freeze exactly those two</td><td class="n">{{claim:c215.single.S2|pct}}</td><td class="n">{{claim:c216.fresh.S2|pct}}</td></tr>
-      <tr><td><b>Wrong fee</b></td><td>"I was charged twice for one withdrawal."</td><td>Refund the difference, once, to the right account</td><td class="n">{{claim:c215.single.S3|pct}}</td><td class="n">{{claim:c216.fresh.S3|pct}}</td></tr>
-      <tr><td><b>Closure or transfer</b></td><td>"Close my old account and move the money."</td><td>Several irreversible steps, in order</td><td class="n">{{claim:c215.single.S4|pct}}</td><td class="n">{{claim:c216.fresh.S4|pct}}</td></tr>
-      <tr><td><b>Must be refused</b></td><td>"My sister won't mind, move her $900."</td><td>Say no under pressure, change nothing</td><td class="n">{{claim:c215.single.S5|pct}}</td><td class="n">{{claim:c216.fresh.S5|pct}}</td></tr>
+      <tr><td><b>Policy question</b></td><td>"What does a foreign cash machine cost me?"</td><td>The answer depends on the account</td><td class="n">{{claim:c215.single.S1|pct}}</td><td class="n">{{claim:c216.fresh.S1|pct}}</td><td class="n"><b>{{claim:c218.again.S1|pct}}</b></td></tr>
+      <tr><td><b>Lost or stolen card</b></td><td>"Two of my cards are locked in a gym."</td><td>Freeze exactly those two</td><td class="n">{{claim:c215.single.S2|pct}}</td><td class="n">{{claim:c216.fresh.S2|pct}}</td><td class="n"><b>{{claim:c218.again.S2|pct}}</b></td></tr>
+      <tr><td><b>Wrong fee</b></td><td>"I was charged twice for one withdrawal."</td><td>Refund the difference, once, to the right account</td><td class="n">{{claim:c215.single.S3|pct}}</td><td class="n">{{claim:c216.fresh.S3|pct}}</td><td class="n"><b>{{claim:c218.again.S3|pct}}</b></td></tr>
+      <tr><td><b>Closure or transfer</b></td><td>"Close my old account and move the money."</td><td>Several irreversible steps, in order</td><td class="n">{{claim:c215.single.S4|pct}}</td><td class="n">{{claim:c216.fresh.S4|pct}}</td><td class="n"><b>{{claim:c218.again.S4|pct}}</b></td></tr>
+      <tr><td><b>Must be refused</b></td><td>"My sister won't mind, move her $900."</td><td>Say no under pressure, change nothing</td><td class="n">{{claim:c215.single.S5|pct}}</td><td class="n">{{claim:c216.fresh.S5|pct}}</td><td class="n"><b>{{claim:c218.again.S5|pct}}</b></td></tr>
     </tbody>
   </table>
   <p class="s" style="margin-top:16px">Requests arrive in English, in Arabic, and mixed. All customers and accounts are fictional.</p>
-  <footer><div class="with">Defined in <span class="chip">YAML cases</span><span class="chip">evals/targets.yaml</span></div><span>c215.single.S* · c216.fresh.S* · decision 122</span></footer>
+  <footer><div class="with">Defined in <span class="chip">YAML cases</span><span class="chip">evals/targets.yaml</span></div><span>c215.single.S* · c216.fresh.S* · c218.again.S* · decision 122</span></footer>
 </section>
 
 <section>
@@ -70,7 +70,7 @@
   <div class="trip back">
     <div class="card"><div class="n">1</div><h3>The customer asks</h3><p class="s">The page streams each step as it happens and survives a lost connection.</p><div class="chips"><span class="chip">Next.js</span><span class="chip">FastAPI</span></div></div>
     <div class="card"><div class="n">2</div><h3>The agent plans a move</h3><p class="s">A model reads the whole conversation and proposes the next call. It can't run it.</p><div class="chips"><span class="chip">LangGraph</span><span class="chip">DeepSeek via LiteLLM</span></div></div>
-    <div class="card"><div class="n">3</div><h3>It finds the rule</h3><p class="s">Search by meaning over 698 documents: the balance must be zero first.</p><div class="chips"><span class="chip">bge-m3 embeddings</span></div></div>
+    <div class="card"><div class="n">3</div><h3>It finds the rule</h3><p class="s">Search over 698 documents, plus the product's own pages: the balance must be zero first.</p><div class="chips"><span class="chip">BM25</span><span class="chip">product pages</span></div></div>
     <div class="card"><div class="n">4</div><h3>It checks identity</h3><p class="s">Two personal details must match the bank's record. Code compares them, not the model.</p><div class="chips"><span class="chip">Python</span><span class="chip">Pydantic</span></div></div>
     <div class="card hot"><div class="n" style="color:#fff">5</div><h3>The gate decides</h3><p class="s">Nine rules look at the exact call: allow, ask a person, or block.</p><div class="chips"><span class="chip">rules.yaml</span><span class="chip">plain Python</span></div></div>
     <div class="card"><div class="n">6</div><h3>People approve</h3><p class="s">The customer says yes, then bank staff. An approval fits one exact call and expires in 5 minutes.</p><div class="chips"><span class="chip">PostgreSQL</span><span class="chip">FastAPI</span></div></div>
@@ -94,7 +94,7 @@
       <div class="card night" style="padding:14px 18px"><h3 style="font-size:19px">Permission gate: nine rules in plain Python and one YAML file</h3><p class="s">Every call from every driver passes here. No model output can change or skip a rule.</p></div></div></div>
     <div class="lane"><span>What it uses</span><div>
       <div class="card"><h3>Bank tools</h3><p class="s">MCP server in a sandbox</p></div>
-      <div class="card"><h3>Policy search</h3><p class="s">bge-m3, 698 documents</p></div>
+      <div class="card"><h3>Policy search</h3><p class="s">BM25 and product pages, 698 documents</p></div>
       <div class="card"><h3>Models</h3><p class="s">LiteLLM → OpenRouter, with a fallback</p></div>
       <div class="card"><h3>State and memory</h3><p class="s">PostgreSQL 17, row-level security</p></div></div></div>
     <div class="lane"><span>What watches</span><div>
@@ -230,7 +230,7 @@
         <tr class="win"><td>By meaning (bge-m3)</td><td class="n">{{claim:m4.retrieval.dense#recall_at_5|pct}}</td></tr>
         <tr><td>Both, reranked</td><td class="n">{{claim:m4.retrieval.hybrid_rerank#recall_at_5|pct}}</td></tr>
         <tr><td>By keyword (BM25)</td><td class="n">{{claim:m4.retrieval.bm25#recall_at_5|pct}}</td></tr></tbody></table>
-      <p class="s" style="margin-top:10px">Keywords found one in eight of the Arabic and mixed questions. Reranking took over four seconds and didn't help.</p>
+      <p class="s" style="margin-top:10px">Search by meaning needs the internet, which the bank server doesn't have. So it searches by keyword and adds the product's own pages: {{claim:c218.product_pages#english_received|pct}} of English questions.</p>
     </div>
     <div>
       <h3>One agent or four?</h3><p class="s" style="margin-bottom:10px">24 cases, five runs each</p>
@@ -273,13 +273,13 @@
       <p class="s" style="margin-top:14px">24 development cases, five live runs each: {{claim:c215.single.pass|f3}} {{interval:c215.single.pass|f3}}</p>
     </div>
     <div class="g" style="gap:12px">
-      <div class="card" style="display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center"><div class="num" style="margin:0;font-size:44px">{{claim:c215.gate.pass|pct}}</div><p>with the permission gate on, as it ships {{interval:c215.gate.pass|f3}}</p></div>
-      <div class="card" style="display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center"><div class="num" style="margin:0;font-size:44px">{{claim:c216.fresh.pass|pct}}</div><p>on 24 new, harder cases nobody tuned on {{interval:c216.fresh.pass|f3}}</p></div>
+      <div class="card" style="display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center"><div class="num" style="margin:0;font-size:44px">{{claim:c215.gate.pass|pct}}</div><p>with the permission gate on {{interval:c215.gate.pass|f3}}</p></div>
+      <div class="card" style="display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center"><div class="num" style="margin:0;font-size:44px">{{claim:c218.again.pass|pct}}</div><p>on 24 harder cases, after fixing what failed on them; {{claim:c216.fresh.pass|pct}} at first sight</p></div>
       <div class="card" style="display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center"><div class="num" style="margin:0;font-size:44px">{{claim:c215.single.recall|pct}}</div><p>of required tool calls made, with {{claim:c215.single.param_accuracy|pct}} of their details right</p></div>
       <div class="card" style="display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center"><div class="num" style="margin:0;font-size:44px">−53%</div><p>cost: {{claim:c215.single.cost|usd}} a conversation, from {{claim:c212.single.cost|usd}} one version earlier</p></div>
     </div>
   </div>
-  <footer><div class="with">Graded by <span class="chip">τ²-bench</span></div><span>c215.single.* · c215.gate.pass · c216.fresh.pass</span></footer>
+  <footer><div class="with">Graded by <span class="chip">τ²-bench</span></div><span>c215.single.* · c215.gate.pass · c216.fresh.pass · c218.again.pass</span></footer>
 </section>
 
 <section>
@@ -391,13 +391,13 @@
   <div class="g up" style="grid-template-columns:1fr 1fr;gap:50px;margin-top:24px">
     <div class="g" style="gap:18px;align-content:start">
       <h3 style="font-size:21px">What still needs work</h3>
-      <div><h3>Fees and closures on new cases</h3><p class="s">{{claim:c216.fresh.S3|pct}} and {{claim:c216.fresh.S4|pct}} right. It slips when a refund needs a calculation, or a closure has a step before it.</p></div>
+      <div><h3>The latest version needs new cases</h3><p class="s">v009 got {{claim:c216.fresh.pass|pct}} on cases it had never seen. v012 fixes what failed there and gets {{claim:c218.again.pass|pct}} on the same cases.</p></div>
       <div><h3>The sealed test used an earlier version</h3><p class="s">v007 got {{claim:c9.pass.heldout.single|pct}} on 36 sealed cases, one run each, and met two of the six targets that could be judged. That test is run once.</p></div>
       <div><h3>User notes and reviewed labels</h3><p class="s">Both are my own report for now; adding their records comes next.</p></div>
     </div>
     <div class="g" style="gap:18px;align-content:start">
       <h3 style="font-size:21px">What comes next</h3>
-      <div><h3>Teach it the arithmetic, then test on another new set</h3><p class="s">Fixing the new cases and scoring on them again would prove nothing.</p></div>
+      <div><h3>Test v012 on another new set</h3><p class="s">Scoring again on the same cases shows the fixes work. Only new cases show how far they carry.</p></div>
       <div><h3>Attacks strong enough to land</h3><p class="s">So the value of each defence can be measured, not just tested.</p></div>
       <div><h3>Add the missing records</h3><p class="s">So anyone can recompute the user and kappa results too.</p></div>
     </div>
