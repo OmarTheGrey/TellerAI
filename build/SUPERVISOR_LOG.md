@@ -78,3 +78,11 @@ Kept by the session that builds Teller (`SPEC.md` A21). Every checkpoint, pick, 
 - **Recorded:** `results/musthaves/`, claim `c214.musthaves`, `make musthaves`.
 - **Report:** a must-haves section in `docs/report.md` and the PDF (now 18 pages). The PDF cover said 10 of 13 criteria; it now says 11, as chapter 1 already did.
 - **Not changed:** no grader, split, case, expected call or threshold.
+
+## Decision 215 (2026-12-22): 150,000-token window, prompt v009, search limit (owner's request)
+
+- **Request:** raise the single agent's scores much further; raise the context window from 16,000 to 150,000 tokens, for the multi-agent too, everywhere.
+- **Done:** the live window for both patterns, full evidence for the single agent, prompts v008 and v009, 10 searches a customer turn, and the output guard's document-ID fix. Details in `docs/decisions/215-150k-window.md`.
+- **Results (dev, live):** single agent 0.983 and 0.967 with the gate (24 × 5 each); multi-agent 5 of 10 before its row ran out. Records in `results/v215/`, claims `c215.*`.
+- **Not done:** recorded mode (traffic, ci12, e2e) still replays v001 with 16,000 tokens. Recording the traffic set again costs more than the budget leaves outside its 15% reserve.
+- **Not changed:** no grader, expected call, split, case or threshold. The held-out cases were not opened or run.

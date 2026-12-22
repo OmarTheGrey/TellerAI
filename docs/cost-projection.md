@@ -29,9 +29,9 @@ Basis: *spent (ledger)* is what a row that has already run cost, from the ledger
 | media_capture | single | 120 | 0.0854 | 10.25 | spent (ledger) + 70 projected | no | - |
 | reruns_212 | single | 168 | 0.0127 | 2.14 | spent (ledger) + 8 projected | no | - |
 | reruns_212_gate | single | 120 | 0.0112 | 1.35 | spent (ledger) | no | - |
-| reruns_215 | single | 168 | 0.0177 | 2.98 | measured | no | - |
-| reruns_215_gate | single | 120 | 0.0177 | 2.13 | measured | no | - |
-| reruns_215_multi | multi | 24 | 0.0152 | 0.36 | measured | no | - |
+| reruns_215 | single | 168 (unit: conversation) | 0.0080 | 1.34 | estimated | no | - |
+| reruns_215_gate | single | 120 (unit: conversation) | 0.0080 | 0.96 | estimated | no | - |
+| reruns_215_multi | multi | 24 | 0.0222 | 0.53 | spent (ledger) + 14 projected | no | - |
 | reruns_212_multi | multi | 120 | 0.0228 | 2.74 | spent (ledger) | no | - |
 | rerecord_small | multi | 104 | 0.0149 | 1.55 | spent (ledger) + 80 projected | yes | - |
 | final | multi | 108 | 0.0152 | 1.64 | measured | yes | - |
@@ -50,7 +50,7 @@ Basis: *spent (ledger)* is what a row that has already run cost, from the ledger
 
 Measured cost per conversation: multi $0.0152, single $0.0177, workflow $0.0100.
 
-Total: $45.01
+Total: $42.37
 
 Ceiling $45.00, of which $38.25 can be reserved; the projection does not fit.
-Rows `budget.py drop-plan` would drop, in order: nightly_demo, fuzz_live, redteam_declined, tau_heldout, models, gepa (projection after drops: $42.93).
+Rows `budget.py drop-plan` would drop, in order: nightly_demo, fuzz_live, redteam_declined, tau_heldout, models, gepa (projection after drops: $40.29).

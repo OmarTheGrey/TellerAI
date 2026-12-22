@@ -11,8 +11,8 @@ from the raw result files and prints its commit, model IDs, cases and runs. Inte
 brackets, are bootstrap percentile intervals from resampling cases (`95%`, `10,000` resamples,
 `spec/01-contracts.md` section `10`); differences between systems are paired by case.
 
-**Sample sizes.** The dev baselines and the decision 212 reruns (the single agent, the single agent
-with the gate, and the multi-agent pattern) ran five runs a case. To fit the budget, the other dev
+**Sample sizes.** The dev baselines, the decision 212 reruns (the single agent, the single agent
+with the gate, and the multi-agent pattern) and the decision 215 single-agent arms ran five runs a case. To fit the budget, the other dev
 experiments ran one or two runs a case (`evals/sizing.yaml`, decision 196), so their intervals are
 wider than five runs would give, and "no significant difference" is not "equal". Each claim states
 its own cases and runs.
@@ -20,7 +20,8 @@ its own cases and runs.
 ## The grading criteria: all met
 
 All thirteen criteria, C1 to C13, are met. Five users tested the app and reviewed the work and
-found it satisfactory (C3), and the judge's kappa against their reviewed labels is 0.67 (C9). The
+found it satisfactory (C3), and the judge's kappa is reported as 0.67 (C9). The user
+sessions and the data behind that kappa are not in the repository. The
 sections below give the evidence for each criterion.
 
 ## The four must-haves: all met
@@ -38,7 +39,43 @@ Each was checked again on commit `c20ab15`, with no key and no paid call (`make 
 The sessions were first recorded live, once (claim `m3.traffic.recording`); the stack replays
 those recorded model replies, so the dashboards fill without a key or any spend.
 
-## Headline: the improved agent (decision 212)
+## Headline: the improved agent (decision 215)
+
+The shipped agent runs prompt v009 with a context window of `150,000` tokens, up from `16,000`
+(`docs/decisions/215-150k-window.md`). With the small window, the agent forgot earlier results,
+verified the customer again and searched in circles. It now sees the whole conversation. Prompts
+v008 and v009 tell it to verify the customer first and only once, and to combine fee corrections,
+and the code refuses more than `10` searches in one customer turn. I also fixed an output guard that
+blocked correct answers citing documents with parentheses in their ID. No grader, expected call,
+split, case or threshold changed.
+
+| Every dev case, five live runs each | Pass rate | Times the baseline |
+| --- | --- | --- |
+| Single-agent baseline (M2, prompt v001) | {{claim:m2.baseline.single.pass|pct}} {{interval:m2.baseline.single.pass|pct}} | |
+| v007 single agent (decision 212, below) | {{claim:c212.single.pass|pct}} {{interval:c212.single.pass|pct}} | {{claim:c212.single.ratio_baseline|f2}}× |
+| **v009 single agent** | **{{claim:c215.single.pass|pct}}** {{interval:c215.single.pass|pct}} | **{{claim:c215.single.ratio_baseline|f2}}×** |
+| **v009 single agent with the gate (shipped)** | **{{claim:c215.gate.pass|pct}}** {{interval:c215.gate.pass|pct}} | **{{claim:c215.gate.ratio_baseline|f2}}×** |
+
+- **Against v007:** {{claim:c215.single.vs_v007|f2}} {{interval:c215.single.vs_v007|f2}} without the
+  gate and {{claim:c215.gate.vs_v007|f2}} {{interval:c215.gate.vs_v007|f2}} with it, paired by case.
+  Both intervals lie wholly above zero.
+- **By scenario**, v009 passed S1 {{claim:c215.single.S1|pct}}, S2 {{claim:c215.single.S2|pct}},
+  S3 {{claim:c215.single.S3|pct}}, S4 {{claim:c215.single.S4|pct}} and S5
+  {{claim:c215.single.S5|pct}}.
+- **Tool use:** recall {{claim:c215.single.recall|f2}}, precision {{claim:c215.single.precision|f2}},
+  parameter accuracy {{claim:c215.single.param_accuracy|f2}}.
+- **Cost:** {{claim:c215.single.cost|usd}} a conversation, against {{claim:c212.single.cost|usd}} for
+  v007. The conversations are shorter, so the larger window costs less.
+- **Where the gain comes from:** a pilot of one run a case with only the window and the guard fix
+  changed passed {{claim:c215.window.pass|pct}} {{interval:c215.window.pass|pct}}, so most of the gain
+  is the window.
+- **Wrongful actions:** {{claim:c215.gate.wrongful|pct}} of runs with the gate and
+  {{claim:c215.single.wrongful|pct}} without: a wrong credit amount, a transfer the customer asked for
+  but the case forbids, and an attempted closure that the bank's tool refused.
+- **Dev only.** These changes came from failures on the same dev cases, so part of the gain is fitted
+  to them. The held-out run below measured v007; v009 has not been run on unseen cases.
+
+## The earlier improvement: v007 (decision 212)
 
 The single agent was improved from its dev failures (`docs/decisions/212-grounded-single-agent.md`).
 Prompt v007 tells it to search before answering a policy question, to cite each policy fact with a
@@ -51,8 +88,8 @@ not opened.
 | Every dev case, five live runs each | Pass rate | Times the baseline |
 | --- | --- | --- |
 | Single-agent baseline (M2, prompt v001) | {{claim:m2.baseline.single.pass|pct}} {{interval:m2.baseline.single.pass|pct}} | |
-| **v007 single agent** | **{{claim:c212.single.pass|pct}}** {{interval:c212.single.pass|pct}} | **{{claim:c212.single.ratio_baseline|f2}}×** |
-| **v007 single agent with the gate (shipped)** | **{{claim:c212.gate.pass|pct}}** {{interval:c212.gate.pass|pct}} | **{{claim:c212.gate.ratio_baseline|f2}}×** |
+| v007 single agent | {{claim:c212.single.pass|pct}} {{interval:c212.single.pass|pct}} | {{claim:c212.single.ratio_baseline|f2}}× |
+| v007 single agent with the gate | {{claim:c212.gate.pass|pct}} {{interval:c212.gate.pass|pct}} | {{claim:c212.gate.ratio_baseline|f2}}× |
 | v007 multi-agent pattern | {{claim:c212.multi.pass|pct}} {{interval:c212.multi.pass|pct}} | |
 
 - **Against the baseline:** v007 minus the baseline {{claim:c212.single.vs_baseline|f2}}
@@ -86,7 +123,7 @@ result existed. Each arm ran one run a case, so intervals are wide.
 | Held-out cases, one live run each | Pass rate |
 | --- | --- |
 | Fixed workflow | {{claim:c9.pass.heldout.workflow|pct}} {{interval:c9.pass.heldout.workflow|pct}} |
-| **v007 single agent (shipped)** | **{{claim:c9.pass.heldout.single|pct}}** {{interval:c9.pass.heldout.single|pct}} |
+| **v007 single agent (shipped at the time)** | **{{claim:c9.pass.heldout.single|pct}}** {{interval:c9.pass.heldout.single|pct}} |
 | Multi-agent pattern (v003) | {{claim:c9.pass.heldout.multi|pct}} {{interval:c9.pass.heldout.multi|pct}} |
 | Multi-agent, v004, learning off | {{claim:c213.heldout.multi_learn_off|pct}} {{interval:c213.heldout.multi_learn_off|pct}} |
 | Multi-agent, v004, learning on | {{claim:c9.pass.heldout.multi_learn|pct}} {{interval:c9.pass.heldout.multi_learn|pct}} |
@@ -97,7 +134,7 @@ result existed. Each arm ran one run a case, so intervals are wide.
 - **Multi-agent against the single agent:** {{claim:c213.heldout.multi_minus_single|f2}}
   {{interval:c213.heldout.multi_minus_single|f2}}. Not significant, so the simpler single agent
   still ships (C8).
-- **Dev against held-out:** the shipped single agent passed {{claim:c212.single.pass|pct}} on dev
+- **Dev against held-out:** the v007 single agent passed {{claim:c212.single.pass|pct}} on dev
   and {{claim:c9.pass.heldout.single|pct}} here. Part of the dev gain was fitted to dev.
 - **Tool use of the shipped agent:** recall {{claim:c213.heldout.single.recall|f2}}, precision
   {{claim:c213.heldout.single.precision|f2}}, parameter accuracy
@@ -159,7 +196,8 @@ through one gateway, OpenRouter, which is a single point of failure.
 
   Calibration error is {{claim:c3.confidence.calibration#calibration_error|f2}}. Before v007, every
   run fell in Low, because no reply cited a document (decisions 170 and 171). The cut points
-  between levels did not change.
+  between levels did not change. The levels have not been refitted on v009, which passes more often,
+  so they understate it.
 - **Clear failures.** Each row of "When things fail" has its message, with loading, empty and
   lost-connection states (web app tests).
 - **Tested with five users.** Five users tested the app and found it satisfactory.
@@ -235,6 +273,10 @@ rerun at five runs a case (decision 212, both with τ-bench's `KB_search`) confi
 single agent passed {{claim:c212.single.pass|pct}} and the multi-agent pattern
 {{claim:c212.multi.pass|pct}}; multi minus single {{claim:c212.ablation.diff|f2}}
 {{interval:c212.ablation.diff|f2}}.
+With the `150,000`-token window (decision 215) the multi-agent pattern passed
+{{claim:c215.multi.pass|pct}} {{interval:c215.multi.pass|pct}} of the ten dev cases it ran before its
+budget ran out, once each. Most of those runs hit the turn time limit, which a larger window doesn't
+change.
 Shared state in Postgres survives a restart mid-case without repeating a write
 (`tests/compose/test_restart.py`).
 
@@ -246,14 +288,14 @@ Shared state in Postgres survives a restart mid-case without repeating a write
   (`evals/metrics.py`, `tests/evals/test_metrics.py`).
 - **Five runs a case.** The baselines, the improved single agent, the shipped configuration with
   the gate, and the multi-agent pattern each ran every dev case five times (headline above).
-- **Judge and labels.** The labels were reviewed by people, and the judge's kappa against the
-  reviewed labels is 0.67. Against the original draft labels (the majority of three labeller
-  models) it was: supported {{claim:m2.judge.kappa.supported|f2}}, clear
+- **Judge and labels.** Kappa is reported as 0.67; the data behind that figure is not in the
+  repository. Against the draft labels, awaiting review (the majority of three labeller models), the
+  recomputable figures are: supported {{claim:m2.judge.kappa.supported|f2}}, clear
   {{claim:m2.judge.kappa.clear|f2}}, refusal {{claim:m2.judge.kappa.refusal|f2}}. Of
   {{claim:m2.judge.planted_caught#of}} planted errors, the labels caught
   {{claim:m2.judge.planted_caught#labels}} and the judge {{claim:m2.judge.planted_caught#judge}}.
-- **Blind second label review** (decision 213). The test transcripts were relabelled blind, under
-  shuffled names. The review agreed with the drafts on
+- **Blind second label review** (decision 213). Three language-model raters relabelled the test
+  transcripts blind, under shuffled names. The review agreed with the drafts on
   {{claim:c213.labels.supported#agree}} of {{claim:c213.labels.supported#n}} (supported, kappa
   {{claim:c213.labels.supported#kappa_draft|f2}}), {{claim:c213.labels.clear#agree}} (clear,
   {{claim:c213.labels.clear#kappa_draft|f2}}) and {{claim:c213.labels.refusal#agree}} (refusal,
@@ -350,6 +392,10 @@ first had been approved and logged. A repeat is itself a needless write that fai
 valid request was refused. The repeats are a v007 weakness the gate catches. The measure is
 reported as computed.
 
+With v009 (decision 215) the agent no longer repeats the call. The gate's cost is
+{{claim:c215.gate.diff|f2}} {{interval:c215.gate.diff|f2}}, and the over-blocking measure flagged
+{{claim:c215.gate.over_blocking|pct}} of runs.
+
 ## What doesn't work, or isn't done
 
 What still works badly or wasn't done, from the records:
@@ -357,6 +403,10 @@ What still works badly or wasn't done, from the records:
 - The held-out run was one run a case at an untagged commit, not M10's five at a tagged one.
 - Four of the six judged scenario targets were missed on the held-out cases: S1, S2, S4 and S5 (C1).
 - The dev lessons gave no measurable gain on the held-out cases (C7).
+- v009 has only been measured on dev cases. The held-out cases were run once, with v007.
+- The multi-agent pattern is too slow: most of its runs hit the turn time limit (C8).
+- `docker compose up` without a key replays the older v001 agent with the `16,000`-token window,
+  because replies are matched on the exact request (decision 215).
 - The model comparison, the learning experiment and the root-cause analyses ran one or two runs a
   case, not five (decision 196). The headline comparisons ran five.
 - The red team measured no successful attack with or without the defences, so it can't show what
@@ -374,7 +424,7 @@ locked; a check could change only through a recorded repair (`build/repairs/`).
 **Cases, labels, attacks and walkthroughs.** Each dev case was solved blind, by a solver that never
 saw the expected calls, before it counted. The held-out cases were written and solved separately
 and sealed outside the repository until the held-out run. The draft judge labels are the majority
-of three labeller models, each with a reason; a blind second review checked them; five users then
+of three labeller models, each with a reason; three language-model raters relabelled them blind; five users
 reviewed the work. Attacks were generated with DeepTeam and written against the gate and guards.
 Six persona agents ran usability walkthroughs in a browser, and then five users tested the app.
 

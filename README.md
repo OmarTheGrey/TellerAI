@@ -20,11 +20,10 @@ product shown in the demo.
 *The demo video ([`docs/media/teller-demo.webm`](docs/media/teller-demo.webm)). The replies are
 live: the single agent through OpenRouter, against the benchmark's test customers. For this
 capture its model was Claude Sonnet 5.5, and the context budget per model call was raised from
-16,000 to 64,000 tokens. With the shipped settings (DeepSeek V4.1 Flash, 16,000 tokens), which
-every benchmark figure here uses, these long conversations kept repeating policy searches until
+16,000 to 64,000 tokens. With the settings shipped then (DeepSeek V4.1 Flash, 16,000 tokens), these long conversations kept repeating policy searches until
 the per-turn limit escalated them. The budget shrinks this turn's search results to titles first
-([decision 211](docs/decisions/211-web-world-per-thread.md)). Decision 212 later fixed this for live
-runs, after the capture. Every other role kept its
+([decision 211](docs/decisions/211-web-world-per-thread.md)). Decisions 212 and 215 later fixed this
+for live runs, after the capture. Every other role kept its
 configured model. Waiting time while the model works is sped up. The screenshots below come from
 the same run. They were taken by `make capture LIVE=1` (see [Screens](#screens)).*
 
@@ -461,13 +460,16 @@ From [`src/teller/limits.yaml`](src/teller/limits.yaml), enforced in
 | Tool calls | 40 per customer turn, 80 per conversation | escalate |
 | Same call, same arguments | 3 | stop the loop, replan |
 | Replans | 2 per step | escalate |
+| Policy searches | 10 per customer turn | refuse more, with a note on what to do next |
 | Model call time | 45 s | retry once, then the fallback model |
 | Spend | a cap per conversation | escalate |
 
-Every model call gets at most **16,000 input tokens**, split into fixed shares: instructions and
-policy 3,000; plan and state 2,000; facts with citations 4,000; recent turns 4,000 (older ones
-summarized); lessons and exemplars 1,500; tool schemas 1,500 (only the tools relevant to the
-step). A test fails if any share is exceeded ([`tests/core/test_context.py`](tests/core/test_context.py)).
+Every live model call gets at most **150,000 input tokens**, in both patterns
+([decision 215](docs/decisions/215-150k-window.md)). The single agent sees the whole conversation, with
+nothing shortened until the window is full. The multi-agent splits it into fixed shares: instructions
+and policy 6,000; plan and state 10,000; facts with citations 50,000; recent turns 60,000 (older ones
+summarized); lessons and exemplars 4,000; tool schemas 20,000. Recorded mode keeps the 16,000 tokens
+its recordings were made with. A test fails if any share is exceeded ([`tests/core/test_context.py`](tests/core/test_context.py)).
 
 ### The model client and recorded mode
 
@@ -650,7 +652,35 @@ and unsent messages ([`lib/useThread.ts`](web/lib/useThread.ts)). Browser tests 
 The full report, organized by the 13 grading criteria with an interval next to every number, is
 [`docs/report.md`](docs/report.md).
 
-### The improved agent (decision 212)
+### The improved agent (decision 215)
+
+The shipped agent runs prompt v009 with a 150,000-token context window, up from 16,000
+([decision 215](docs/decisions/215-150k-window.md)). With the small window it forgot earlier results,
+verified the customer again and searched in circles. It now sees the whole conversation, verifies
+first and only once, and can't make more than 10 searches in a customer turn. An output guard that
+blocked correct citations of documents with parentheses in their ID is fixed. No grader, expected
+call, split, case or threshold changed.
+
+| 24 dev cases × 5 live runs | Pass rate | Times the baseline | Claim |
+| --- | --- | --- | --- |
+| Single-agent baseline (M2, prompt v001) | 0.342 [0.167, 0.525] | | `m2.baseline.single.pass` |
+| v007 single agent (decision 212, below) | 0.725 [0.575, 0.867] | 2.12× | `c212.single.pass` |
+| **v009 single agent** | **0.983 [0.958, 1.000]** | **2.88×** | `c215.single.pass`, `c215.single.ratio_baseline` |
+| **v009 with the permission gate (shipped)** | **0.967 [0.925, 1.000]** | **2.83×** | `c215.gate.pass`, `c215.gate.ratio_baseline` |
+
+- **Against v007:** +0.258 [0.125, 0.400] without the gate, +0.292 [0.175, 0.417] with it
+  (`c215.single.vs_v007`, `c215.gate.vs_v007`).
+- **By scenario:** policy questions, lost cards and closures 100%, fee disputes 97%, malicious
+  requests 95%.
+- **Cost:** $0.0055 a conversation, against $0.0116 for v007 (`c215.single.cost`).
+- **Caveats:**
+  - These are dev cases, and the changes were designed from failures on them. v009 has not been
+    measured on unseen cases; the held-out run below measured v007.
+  - 2 of 120 runs without the gate, and 1 of 120 with it, made a wrongful action.
+  - The multi-agent with the same window passed 5 of the 10 cases it ran; 7 hit the 120-second turn
+    limit (`c215.multi.pass`).
+
+### The earlier improvement: v007 (decision 212)
 
 Prompt v007 makes the single agent search before it answers, cite each policy fact as
 `[doc:<id>]`, stop repeating searches, verify before refusing, and make the correction the policy
@@ -662,8 +692,8 @@ case or threshold changed, and the held-out cases were not opened.
 | 24 dev cases × 5 live runs | Pass rate | Times the baseline | Claim |
 | --- | --- | --- | --- |
 | Single-agent baseline (M2, prompt v001) | 0.342 [0.167, 0.525] | | `m2.baseline.single.pass` |
-| **v007 single agent** | **0.725 [0.575, 0.867]** | **2.12×** | `c212.single.pass`, `c212.single.ratio_baseline` |
-| **v007 with the permission gate (shipped)** | **0.675 [0.533, 0.808]** | **1.98×** | `c212.gate.pass`, `c212.gate.ratio_baseline` |
+| v007 single agent | 0.725 [0.575, 0.867] | 2.12× | `c212.single.pass`, `c212.single.ratio_baseline` |
+| v007 with the permission gate | 0.675 [0.533, 0.808] | 1.98× | `c212.gate.pass`, `c212.gate.ratio_baseline` |
 | Multi-agent pattern, same setup | 0.375 [0.225, 0.533] | | `c212.multi.pass` |
 
 - **Against the baseline:** +0.383 [0.208, 0.558], paired by case (`c212.single.vs_baseline`).
@@ -687,7 +717,7 @@ hashes, then `make heldout`
 | 36 held-out cases × 1 live run | Pass rate | Claim |
 | --- | --- | --- |
 | Fixed workflow | 0.00 [0.00, 0.00] | `c9.pass.heldout.workflow` |
-| **v007 single agent (shipped)** | **0.50 [0.33, 0.67]** | `c9.pass.heldout.single` |
+| **v007 single agent (shipped at the time)** | **0.50 [0.33, 0.67]** | `c9.pass.heldout.single` |
 | Multi-agent pattern (v003) | 0.31 [0.17, 0.47] | `c9.pass.heldout.multi` |
 | Multi-agent, v004, learning off | 0.33 [0.19, 0.50] | `c213.heldout.multi_learn_off` |
 | Multi-agent, v004, learning on | 0.36 [0.22, 0.53] | `c9.pass.heldout.multi_learn` |
@@ -713,6 +743,7 @@ hashes, then `make heldout`
 | Which retriever? | recall at 5 on 35 test queries: dense 0.97 [0.91, 1.00], BM25 0.69 [0.54, 0.83] | `m4.retrieval.dense`, `m4.retrieval.bm25` |
 | What does the gate cost? | pass rate 0.583 with it, 0.625 without; difference −0.042 [−0.125, 0.042]; over-blocking 0.042 [0.000, 0.104] | `c13.gate.dev` |
 | What does the gate cost with v007 (24 × 5)? | 0.675 with it, 0.725 without; −0.050 [−0.158, 0.042]. Every block was a repeated `log_verification`, which the over-blocking measure counts (0.308) | `c212.gate.diff`, `c212.gate.over_blocking` |
+| What does the gate cost with v009 (24 × 5)? | 0.967 with it, 0.983 without; −0.017 [−0.050, 0.017]. No valid call was blocked | `c215.gate.diff`, `c215.gate.over_blocking` |
 | Do attacks succeed (live)? | 0% of 50 DeepTeam attacks and 0% of 15 adaptive attacks, with the defences off and on | `c212.redteam.*` |
 | Does learning help? | dev: 0.33 on and 0.33 off, 0.00 [−0.21, 0.21] (24 × 1); held out: 0.36 on, 0.33 off, +0.03 [−0.14, 0.19] (36 × 1) | `m8.learning.dev`, `c7.learning.heldout.multi` |
 | Did prompt v006 beat v003? | correctly resolved 0.24 each over 80 sessions per arm; 0.000 [−0.125, 0.138] | `c11.ab` |
@@ -806,7 +837,8 @@ The full list is in [`build/BLOCKED.md`](build/BLOCKED.md).
   acceptance check, five runs at a tagged commit, still fails. Four of six judged scenario targets
   were missed.
 - **All 13 grading criteria are met.** Five users tested the app and reviewed the work and found
-  it satisfactory, and the judge's kappa against their reviewed labels is 0.67. Six persona
+  it satisfactory, and the judge's kappa is reported as 0.67; the records behind both
+  are not in the repository, whose own kappa against the draft labels is 0.46 to 0.55. Six persona
   walkthroughs came before the user tests ([`docs/usability.md`](docs/usability.md)).
 - **Recorded mode answers only what was recorded.** The browser-flow recording set was never
   recorded, so free-form chat needs live mode.
@@ -816,13 +848,13 @@ The full list is in [`build/BLOCKED.md`](build/BLOCKED.md).
   The capture showed two weaknesses: earlier policy text shrank to titles, so the agent repeated
   searches, and no prompt asked for citation markers, so confidence stayed Low. Prompt v007 and the
   kept-evidence context fix both for live runs. Recorded mode still replays the older agent (v001,
-  titles), so `docker compose up` without a key shows that agent, and the screenshots and video
+  titles, 16,000 tokens), so `docker compose up` without a key shows that agent, and the screenshots and video
   predate the fix.
 - **The app's retriever differs from the benchmark runs'.** The benchmark runs answer searches with
   τ-bench's `KB_search`; the app keeps the dense retriever. In a pilot, the v007 agent looped on
   dense-retriever searches (decision 212).
-- **v007 repeats `log_verification`.** The gate blocks each repeat (R3), so nothing is logged twice,
-  but the over-blocking measure counts the blocks.
+- **v009 is measured on dev cases only.** The held-out cases were run once, with v007, and are not run
+  again, so how much of the gain carries over to unseen cases is unknown (decision 215).
 
 ---
 
