@@ -11,6 +11,8 @@ import pytest
 
 from tests.gate.pg import DSN_VAR
 
+from ..pg_turns import take_turn
+
 
 @pytest.fixture
 def improver() -> Iterator[Any]:
@@ -24,6 +26,7 @@ def improver() -> Iterator[Any]:
     from teller.memory.expiry import apply_migrations
 
     admin = psycopg.connect(dsn, autocommit=True)
+    take_turn(admin)
     apply_migrations(admin)
     admin.execute("TRUNCATE app.lessons, app.exemplars, app.releases")
     conn = psycopg.connect(dsn, autocommit=True)

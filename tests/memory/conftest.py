@@ -12,6 +12,8 @@ from typing import Any
 
 import pytest
 
+from ..pg_turns import take_turn
+
 
 class NoDB:
     """A connection that must never be used: a refused write touches nothing."""
@@ -61,6 +63,7 @@ def pg() -> Iterator[PG]:
     from teller.memory.expiry import apply_migrations
 
     admin = _connect(dsn, None)
+    take_turn(admin)
     apply_migrations(admin)
     admin.execute("TRUNCATE app.customer_memory, app.lessons, app.exemplars")
     app, improver = _connect(dsn, "teller_app"), _connect(dsn, "teller_improver")

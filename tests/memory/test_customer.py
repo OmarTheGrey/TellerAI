@@ -91,3 +91,24 @@ def test_one_customer_cannot_read_another(pg: PG, clock: Clock) -> None:
         cur.execute("SELECT set_config('teller.customer_id', 'cust_a', true)")
         cur.execute("SELECT count(*) FROM app.customer_memory WHERE customer_id = 'cust_b'")
         assert cur.fetchone() == (0,)
+
+
+def test_two_processes_can_apply_the_migrations_at_once(pg: PG) -> None:
+    """Postgres refuses two GRANTs on one table at the same moment ("tuple concurrently updated"),
+    so the migrations take turns."""
+    import os
+    from concurrent.futures import ThreadPoolExecutor
+
+    from teller.memory.expiry import apply_migrations
+
+    from .conftest import _connect
+
+    def run(_: int) -> int:
+        conn = _connect(os.environ["TELLER_TEST_PG"], None)
+        try:
+            return sum(len(apply_migrations(conn)) for _ in range(4))
+        finally:
+            conn.close()
+
+    with ThreadPoolExecutor(6) as pool:
+        assert len(set(pool.map(run, range(6)))) == 1

@@ -9,6 +9,8 @@ from typing import Any
 
 import pytest
 
+from ..pg_turns import take_turn
+
 DSN_VAR = "TELLER_TEST_PG_DSN"
 
 
@@ -21,6 +23,7 @@ def pg_conn(sql_files: tuple[str, ...], tables: tuple[str, ...]) -> Iterator[Any
     from teller.gate.approvals import apply_sql
 
     conn = psycopg.connect(dsn)
+    take_turn(conn)
     apply_sql(conn, sql_files)
     with conn.cursor() as cur:
         for t in tables:

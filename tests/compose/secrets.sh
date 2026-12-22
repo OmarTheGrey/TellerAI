@@ -16,8 +16,10 @@ if git -c user.name=t -c user.email=t@example.invalid commit -qm leak > /dev/nul
   echo "FAIL: the commit hook let a secret through"; exit 1
 fi
 git -c user.name=t -c user.email=t@example.invalid commit -qm leak --no-verify    # past the hook
-if make -s secrets-history > /dev/null 2>&1; then echo "FAIL: history scan missed a committed secret"; exit 1; fi
-report="$(make -s secrets-history GITLEAKS_ARGS='--report-format json --report-path -' 2> /dev/null || true)"
+# One scan answers both: it must fail, and its report must name the rule without the secret.
+if report="$(make -s secrets-history GITLEAKS_ARGS='--report-format json --report-path -' 2> /dev/null)"; then
+  echo "FAIL: history scan missed a committed secret"; exit 1
+fi
 grep -q '"RuleID": "teller-canary"' <<< "$report"                     # and the custom config is loaded
 if grep -qF "$canary" <<< "$report"; then echo "FAIL: the report printed the secret"; exit 1; fi
 git reset -q --hard HEAD~1

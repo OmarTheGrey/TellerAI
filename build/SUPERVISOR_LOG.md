@@ -113,3 +113,5 @@ Kept by the session that builds Teller (`SPEC.md` A21). Every checkpoint, pick, 
 - **Dev check:** 24 of 24, one run each.
 - **Report:** the scope and next-steps sections are removed (owner's request). The facts they held are beside the evidence they concern or in Methods.
 - **Not changed:** no grader, expected call, split, case or threshold. No held-out case was opened.
+- **Deck:** the open-work and next-steps slide is now a closing slide (owner's request); the sealed test's result is on the targets slide.
+- **CI:** two test workers could apply the migrations at the same moment and fail each other, so migrations and the shared test database now take turns. The secret-scan job ran into its 20-minute limit as the history grew: the planted-secret check scans once where it scanned twice, and the limit is 45 minutes.
