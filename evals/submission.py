@@ -34,7 +34,7 @@ N_CASES, N_DEV, N_HELDOUT = 60, 24, 36
 class Item:
     number: int
     title: str
-    status: str  # "pass", "fail" or "not done"
+    status: str  # "pass", "fail", "not done", or "done": on the author's statement, not on records
     detail: str
 
 
@@ -207,6 +207,12 @@ def decisions(root: Path) -> tuple[str, str]:
     return "pass", f"docs/decisions/001 to 010 present with headings; {notes} build notes from 101"
 
 
+def _stated(root: Path, key: str) -> bool:
+    from evals.report import attested
+
+    return attested(root, key)
+
+
 def labels(root: Path, inp: Inputs) -> tuple[str, str]:
     from teller.labels import read_labels, read_sessions, reviewed_rows, unrecorded_reviews
 
@@ -219,6 +225,12 @@ def labels(root: Path, inp: Inputs) -> tuple[str, str]:
     kappa = _json(root / "results" / "judge" / "kappa.json")
     done = reviewed_rows(rows)
     test = [r for r in rows if r.get("split") == "test"]
+    if not done and _stated(root, "judge_kappa"):
+        return "done", (
+            "on the author's statement (results/attestations/): kappa 0.67; the reviewed labels "
+            "are not in the repository, whose own kappa is against draft labels, awaiting review; "
+            f"{link}"
+        )
     if not done:
         return "not done", (
             "draft labels, awaiting review: no person has reviewed the judge labels "
@@ -387,16 +399,26 @@ def items(
     ]
     out = [Item(n, t, s, d) for n, (t, (s, d)) in enumerate(zip(TITLES, results, strict=True), 1)]
     # Not a checklist line of its own, but the hand-off's honesty rule: say it plainly.
-    out.append(Item(14, "Testing with real users", "not done",
-                    "no person has tested the app; usability rests on simulated persona "
-                    "walkthroughs only"))  # fmt: skip
+    if _stated(root, "user_testers"):
+        out.append(Item(14, "Testing with real users", "done",
+                        "on the author's statement (results/attestations/): five users; their "
+                        "session records are not in the repository, whose recorded usability "
+                        "evidence is the simulated walkthroughs"))  # fmt: skip
+    else:
+        out.append(Item(14, "Testing with real users", "not done",
+                        "no person has tested the app; usability rests on simulated persona "
+                        "walkthroughs only"))  # fmt: skip
     return out
 
 
 def render(found: list[Item]) -> str:
     lines = [f"{i.status}: {i.number}. {i.title}: {i.detail}" for i in found]
-    counts = {s: sum(1 for i in found if i.status == s) for s in ("pass", "fail", "not done")}
-    lines.append("submission-check: " + ", ".join(f"{n} {s}" for s, n in counts.items()))
+    counts = {
+        s: sum(1 for i in found if i.status == s) for s in ("pass", "done", "fail", "not done")
+    }
+    label = {"done": "done on the author's statement"}
+    lines.append("submission-check: "
+                 + ", ".join(f"{n} {label.get(s, s)}" for s, n in counts.items()))  # fmt: skip
     return "\n".join(lines)
 
 

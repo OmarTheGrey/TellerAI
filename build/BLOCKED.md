@@ -42,9 +42,9 @@ submitted commit.
 |---|---|---|
 | 1. Clean clone starts, CI on the submitted commit | see CI | Every push to `main` runs it |
 | 2. 60 cases with splits and hashes | see decision 213 | The 36 held-out files were unsealed into `evals/cases/heldout/` for the held-out run (decision 213), next to the 24 dev cases |
-| 8. Labels reviewed | not done | The author states a kappa of 0.67 (`results/attestations/`), but no reviewed label is in the repository. Kappa is reported against the draft labels. A blind second review by model sessions (decision 213) is a second rater, not a person's review |
+| 8. Labels reviewed | done, on the author's statement | The author states a kappa of 0.67 (`results/attestations/`). No reviewed label is in the repository. Kappa is reported against the draft labels. A blind second review by model sessions (decision 213) is a second rater, not a person's review |
 | 13. Five demo checks on two sets of examiner inputs | pass | `build/exam/set1` and `set2` (decision 216) |
-| 14. Testing with real users | not done | The author states that five users tested the app (`results/attestations/`), but no session record is in the repository. The recorded usability evidence is the simulated walkthroughs |
+| 14. Testing with real users | done, on the author's statement | The author states that five users tested the app (`results/attestations/`). No session record is in the repository. The recorded usability evidence is the simulated walkthroughs |
 
 ## Resolved along the way
 
@@ -76,3 +76,11 @@ experiment folders. Real-user testing and a person's review of the judge labels 
 The held-out run and C7's learning arms are in `results/final/`, and the labels' second review by
 model sessions is in `results/judge/model_review.json`. The checks above are unchanged: M10 still
 wants five runs a case at a tagged commit, and item 8 still wants a person's review.
+
+## Users and labels (2026-12-22)
+
+The project's author states that five users tested the app and that the judge's kappa is 0.67, and marks
+both items done. `make submission-check` prints them as "done", on the author's statement, not as
+"pass", which needs the records. The two notes above, from decisions 212 and 213, describe the
+repository's own records. M10's locked check expects the label item to read "not done" while the labels
+in the repository are drafts, so that line of it fails too; M10 was already not accepted.

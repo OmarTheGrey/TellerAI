@@ -125,6 +125,18 @@ def test_complete_tree_passes_all_but_the_human_items(tmp_path: Path) -> None:
     assert not_pass == {8: "not done", 14: "not done"}
 
 
+def test_the_authors_statement_marks_both_done_and_says_so(tmp_path: Path) -> None:
+    complete_tree(tmp_path)
+    p = tmp_path / "results/attestations/2026-12-22.json"
+    p.parent.mkdir(parents=True)
+    p.write_text(json.dumps({"statements": {"user_testers": {}, "judge_kappa": {}}}), "utf-8")
+    items = by_number(run(tmp_path))
+    for n in (8, 14):
+        assert items[n].status == "done", "never `pass`: that needs the records"
+        assert "author's statement" in items[n].detail and "not in the" in items[n].detail
+    assert "2 done on the author's statement" in sub.render(list(items.values()))
+
+
 def test_label_review_not_done_while_draft(tmp_path: Path) -> None:
     complete_tree(tmp_path)
     line = sub.render([by_number(run(tmp_path))[8]])
