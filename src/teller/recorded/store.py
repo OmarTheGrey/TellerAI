@@ -6,6 +6,7 @@ import difflib
 import gzip
 import json
 import zlib
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -34,8 +35,11 @@ def _summary(request: dict[str, Any]) -> str:
 class RecordingSet:
     """Recorded replies for one set, keyed by request_key."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, replay_only: bool = False) -> None:
+        """`replay_only` keeps each reply but only the model, length and last message of its
+        request, which is a fraction of the memory; such a set can't be saved."""
         self.path = Path(path)
+        self.replay_only = replay_only
         self.name = self.path.name.split(".", 1)[0]
         self.entries: dict[str, dict[str, Any]] = {}
         self.profile: dict[str, Any] = {}
@@ -46,20 +50,27 @@ class RecordingSet:
 
     def _load(self) -> None:
         try:
-            raw = self.path.read_bytes()
+            empty = self.path.stat().st_size == 0
         except OSError as e:
             raise RecordingError(self.path, f"can't be read ({e})") from e
-        if not raw:
+        if empty:
             raise RecordingError(self.path, "is empty")
         try:
-            text = gzip.decompress(raw).decode("utf-8")
-        except (OSError, EOFError, zlib.error, UnicodeDecodeError) as e:
+            # A line at a time: the whole text at once is several times the size of what is kept.
+            with gzip.open(self.path, "rb") as fh:
+                self._read_lines(fh)
+        except (OSError, EOFError, zlib.error) as e:
             raise RecordingError(self.path, f"is not a gzip file of UTF-8 text ({e})") from e
-        for n, line in enumerate(text.splitlines(), start=1):
+
+    def _read_lines(self, lines: Iterable[bytes]) -> None:
+        seedless: dict[str, list[str]] = {}
+        for n, line in enumerate(lines, start=1):
             if not line.strip():
                 continue
             try:
                 entry = json.loads(line)
+            except UnicodeDecodeError as e:
+                raise RecordingError(self.path, f"is not a gzip file of UTF-8 text ({e})") from e
             except json.JSONDecodeError as e:
                 raise RecordingError(self.path, f"line {n} is not JSON ({e.msg})") from e
             if not isinstance(entry, dict) or "key" not in entry or "reply" not in entry:
@@ -68,9 +79,25 @@ class RecordingSet:
             # 199 dropped max_tokens) is found by today's requests.
             req = entry.get("request")
             key = request_key(req) if isinstance(req, dict) and req else entry["key"]
-            self.entries[key] = entry
             if entry.get("profile"):
                 self.profile = entry["profile"]
+            if self.replay_only:
+                if isinstance(req, dict) and req:
+                    bare = request_key({f: v for f, v in req.items() if f != "seed"})
+                    seedless.setdefault(bare, []).append(key)
+                    last = (req.get("messages") or [])[-1:]
+                    count = len(req.get("messages") or [])
+                    entry = {
+                        "key": entry["key"],
+                        "reply": entry["reply"],
+                        "request": {
+                            "model": req.get("model"),
+                            "messages": [None] * (count - len(last)) + last,
+                        },
+                    }
+            self.entries[key] = entry
+        if self.replay_only:
+            self._seedless = seedless
 
     def get(self, key: str) -> dict[str, Any] | None:
         entry = self.entries.get(key)
@@ -125,6 +152,8 @@ class RecordingSet:
         self.profile = profile
 
     def save(self) -> None:
+        if self.replay_only:
+            raise RuntimeError(f"{self.path.name} was opened for replay only")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         lines = [
             json.dumps(self.entries[k], sort_keys=True, ensure_ascii=False) + "\n"

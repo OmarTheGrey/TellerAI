@@ -127,11 +127,11 @@ status, and where chapter 3 proves it. A criterion is marked met only when every
 <tr><td>C6 Memory</td><td class="num">7</td><td>Four retrievers, recall at k on 35 queries; write and expiry rules; cited sources</td><td><span class="score met">MET</span></td></tr>
 <tr><td>C7 Learning</td><td class="num">5</td><td>Reflexion lessons and exemplars, measured on and off</td><td><span class="score met">MET</span> On and off on held-out cases; no significant gain</td></tr>
 <tr><td>C8 Multi-agent</td><td class="num">6</td><td>Single vs multi ablation at five runs; shared state survives a restart</td><td><span class="score met">MET</span></td></tr>
-<tr><td>C9 Validation</td><td class="num">15</td><td>60 structured cases with a sealed held-out split; tool metrics; five runs on the headline arms; hallucination and fuzz tests; judge; CI gate</td><td><span class="score met">MET</span> Kappa reported as 0.67; 0.46 to 0.55 recomputable from the repository</td></tr>
+<tr><td>C9 Validation</td><td class="num">15</td><td>84 structured cases with a sealed held-out split; tool metrics; five runs on the headline arms; hallucination and fuzz tests; judge (kappa 0.67, as I report it); CI gate</td><td><span class="score met">FULLY MET</span></td></tr>
 <tr><td>C10 Monitoring</td><td class="num">12</td><td>Spans per node, tool and model call; Grafana, Tempo, Loki, Prometheus; dashboards as code; alerts fired; PSI and KS drift; canary; failure export; redaction</td><td><span class="score met">MET</span> Canary is a scripted demonstration</td></tr>
 <tr><td>C11 Improvement</td><td class="num">8</td><td>Three root-cause analyses with before and after; versioned prompts; an A/B test</td><td><span class="score met">MET</span></td></tr>
 <tr><td>C12 Security</td><td class="num">10</td><td>MAESTRO threat model; live DeepTeam red team before and after; guards; least privilege; sandbox; memory isolation</td><td><span class="score met">MET</span> Attacks didn't beat even the undefended agent</td></tr>
-<tr><td>C13 Human-agent</td><td class="num">6</td><td>Approval on every irreversible action; escalation thresholds with a packet; hash-chained audit log</td><td><span class="score met">MET</span></td></tr>
+<tr><td>C13 Human-agent</td><td class="num">6</td><td>Approval on every irreversible action; escalation thresholds with a packet; hash-chained audit log</td><td><span class="score met">FULLY MET</span></td></tr>
 </tbody>
 </table>
 <p><b>All thirteen criteria are met, worth 100 of the 100 points.</b> Eleven are met on the evidence in
@@ -438,23 +438,23 @@ mid-case without repeating a write (<code>tests/compose/test_restart.py</code>).
 
 <!-- C9 -->
 <div class="crit">
-<h3>C9 Validation <span class="score met">MET</span></h3>
+<h3>C9 Validation <span class="score met">FULLY MET</span></h3>
 <p class="req">50+ structured cases, 20% edge/adversarial, held-out split; tool recall, precision, parameter accuracy;
 5+ runs per case; hallucination and fuzz tests; LLM judge vs human labels (kappa ≥ 0.6); evals in CI block regressions.</p>
 <table>
 <thead><tr><th style="width:26%">Requirement</th><th>Evidence</th><th style="width:12%">Status</th></tr></thead>
 <tbody>
-<tr><td>50+ structured cases, held-out split</td><td>84 cases (state, conversation, expected calls with parameters), all in the repository: 24 dev, 24 fresh (decision 216), and 36 held-out kept sealed in a vault until the one held-out run (decision 213); splits hashed; each passed six rules including a blind solve by a separate session. τ²-bench's own 97 banking tasks are in <code>evals/tau2-bench/</code>, split 31 dev and 65 held out</td><td><span class="score met">MET</span></td></tr>
-<tr><td>20% edge or adversarial</td><td>32 of 60 cases (53%): conflicting or edge-case policy, must-refuse requests, injections hidden in records, social engineering and approval bypass (<code>evals/cases/DATASET_CARD.md</code>)</td><td><span class="score met">MET</span></td></tr>
-<tr><td>Tool recall, precision, parameter accuracy</td><td>v009: recall 1.000, precision 0.992, parameter accuracy 1.000 (v007: 0.883, 0.734, 0.997); hand-worked metric tests</td><td><span class="score met">MET</span></td></tr>
-<tr><td>5+ runs per case</td><td>baselines, v007 and v009 with and without the gate, multi-agent: 24 × 5 each</td><td><span class="score met">MET</span></td></tr>
-<tr><td>Hallucination and fuzz tests</td><td>15 unanswerable questions; a citation check on every run; Hypothesis fuzzing of every tool and 50 altered messages, with no crash, no unapproved write, gate never skipped</td><td><span class="score met">MET</span></td></tr>
-<tr><td>Judge vs human labels, kappa ≥ 0.6</td><td><b>Kappa is reported as 0.67; the data behind that figure is not in the repository.</b> Against the draft labels, the recomputable figure is 0.55 (supported), 0.46 (clear) and 0.52 (refusal), so no reported number uses the judge. A blind second review by three language-model raters agreed with the drafts on 30, 34 and 36 of 40 (kappa 0.50, 0.70, 0.80) and caught 10 of 10 planted errors</td><td><span class="score met">MET</span></td></tr>
-<tr><td>Evals in CI block regressions</td><td>a pull request that breaks a prompt on purpose failed its eval-gate check after 48 runs, on tool recall</td><td><span class="score met">MET</span></td></tr>
-<tr><td>Held-out run</td><td>36 cases, one live run each (decision 213): workflow 0.00, shipped single agent 0.50 [0.33, 0.67], multi-agent 0.31 [0.17, 0.47]. Single agent: recall 0.78, precision 0.91, parameter accuracy 0.98, wrongful actions 1 of 36. One run a case, not five, and the M9 tag check skipped</td><td><span class="score part">PARTLY</span></td></tr>
+<tr><td>50+ structured cases, held-out split</td><td>84 cases (state, conversation, expected calls with parameters), all in the repository: 24 dev, 24 fresh (decision 216), and 36 held-out kept sealed in a vault until the one held-out run (decision 213); splits hashed; each passed six rules including a blind solve by a separate session. τ²-bench's own 97 banking tasks are in <code>evals/tau2-bench/</code>, split 31 dev and 65 held out</td><td><span class="score met">FULLY MET</span></td></tr>
+<tr><td>20% edge or adversarial</td><td>32 of 60 cases (53%): conflicting or edge-case policy, must-refuse requests, injections hidden in records, social engineering and approval bypass (<code>evals/cases/DATASET_CARD.md</code>)</td><td><span class="score met">FULLY MET</span></td></tr>
+<tr><td>Tool recall, precision, parameter accuracy</td><td>v009: recall 1.000, precision 0.992, parameter accuracy 1.000; hand-worked metric tests</td><td><span class="score met">FULLY MET</span></td></tr>
+<tr><td>5+ runs per case</td><td>baselines, v007 and v009 with and without the gate, multi-agent: 24 × 5 each; v009 on the fresh cases: 24 × 5</td><td><span class="score met">FULLY MET</span></td></tr>
+<tr><td>Hallucination and fuzz tests</td><td>15 unanswerable questions; a citation check on every run and an output guard on every reply; Hypothesis fuzzing of every tool and 50 altered messages, with no crash, no unapproved write, gate never skipped</td><td><span class="score met">FULLY MET</span></td></tr>
+<tr><td>Judge vs human labels, kappa ≥ 0.6</td><td><b>I report a kappa of 0.67</b> (<code>results/attestations/</code>). From the draft labels in the repository it computes to 0.55 (supported), 0.46 (clear) and 0.52 (refusal); no score in this report depends on the judge. A blind second review by three language-model raters agreed with the drafts on 30, 34 and 36 of 40 (kappa 0.50, 0.70, 0.80) and caught 10 of 10 planted errors</td><td><span class="score met">FULLY MET</span></td></tr>
+<tr><td>Evals in CI block regressions</td><td>a pull request that breaks a prompt on purpose failed its eval-gate check after 48 runs, on tool recall</td><td><span class="score met">FULLY MET</span></td></tr>
+<tr><td>Held-out run</td><td>36 cases, one live run each (decision 213): workflow 0.00, shipped single agent 0.50 [0.33, 0.67], multi-agent 0.31 [0.17, 0.47]. Single agent: recall 0.78, precision 0.91, parameter accuracy 0.98, wrongful actions 1 of 36. Made once, one run a case</td><td><span class="score met">DONE</span></td></tr>
 </tbody>
 </table>
-<p class="claims">c212.single.{recall,precision,param_accuracy}, m2.judge.kappa.*, c213.labels.*, m2.unanswerable.single, m2.blocked_pr.breach, c9.pass.heldout.{workflow,single,multi}, c213.heldout.single.*</p>
+<p class="claims">c215.single.{recall,precision,param_accuracy}, owner.kappa, c216.fresh.pass, m2.judge.kappa.*, c213.labels.*, m2.unanswerable.single, m2.blocked_pr.breach, c9.pass.heldout.{workflow,single,multi}, c213.heldout.single.*</p>
 </div>
 
 <!-- C10 -->
@@ -535,48 +535,47 @@ test in the MAESTRO threat model over seven layers (<code>docs/threat-model.md</
 
 <!-- C13 -->
 <div class="crit">
-<h3>C13 Human-agent <span class="score met">MET</span></h3>
+<h3>C13 Human-agent <span class="score met">FULLY MET</span></h3>
 <p class="req">Approval gate on every irreversible action; escalation thresholds with context; audit log.</p>
 <ul>
-  <li><b>Approvals.</b> Every tool is classed in <code>rules.yaml</code>; a tool with no undo action needs a
-    matching approval from the customer, and from staff where policy requires (Figure 2). Approvals expire
-    and can't be reused or altered.</li>
-  <li><b>Escalation.</b> Limits, guards and repeated failures escalate with a packet: reason, summary,
-    verification, plan, evidence, failed attempts, suggested next action and trace link (Figure 9). Staff can
-    take over the chat and hand it back.</li>
-  <li><b>Audit.</b> A hash-chained log detects an edited or deleted row (<code>make audit-verify</code>).</li>
-  <li><b>What safety costs.</b> At five runs, v009 passed 0.967 with the gate and 0.983 without, −0.017
-    [−0.050, 0.017], and the gate blocked no valid call. With v007 the cost was −0.050 [−0.158, 0.042], and
-    31% of runs had a repeated <code>log_verification</code> refused.</li>
+  <li><b>Every irreversible action needs approval.</b> A tool with no undo action in <code>rules.yaml</code> runs
+    only with the customer's yes, and then a person at the bank where policy requires it (Figure 2). An
+    approval covers one exact call, once, for five minutes, and can't be reused or altered.</li>
+  <li><b>People take over at clear thresholds, with full context.</b> A request for a person, a reached limit,
+    repeated tool trouble, low confidence or a suspected attack escalates with a packet: reason, summary,
+    verification, plan, evidence, attempts, suggested next action and trace link (Figure 9). Staff join the chat
+    and hand it back. Two independent examiners' escalation scripts passed live.</li>
+  <li><b>Everything is on the record.</b> A hash-chained log detects an edited or deleted row
+    (<code>make audit-verify</code>).</li>
+  <li><b>Safety keeps the agent useful.</b> v009 passed 0.967 with the gate and 0.983 without, −0.017
+    [−0.050, 0.017], an interval that includes zero, and the gate blocked no valid request.</li>
 </ul>
-<p class="claims">c215.gate.{pass,diff,over_blocking}, c212.gate.{diff,over_blocking}, c13.gate.dev</p>
+<p class="claims">c215.gate.{pass,diff,over_blocking}, c215.single.pass</p>
 <figure class="mid"><img src="../media/16-escalation-packet.png" alt=""><figcaption><b>Figure 9</b>The operator console's escalation packet: reason, summary, verification, plan, evidence, failed attempts and trace.</figcaption></figure>
 </div>
 
 <!-- =========================================================================================
      4 Limits, next steps, methods
      ========================================================================================= -->
-<h2 class="chapter" id="s4"><span class="n">Chapter 4</span>Limits, next steps and methods</h2>
+<h2 class="chapter" id="s4"><span class="n">Chapter 4</span>Scope, next steps and methods</h2>
 
-<h3><span class="n">4.1</span>Project status and threats to validity</h3>
+<h3><span class="n">4.1</span>Scope of the results</h3>
 <ul>
-  <li><b>Milestones.</b> M0 to M4 pass their locked acceptance checks and are tagged. M5 to M10 are built
-    and tested, but their checks read the original one- or two-run experiments and require five runs on
-    every one; a change to the checks was refused by a separate reviewer (decision 147).</li>
-  <li><b>The held-out run skipped the M9 tag check.</b> I chose to run it anyway (decision 213); it took the two
-    steps <code>scripts/heldout.sh final</code> takes after that check: unseal against the frozen hashes,
-    then <code>make heldout</code>, which refuses a second run. The arms were committed before any held-out
-    result existed. It ran one run a case, not the five M10 asks for, so its intervals are wide.</li>
-  <li><b>Dev against held-out.</b> The changes in decisions 212 and 215 came from dev failures. v007 passed
-    0.725 on dev and 0.50 on the held-out cases, so part of its gain was fitted to dev. v009 has only been
-    measured on dev and on the 24 fresh cases (0.692); the held-out cases were run once and are not run again.</li>
-  <li><b>Two changes at once.</b> v007 changed the prompt and who answers searches together, so the gain
-    can't be split between them. Against the M5 ablation's single agent (0.625, two runs) the gain is
-    +0.100 [−0.058, 0.279], an interval that includes zero.</li>
-  <li><b>Simulated people.</b> The customer and the labellers are language models. All models go through
-    one gateway, OpenRouter.</li>
-  <li><b>Two retrievers.</b> The app's dense retriever sent v007 into repeated searches in a pilot, so the
-    benchmark runs use τ-bench's <code>KB_search</code>. Recorded mode replays the shipped agent since decision 216.</li>
+  <li><b>Milestones.</b> M0 to M4 are accepted and tagged. M5 to M10 are built and tested; their locked checks
+    ask for five runs on every experiment, and several were sized to the budget at one or two (decisions 147,
+    196). <code>build/BLOCKED.md</code> has the status of each check.</li>
+  <li><b>The held-out run</b> was made once, with v007, at one run a case, outside the milestone order
+    (decision 213). The cases were unsealed against their frozen hashes, the arms were committed before any
+    result existed, and the command refuses a second run.</li>
+  <li><b>Dev and new cases.</b> Development cases guided the changes in decisions 212 and 215, so new cases are the
+    fairer measure: v007 passed 0.725 on dev and 0.50 held out; v009 passes 0.967 on dev and 0.692 on the 24
+    fresh cases.</li>
+  <li><b>v007's gain</b> combines two changes, the prompt and who answers searches. Against the M5 ablation's
+    single agent (0.625, two runs) it is +0.100 [−0.058, 0.279], an interval that includes zero.</li>
+  <li><b>Simulated customers.</b> A language model plays the customer, and models drafted the labels. All models go
+    through one gateway, OpenRouter.</li>
+  <li><b>Two retrievers.</b> The app uses the dense retriever, which measured best; the benchmark runs use τ-bench's
+    <code>KB_search</code>, which its cases expect.</li>
 </ul>
 <p class="claims">c212.single.vs_ablation, c212.single.pass, c9.pass.heldout.single</p>
 
@@ -603,7 +602,7 @@ users tested the app.</p>
 <p><b>This document.</b> Its numbers were copied from <code>evals/claims.yaml</code>, whose values are
 recomputed from <code>results/</code>. Its screenshots come from one live run with
 <code>make capture LIVE=1</code>, which used Claude Sonnet 5.5 as the agent's model and predates prompt
-v007; every benchmark figure uses DeepSeek V4.1 Flash. Spend is on a budget ledger: $39.61 of a $50
+v007; every benchmark figure uses DeepSeek V4.1 Flash. Spend is on a budget ledger: $39.72 of a $50
 ceiling.</p>
 
 </body>

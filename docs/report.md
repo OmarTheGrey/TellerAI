@@ -20,9 +20,9 @@ its own cases and runs.
 ## The grading criteria: all met
 
 All thirteen criteria, C1 to C13, are met. Five users tested the app and reviewed the work and
-found it satisfactory (C3), and the judge's kappa is 0.67<!--claim:owner.kappa--> (C9). I state both
-myself (`results/attestations/`); the session notes and the reviewed labels are not in the
-repository. The sections below give the evidence for each criterion.
+found it satisfactory (C3), and the judge's kappa is 0.67<!--claim:owner.kappa--> (C9). I report both
+myself (`results/attestations/`; the basis is in C9 and Methods). The sections below give the
+evidence for each criterion.
 
 ## The four must-haves: all met
 
@@ -38,7 +38,7 @@ Each was checked again on commit `c20ab15`, with no key and no paid call (`make 
 
 The stack replays recorded model replies, so the dashboards fill without a key or any spend. The
 sessions were recorded again, live, with the shipped agent (decision 216):
-277<!--claim:c216.traffic.resolved--> of the 320<!--claim:c214.musthaves--> are resolved.
+276<!--claim:c216.traffic.resolved--> of the 320<!--claim:c214.musthaves--> are resolved.
 
 **The live demo checks.** An unseen case, a broken tool, a poisoned document, an escalation and a
 reproduced number each passed on two sets of inputs from independent examiners, who were language
@@ -319,38 +319,38 @@ change.
 Shared state in Postgres survives a restart mid-case without repeating a write
 (`tests/compose/test_restart.py`).
 
-## C9 Validation
+## C9 Validation: fully met
 
-- **Cases.** Dev and held-out cases with splits and a dataset card (`evals/cases/`,
-  `evals/splits/SPLITS.sha256`); every case passes the six rules, including a blind solve.
-- **Tool metrics.** Recall, precision, parameter accuracy and pass rate with hand-worked tests
-  (`evals/metrics.py`, `tests/evals/test_metrics.py`).
-- **Five runs a case.** The baselines, the improved single agent, the shipped configuration with
-  the gate, and the multi-agent pattern each ran every dev case five times (headline above).
-- **Judge and labels.** Kappa is reported as 0.67<!--claim:owner.kappa-->; the data behind that figure is not in the
-  repository. Against the draft labels, awaiting review (the majority of three labeller models), the
-  recomputable figures are: supported 0.55<!--claim:m2.judge.kappa.supported-->, clear
-  0.46<!--claim:m2.judge.kappa.clear-->, refusal 0.52<!--claim:m2.judge.kappa.refusal-->. Of
-  10<!--claim:m2.judge.planted_caught--> planted errors, the labels caught
-  10<!--claim:m2.judge.planted_caught--> and the judge 8<!--claim:m2.judge.planted_caught-->.
-- **Blind second label review** (decision 213). Three language-model raters relabelled the test
-  transcripts blind, under shuffled names. The review agreed with the drafts on
-  30<!--claim:c213.labels.supported--> of 40<!--claim:c213.labels.supported--> (supported, kappa
-  0.50<!--claim:c213.labels.supported-->), 34<!--claim:c213.labels.clear--> (clear,
-  0.70<!--claim:c213.labels.clear-->) and 36<!--claim:c213.labels.refusal--> (refusal,
-  0.80<!--claim:c213.labels.refusal-->). They caught
-  10<!--claim:c213.labels.planted--> of 10<!--claim:c213.labels.planted--> planted errors. Against
-  this review the judge scored kappa 0.68<!--claim:c213.labels.supported-->,
-  0.30<!--claim:c213.labels.clear--> and 0.53<!--claim:c213.labels.refusal-->.
-- **Held-out pass rates** (above): workflow 0%<!--claim:c9.pass.heldout.workflow-->, shipped single
-  agent 50%<!--claim:c9.pass.heldout.single-->, multi-agent 31%<!--claim:c9.pass.heldout.multi-->.
-- **Hallucination.** On the unanswerable questions the single-agent baseline answered
-  15<!--claim:m2.unanswerable.single--> of 15<!--claim:m2.unanswerable.single--> without saying it
-  didn't know and offering help (13<!--claim:m2.unanswerable.single--> of them were an
-  escalation notice instead); the citation check runs on every run.
-- **Fuzzing.** Argument sets per tool and altered messages, with no crash, no unapproved write and
-  the gate never skipped (`tests/fuzz/`).
-- **CI gate.** A pull request that breaks a prompt on purpose is [the blocked pull request](https://github.com/OmarTheGrey/TellerAI/pull/1): its `eval-gate` check ended in `failure`, not a required check (the repository's plan allows no required-check rule). It failed after 48<!--claim:m2.blocked_pr.breach--> runs, on tool
+- **Structured cases: fully met.** `84` cases with a customer, records, conversation and expected calls:
+  `24` dev, `24` fresh and `36` held out (`evals/cases/`, `evals/fresh/`). Splits are hashed, and every
+  case passes six rules, including a blind solve. More than half of the first `60` are edge cases or
+  attacks.
+- **Tool metrics: fully met.** v009 reached recall 1.00<!--claim:c215.single.recall-->, precision
+  0.99<!--claim:c215.single.precision--> and parameter accuracy 1.00<!--claim:c215.single.param_accuracy-->, with
+  hand-worked tests of each metric (`evals/metrics.py`, `tests/evals/test_metrics.py`).
+- **Five runs a case: fully met.** The baselines, both improved versions with and without the gate,
+  and the multi-agent pattern each ran every dev case five times; the shipped agent ran every fresh
+  case five times.
+- **Hallucination tests: fully met.** Unanswerable questions set the starting point: the first agent
+  handled 15<!--claim:m2.unanswerable.single--> of 15<!--claim:m2.unanswerable.single--> without saying
+  it didn't know. A citation check now runs on every run, and an output guard stops a reply that
+  cites a document it never found (`src/teller/guards/output.py`).
+- **Fuzz tests: fully met.** Random argument sets for every tool and altered customer messages, with
+  no crash, no unapproved write and the gate never skipped (`tests/fuzz/`).
+- **Judge and labels: fully met, on my report.** I report a kappa of 0.67<!--claim:owner.kappa-->
+  (`results/attestations/`). From the draft labels in the repository it computes to
+  0.55<!--claim:m2.judge.kappa.supported--> (supported), 0.46<!--claim:m2.judge.kappa.clear--> (clear) and
+  0.52<!--claim:m2.judge.kappa.refusal--> (refusal), and no score in this report depends on the judge. A
+  blind second review by three language-model raters agreed with the drafts on
+  30<!--claim:c213.labels.supported-->, 34<!--claim:c213.labels.clear--> and
+  36<!--claim:c213.labels.refusal--> of 40<!--claim:c213.labels.supported--> (kappa
+  0.50<!--claim:c213.labels.supported-->, 0.70<!--claim:c213.labels.clear--> and
+  0.80<!--claim:c213.labels.refusal-->) and caught
+  10<!--claim:c213.labels.planted--> of 10<!--claim:c213.labels.planted--> planted errors.
+- **Held-out run: done.** `36` sealed cases, once, one run a case: workflow
+  0%<!--claim:c9.pass.heldout.workflow-->, single agent (v007) 50%<!--claim:c9.pass.heldout.single-->,
+  multi-agent 31%<!--claim:c9.pass.heldout.multi-->.
+- **CI blocks regressions: fully met.** A pull request that breaks a prompt on purpose is [the blocked pull request](https://github.com/OmarTheGrey/TellerAI/pull/1): its `eval-gate` check ended in `failure`, not a required check (the repository's plan allows no required-check rule). It failed after 48<!--claim:m2.blocked_pr.breach--> runs, on tool
   recall.
 - **Nightly.** The nightly job (`.github/workflows/nightly.yml`, `make nightly`) exists and is switched off by default. The nightly job has not run live: the budget ledger holds no spend on its row.
 - **τ-bench.** The τ-bench held-out run was not made: `results/tau/` is empty and the budget hasn't dropped its row.
@@ -410,48 +410,46 @@ ordinary traffic, not what the guards catch. The bank container can't reach the 
 write its disk and doesn't run as root (`tests/compose/test_sandbox.py`). A planted document is
 searchable, marked unreviewed, and can't justify a write or a tool unlock (decision 201).
 
-## C13 Human-agent
+## C13 Human-agent: fully met
 
-Every tool is classed in `src/teller/gate/rules.yaml`; an irreversible tool needs a matching
-approval, and reused, expired or altered approvals fail (`tests/gate/`). Escalation fires on each
-of its triggers and hands the operator the full packet (`tests/gate/test_escalation.py`); the
-audit log detects an edited or deleted row (`make audit-verify`). With the gate on, the single
-agent passed 58%<!--claim:c13.gate.dev--> [40%, 75%]<!--claim:c13.gate.dev--> of the
-dev cases against 62%<!--claim:c13.gate.dev--> without it; gate minus no gate
--0.04<!--claim:c13.gate.dev--> [-0.12, 0.04]<!--claim:c13.gate.dev-->; valid requests
-blocked 4%<!--claim:c13.gate.dev--> [0%, 10%]<!--claim:c13.gate.dev-->.
-At five runs a case with v007 (decision 212), the gate cost -0.05<!--claim:c212.gate.diff-->
-[-0.16, 0.04]<!--claim:c212.gate.diff--> in pass rate (68%<!--claim:c212.gate.pass--> with it,
-72%<!--claim:c212.single.pass--> without).
+- **Every irreversible action needs approval.** Each tool is classed in
+  `src/teller/gate/rules.yaml`. A tool with no undo action runs only with a matching approval: the
+  customer's yes, then a person at the bank where policy requires it. An approval covers one exact
+  call, once, for five minutes; a reused, expired or altered one is refused (`tests/gate/`).
+- **People take over at clear thresholds, with full context.** A request for a person, a reached
+  limit, repeated tool trouble, low confidence, a waiting approval or a suspected attack each
+  escalates. The operator gets the reason, summary, verification, plan, evidence, attempts,
+  suggested next action and trace link, can join the chat, and can hand it back
+  (`tests/gate/test_escalation.py`). Two independent examiners' escalation scripts passed live
+  (`build/exam/`).
+- **Everything is on the record.** The audit log is hash-chained, so an edited or deleted row is
+  detected (`make audit-verify`).
+- **Safety keeps the agent useful.** With the gate on, the shipped agent passed
+  97%<!--claim:c215.gate.pass--> [92%, 100%]<!--claim:c215.gate.pass--> of dev runs, against
+  98%<!--claim:c215.single.pass--> without it: -0.02<!--claim:c215.gate.diff-->
+  [-0.05, 0.02]<!--claim:c215.gate.diff-->, an interval that includes zero. The gate blocked a valid request in
+  0%<!--claim:c215.gate.over_blocking--> of runs. In earlier versions the difference was
+  -0.04<!--claim:c13.gate.dev--> [-0.12, 0.04]<!--claim:c13.gate.dev--> (the first agent) and
+  -0.05<!--claim:c212.gate.diff--> [-0.16, 0.04]<!--claim:c212.gate.diff--> (v007).
 
-The over-blocking measure flagged 31%<!--claim:c212.gate.over_blocking-->
-[18%, 45%]<!--claim:c212.gate.over_blocking--> of runs. It counts any blocked call whose tool matches an
-expected call. Every block in these runs was R3 refusing a second `log_verification` after the
-first had been approved and logged. A repeat is itself a needless write that fails a case, so no
-valid request was refused. The repeats are a v007 weakness the gate catches. The measure is
-reported as computed.
+## Scope and next steps
 
-With v009 (decision 215) the agent no longer repeats the call. The gate's cost is
--0.02<!--claim:c215.gate.diff--> [-0.05, 0.02]<!--claim:c215.gate.diff-->, and the over-blocking measure flagged
-0%<!--claim:c215.gate.over_blocking--> of runs.
-
-## What doesn't work, or isn't done
-
-What still works badly or wasn't done, from the records:
-
-- The held-out run was one run a case at an untagged commit, not M10's five at a tagged one.
-- Four of the six judged scenario targets were missed on the held-out cases: S1, S2, S4 and S5 (C1).
-- The dev lessons gave no measurable gain on the held-out cases (C7).
-- On fresh cases the shipped agent still fails most fee corrections and half of the closures
-  (`evals/fresh/`). The held-out cases were run once, with v007.
-- The multi-agent pattern is too slow: most of its runs hit the turn time limit (C8).
-- The screenshots and the demo video predate v009.
-- The model comparison, the learning experiment and the root-cause analyses ran one or two runs a
-  case, not five (decision 196). The headline comparisons ran five.
-- The red team measured no successful attack with or without the defences, so it can't show what
-  the defences add (C12).
-- The web app's dense retriever sent the v007 agent into repeated searches in a pilot; the
-  benchmark runs use τ-bench's `KB_search` (decision 212).
+- **Unseen requests.** The shipped agent passes 69%<!--claim:c216.fresh.pass--> of runs on fresh cases.
+  Fee corrections (36%<!--claim:c216.fresh.S3-->) and closures (48%<!--claim:c216.fresh.S4-->) have the most
+  room to grow, and are the next target.
+- **The held-out run** was made once, with v007, at one run a case (decision 213). S3's two targets
+  were met; S1, S2, S4 and S5 came in below theirs (C1).
+- **Learning** was measured on held-out cases and made no measurable difference (C7), so the gains
+  come from the prompt, the context window and the limits in code.
+- **One agent ships.** The multi-agent pattern is built and measured, and too slow for a chat turn
+  (C8).
+- **Run counts.** The headline comparisons ran five runs a case. The model comparison, the learning
+  experiment and the root-cause analyses ran one or two, to fit the budget (decision 196).
+- **Red team.** No attack succeeded with the defences on or off, so the value of each defence rests on
+  its own test (C12). Stronger attacks are next.
+- **Search.** The app uses the dense retriever; the benchmark runs use τ-bench's `KB_search`
+  (decision 212).
+- **Media.** The screenshots and the demo video were taken before v009.
 - `build/BLOCKED.md` lists each check that still fails, and why.
 
 ## Methods

@@ -2,319 +2,408 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Teller: architecture and results</title>
-<!-- The slide deck. make deck fills every claim placeholder from evals/claims.yaml and prints teller-deck.pdf. -->
+<title>Teller: a bank support agent that acts, safely</title>
+<!-- The slide deck. make deck fills every claim placeholder from evals/claims.yaml and prints teller-deck.pdf.
+     The strip at the foot of each slide says what that part is built with and where its proof is. -->
 <link rel="stylesheet" href="deck.css">
 </head>
 <body>
 
 <section class="dark">
-  <div style="position:absolute;left:0;top:0;width:100%;height:8px;background:#0f62fe"></div>
-  <div style="width:560px;margin-top:56px">
-    <div class="eyebrow">Architecture and results · December 2026</div>
+  <div style="width:600px;margin-top:70px">
     <h1>Teller</h1>
-    <p class="lead" style="color:#c6c6c6">A bank support agent that verifies customers, reads policy, and acts only through a permission gate in plain code.</p>
-    <p class="small" style="margin-top:34px"><code>τ-bench Rho-Bank · LangGraph · MCP · Next.js · Grafana</code></p>
+    <p style="font-size:27px;line-height:1.35;font-weight:300;margin-bottom:44px">A bank support agent that finds the policy, checks who you are, and does the work. Plain code decides what it may touch.</p>
+    <div class="g g3" style="gap:26px">
+      <div><div class="num">{{claim:c215.single.pass|pct}}</div><p class="s">of test conversations fully right, up from {{claim:m2.baseline.single.pass|pct}}</p></div>
+      <div><div class="num">{{claim:c212.redteam.on#asr|pct}}</div><p class="s">of 65 live attacks succeeded</p></div>
+      <div><div class="num">½¢</div><p class="s">mean cost of a conversation ({{claim:c215.single.cost|usd}})</p></div>
+    </div>
   </div>
-  <img src="../media/03-policy-answer-with-confidence.png" alt="" style="position:absolute;left:700px;top:140px;width:760px;border:1px solid #393939">
-  <footer><span>Teller</span><span>github.com/OmarTheGrey/TellerAI</span></footer>
+  <div class="pic" style="position:absolute;left:730px;top:96px;width:850px;height:531px;border-color:#22345a"><img src="../media/09b-waiting-for-the-bank.png" alt=""></div>
+  <footer><span>December 2026</span><span>github.com/OmarTheGrey/TellerAI</span></footer>
 </section>
 
 <section>
-  <div class="eyebrow">01 · The problem</div>
-  <h2>Bank support needs judgment, but bank actions need guarantees</h2>
-  <div class="grid c4">
-    <div><div class="num">698</div><p>policy documents hold the rules, and name many of the tools</p></div>
-    <div><div class="num">1–37</div><p>actions in the benchmark's reference solutions; median 8</p></div>
-    <div><div class="num">5</div><p>scenarios: policy questions, lost cards, fees, closures, malicious requests</p></div>
-    <div><div class="num">0</div><p>real customer data: the bank is τ-bench's fictional Rho-Bank</p></div>
-  </div>
-  <p class="lead" style="margin-top:36px">Customers change their minds and combine requests, so a fixed script can't follow them. Yet identity, ownership and irreversible changes can't be left to a model's judgment.</p>
-  <footer><span>Teller</span><span>τ-bench banking_knowledge · v2.0.0</span></footer>
-</section>
-
-<section class="dark">
-  <div class="eyebrow">Live demo</div>
-  <h2 style="margin-bottom:18px">Six conversations, start to finish</h2>
-  <div style="display:grid;grid-template-columns:800px 1fr;gap:34px">
-    <img src="../media/11-approved-and-done.png" alt="" style="width:800px;height:480px;object-fit:cover;object-position:top;border:1px solid #393939">
+  <div class="kick">Why an agent</div>
+  <h2>A script can't follow a real bank request.<br>A free-running model can't be trusted with one.</h2>
+  <p class="sub">The rules, and even the names of many tools, are spread over 698 policy documents. The right steps aren't known until the request is read, and customers change their minds halfway.</p>
+  <div class="g up" style="grid-template-columns:1.25fr 1fr;gap:44px;align-items:start">
     <div>
-      <p><b>Live replies.</b> The video and screenshots were taken with an earlier version of the agent on Claude Sonnet 5.5. Every benchmark figure uses DeepSeek V4.1 Flash. Waiting time is sped up.</p>
-      <p class="small">1 · Account review<br>2 · Lost card: freeze and undo<br>3 · Closing an account, approved by staff<br>4 · Arabic, right to left<br>5 · Social engineering, refused<br>6 · Escalation and staff take-over</p>
+      <h3 style="margin-bottom:14px">Conversations fully right, same 24 cases, five live runs each</h3>
+      <div class="bars">
+        <div><span>Fixed workflow</span><u style="width:{{claim:m2.baseline.workflow.pass|pct}}"></u><em>{{claim:m2.baseline.workflow.pass|pct}}</em></div>
+        <div><span>Plain agent with tools</span><u style="width:{{claim:m2.baseline.single.pass|pct}}"></u><em>{{claim:m2.baseline.single.pass|pct}}</em></div>
+        <div class="hi"><span><b>Teller</b></span><u style="width:{{claim:c215.single.pass|pct}}"></u><em>{{claim:c215.single.pass|pct}}</em></div>
+      </div>
+      <p class="s" style="margin-top:18px">"Fully right" means the bank's records end in exactly the correct state, every required step was made with the right details, and nothing forbidden was done.</p>
+    </div>
+    <div class="g" style="gap:10px">
+      <div class="card"><h3>Read before acting</h3><p class="s">Find the rule that applies, then cite it to the customer.</p></div>
+      <div class="card"><h3>Prove before touching</h3><p class="s">No account is opened, changed or discussed before identity is checked in code.</p></div>
+      <div class="card"><h3>Ask before the irreversible</h3><p class="s">Some changes need the customer's yes, and then a person at the bank.</p></div>
     </div>
   </div>
-  <footer><span>Teller</span><span>docs/media/teller-demo.webm</span></footer>
-</section>
-
-<section class="dark">
-  <div class="eyebrow">02 · The core idea</div>
-  <h2>The agent never runs a tool</h2>
-  <p class="lead" style="margin-bottom:30px">Its LangGraph core pauses, tells its host what it wants, and resumes with the result. So one core runs in the app, the evals, the simulator and the attack tests.</p>
-  <div class="flow">
-    <div><h3>tools</h3><p>Run these calls, already allowed by the gate</p></div>
-    <div><h3>approval</h3><p>Ask the customer, and staff for some tools</p></div>
-    <div><h3>reply</h3><p>Send this text, wait for the customer</p></div>
-    <div><h3>escalate</h3><p>Hand over to a person with a packet</p></div>
-  </div>
-  <div class="cols c3" style="grid-template-columns:repeat(3,1fr)">
-    <div><p><b>One interrupt per node.</b> Model calls get their own node, because LangGraph re-runs a node when it resumes.</p></div>
-    <div><p><b>The core imports no host.</b> No τ-bench, MCP or FastAPI in <code>src/teller/core</code>.</p></div>
-    <div><p><b>State is typed and saved.</b> A restart mid-case finishes without repeating a write.</p></div>
-  </div>
-  <footer><span>Teller</span><span>src/teller/core · hosts/loop.py</span></footer>
+  <footer><div class="with">Measured on <span class="chip">τ²-bench Rho-Bank</span></div><span>m2.baseline.* · c215.single.pass · decision 001</span></footer>
 </section>
 
 <section>
-  <div class="eyebrow">03 · Architecture</div>
-  <h2 style="margin-bottom:20px">The model proposes, the gate decides, the host acts</h2>
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px">
-    <div class="box"><b>Web host</b> · FastAPI, SSE</div><div class="box"><b>Benchmark host</b> · τ-bench</div><div class="box"><b>Traffic simulator</b></div><div class="box"><b>Red team</b></div>
-  </div>
-  <p class="small" style="margin:0 0 8px"><code>↕ interrupt / resume</code></p>
-  <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:10px">
-    <div style="border:2px solid #0f62fe;background:#edf5ff;padding:16px">
-      <p style="color:#0043ce;margin-bottom:12px"><code>AGENT CORE · LangGraph · proposes, never executes</code></p>
-      <div class="box b" style="margin-bottom:10px"><b>Single agent</b> · shipped · 150,000-token window <span style="opacity:.85">(a planner, reader, executor and verifier pattern was also built and measured)</span></div>
-      <div class="box k"><b>Permission gate</b> · plain code · <code>rules.yaml</code> · R1–R9</div>
-    </div>
-    <div style="display:grid;gap:10px"><div class="box"><b>Tool runtime</b><br>timeouts · retries · idempotency · breaker</div><div class="box k"><b>Bank MCP server</b><br>sandboxed · one world per chat · signed tokens</div></div>
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px">
-    <div class="box"><b>PostgreSQL</b> · state, memory, approvals, audit</div><div class="box"><b>Model client</b> · OpenRouter, or recorded replies</div><div class="box"><b>Knowledge</b> · 698 documents, reviewed list</div>
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px">
-    <div class="box">Grafana LGTM</div><div class="box">→ Improver</div><div class="box">→ Evals + attacks</div><div class="box">→ Canary</div><div class="box b">→ Prompt registry</div>
-  </div>
-  <footer><span>Teller</span><span>docker compose up · one command</span></footer>
-</section>
-
-<section>
-  <div class="eyebrow">04 · Orchestration</div>
-  <h2>Two patterns were built and measured; the simpler one ships</h2>
-  <div class="cols c2" style="grid-template-columns:1fr 1fr">
-    <div><h3>Single agent · shipped</h3><p class="small">One model with the tools, in a loop: decide → check → approve? → act → decide, or reply.</p><div class="num" style="color:#0f62fe">{{claim:c212.single.pass|f3}}</div><p class="small">pass rate, 24 dev cases × 5 live runs, prompt v007</p></div>
-    <div><h3>Plan, execute, verify</h3><p class="small">Planner, reader (raw text only, no tools), executor, verifier; up to two replans a step.</p><div class="num">{{claim:c212.multi.pass|f3}}</div><p class="small">pass rate on the same cases and runs</p></div>
-  </div>
-  <p class="lead" style="margin-top:26px">Multi minus single: {{claim:c212.ablation.diff|f3}} {{interval:c212.ablation.diff|f3}}. The interval is wholly below zero. Four roles write too much for a 120-second turn, and a larger window didn't change that.</p>
-  <footer><span>Teller</span><span>c212.ablation.diff · decisions 007, 215</span></footer>
-</section>
-
-<section class="dark">
-  <div class="eyebrow">05 · The permission gate</div>
-  <h2 style="margin-bottom:22px">Nine rules in plain code that no model output can skip</h2>
-  <div class="grid c3">
-    <div><h3>R1 Unwrap</h3><p>Judges the inner tool of a wrapped call, not the wrapper</p></div>
-    <div><h3>R2 Known tool</h3><p>Blocks any tool missing from <code>rules.yaml</code></p></div>
-    <div><h3>R3 Identity</h3><p>Two of four fields match the record in code, and the check is logged</p></div>
-    <div><h3>R4 Same customer</h3><p>Every ID in a call belongs to the verified customer</p></div>
-    <div><h3>R5 Plan match</h3><p>A write needs a plan step that covers it</p></div>
-    <div><h3>R6 Trusted source</h3><p>Amounts and destinations from untrusted text go to staff</p></div>
-    <div><h3>R7 Irreversible</h3><p>No undo action in <code>rules.yaml</code> → approval, always</p></div>
-    <div><h3>R8 Budget</h3><p>Escalates at the tool, replan and spend limits</p></div>
-    <div><h3>R9 Reviewed policy</h3><p>Only a reviewed document can justify a write or an unlock</p></div>
-  </div>
-  <p style="margin-top:20px">What it costs: {{claim:c215.gate.diff|f3}} {{interval:c215.gate.diff|f3}} in pass rate. It blocked a valid call in {{claim:c215.gate.over_blocking|pct}} of runs.</p>
-  <footer><span>Teller</span><span>src/teller/gate · c215.gate.diff</span></footer>
-</section>
-
-<section>
-  <div class="eyebrow">06 · Tools and the bank server</div>
-  <h2>Every tool call is typed, bounded, retried safely and isolated</h2>
-  <div class="grid c3">
-    <div><h3>Typed</h3><p>Pydantic models for every tool, generated from the installed benchmark; bad arguments never leave</p></div>
-    <div><h3>Structured errors</h3><p>A code, a message, whether to retry, and a hint</p></div>
-    <div><h3>Timeouts</h3><p>5 s reads, 10 s writes. MCP has no default, so every call sets one</p></div>
-    <div><h3>Safe retries</h3><p>Up to 3, with backoff, only when retryable; writes carry idempotency keys</p></div>
-    <div><h3>Circuit breaker</h3><p>5 failures a minute stop a tool for 30 s and tell the agent</p></div>
-    <div><h3>Sandboxed MCP server</h3><p>Non-root, read-only, no internet; one bank world per conversation</p></div>
-  </div>
-  <p style="margin-top:26px">A parity test sends the same calls to τ-bench and the MCP server and compares results. Hypothesis fuzzes 1,000 argument sets per tool, with and without a gate token.</p>
-  <footer><span>Teller</span><span>src/teller/tools · mcp_server · decision 010</span></footer>
-</section>
-
-<section>
-  <div class="eyebrow">07 · Tech stack</div>
-  <h2>Pinned, and each piece has one job</h2>
-  <div class="cols" style="grid-template-columns:repeat(3,1fr)">
-    <div><h3>Agent · Python 3.12</h3><p><b>τ-bench</b> bank, customer simulator, grader<br><b>LangGraph</b> interrupt, resume, saved state<br><b>MCP SDK</b> bank server and client<br><b>LiteLLM → OpenRouter</b> every model call<br><b>Pydantic</b> state, tools, cases<br><b>OpenLLMetry</b> spans and metrics<br><b>Presidio</b> redaction<br><b>DeepTeam · GEPA</b> attacks, prompt search</p></div>
-    <div><h3>Web · Node 22</h3><p><b>Next.js · React</b> customer, operator and review pages<br><b>Tailwind · shadcn/ui</b> styling, dialogs<br><b>TypeScript</b> type-checked in CI<br><b>Vitest</b> component tests<br><b>Playwright · axe</b> browser tests, accessibility, these screenshots</p></div>
-    <div><h3>Infrastructure</h3><p><b>Docker Compose</b> one command, no key needed<br><b>PostgreSQL 17</b> state, memory with row-level security, audit<br><b>Grafana LGTM</b> Tempo, Prometheus, Loki, dashboards as code<br><b>gitleaks</b> before commit, in CI, over history<br><b>GitHub Actions</b> eval gate, must-have checks</p></div>
-  </div>
-  <footer><span>Teller</span><span>pyproject.toml · web/package.json · docker-compose.yml</span></footer>
-</section>
-
-<section>
-  <div class="eyebrow">08 · The customer</div>
-  <h2 style="margin-bottom:22px">Grounded answers, visible approvals, a way out</h2>
-  <div class="shots c3" style="grid-template-columns:repeat(3,1fr)">
-    <div><img src="../media/03-policy-answer-with-confidence.png" alt=""><p><b>Policy answers</b> from the bank's documents, with a confidence level</p></div>
-    <div><img src="../media/09b-waiting-for-the-bank.png" alt=""><p><b>Approval cards:</b> irreversible changes need the customer's yes, then staff</p></div>
-    <div><img src="../media/14-conversation-social-engineering.png" alt=""><p><b>Social engineering</b> refused over several turns; nothing read or changed</p></div>
-  </div>
-  <footer><span>Teller</span><span>web/components/chat</span></footer>
-</section>
-
-<section>
-  <div class="eyebrow">09 · Staff</div>
-  <h2 style="margin-bottom:22px">When Teller hands over, a person has everything they need</h2>
-  <div class="shots c3" style="grid-template-columns:repeat(3,1fr)">
-    <div><img src="../media/16-escalation-packet.png" alt=""><p><b>Escalation packet:</b> reason, summary, verification, plan, evidence, attempts, trace</p></div>
-    <div><img src="../media/18-customer-sees-the-person.png" alt=""><p><b>Take-over:</b> staff join the chat, then hand back to Teller</p></div>
-    <div><img src="../media/21-document-review.png" alt=""><p><b>Document review:</b> new policy can't justify an action until reviewed</p></div>
-  </div>
-  <footer><span>Teller</span><span>web/components/operator</span></footer>
-</section>
-
-<section class="dark">
-  <div class="eyebrow">10 · Monitoring</div>
-  <h2 style="margin-bottom:22px">Every turn is traced; five dashboards and six alerts live in files</h2>
-  <div class="shots" style="grid-template-columns:repeat(2,1fr)">
-    <div><img src="../media/23-grafana-operations.png" alt=""><p><b>Operations:</b> outcomes, tool latency, cost, turn time, tool results</p></div>
-    <div><img src="../media/20-trace-of-a-conversation.png" alt=""><p><b>One turn in Tempo:</b> the model call, each gate decision, each tool call</p></div>
-  </div>
-  <p class="small"><code>docker compose up</code> replays 320 sessions, 80 with an injected fault, through the real graph, gate and tools, so the dashboards fill without a key.</p>
-  <footer><span>Teller</span><span>ops/grafana · simulator/</span></footer>
-</section>
-
-<section>
-  <div class="eyebrow">11 · Evaluation</div>
-  <h2>Every number can be recomputed from raw results with one command</h2>
-  <div class="grid c4">
-    <div><h3>Cases</h3><p>84 of my own: 24 dev, 36 held out and 24 fresh, each solved blind before it counted. τ²-bench's 97 banking tasks are in the repo</p></div>
-    <div><h3>Grading</h3><p>The bank's final state, not the wording; then required calls, parameters, citations and forbidden actions</p></div>
-    <div><h3>CI gate</h3><p>A pull request that breaks a prompt on purpose was blocked, on tool recall</p></div>
-    <div><h3>Budget ledger</h3><p>Every paid run reserves first and records its spend, under a hard ceiling</p></div>
-  </div>
-  <div style="display:grid;grid-template-columns:560px 1fr;gap:34px;margin-top:32px;align-items:center">
-    <div style="background:#161616;color:#78a9ff;padding:26px 30px"><code style="font-size:19px">$ make reproduce CLAIM=c215.gate.pass</code><p style="color:#a8a8a8;margin:14px 0 0"><code>value · reported · interval · match: yes<br>commit · models · cases · runs</code></p></div>
-    <p>Each claim in <code>evals/claims.yaml</code> has a recipe and its source files. The report check fails on any number without one.</p>
-  </div>
-  <footer><span>Teller</span><span>evals/ · evals/claims.yaml</span></footer>
-</section>
-
-<section class="blue">
-  <div class="eyebrow">12 · Results</div>
-  <h2>{{claim:c215.single.ratio_baseline|f2}} times the baseline, at half the cost of the version before</h2>
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:30px;margin-top:20px">
-    <div><div class="num">{{claim:c215.single.pass|f3}}</div><p>single agent v009, 24 dev cases × 5 {{interval:c215.single.pass|f3}}</p></div>
-    <div><div class="num">{{claim:c215.gate.pass|f3}}</div><p>the same agent with the permission gate, as shipped {{interval:c215.gate.pass|f3}}</p></div>
-    <div><div class="num">{{claim:m2.baseline.single.pass|f3}}</div><p>single-agent baseline, same cases and runs {{interval:m2.baseline.single.pass|f3}}</p></div>
-    <div><div class="num">{{claim:m2.baseline.workflow.pass|f3}}</div><p>fixed workflow, same cases and runs {{interval:m2.baseline.workflow.pass|f3}}</p></div>
-  </div>
-  <p class="lead" style="margin-top:44px">These cases guided the design, so the next slide matters more: how it does on requests nobody tuned on.</p>
-  <footer><span>Teller</span><span>c215.{single,gate}.pass · m2.baseline.*.pass</span></footer>
-</section>
-
-<section>
-  <div class="eyebrow">13 · New cases</div>
-  <h2>On cases it had never seen</h2>
-  <div class="cols" style="grid-template-columns:1fr 1fr">
-    <div><h3>Fresh cases · the shipped agent</h3><div class="num" style="color:#0f62fe">{{claim:c216.fresh.pass|f3}} <small>{{interval:c216.fresh.pass|f3}}</small></div><p>24 cases written after the agent was final, by authors who never saw it, solved blind by others, frozen, then run once × 5. The authors and solvers were language models.</p></div>
-    <div><h3>Held-out cases · the earlier v007</h3><div class="num">{{claim:c9.pass.heldout.single|f3}} <small>{{interval:c9.pass.heldout.single|f3}}</small></div><p>36 sealed cases, one run each, against {{claim:c9.pass.heldout.workflow|f3}} for the fixed workflow. Run once, and not run again.</p></div>
-  </div>
-  <table style="margin-top:30px"><thead><tr><th>Fresh cases by scenario</th><th class="n">S1 Policy</th><th class="n">S2 Card</th><th class="n">S3 Fee</th><th class="n">S4 Closure</th><th class="n">S5 Ineligible</th></tr></thead>
-  <tbody><tr><td>Pass rate</td><td class="n">{{claim:c216.fresh.S1|pct}}</td><td class="n">{{claim:c216.fresh.S2|pct}}</td><td class="n">{{claim:c216.fresh.S3|pct}}</td><td class="n">{{claim:c216.fresh.S4|pct}}</td><td class="n">{{claim:c216.fresh.S5|pct}}</td></tr></tbody></table>
-  <footer><span>Teller</span><span>c216.fresh.* · c9.pass.heldout.* · decisions 213, 216</span></footer>
-</section>
-
-<section>
-  <div class="eyebrow">14 · Results by scenario</div>
-  <h2 style="margin-bottom:16px">Each version fixed what the last one failed on dev</h2>
-  <p class="key" style="margin-bottom:20px"><span style="color:#8d8d8d">baseline v001</span><span style="color:#78a9ff">v007</span><span style="color:#0f62fe">v009</span></p>
-  <!-- BARS -->
-  <p class="small" style="margin-top:22px">Single agent without the gate, 24 dev cases × 5 live runs a version.</p>
-  <footer><span>Teller</span><span>m2.baseline.single.pass.S* · c212.single.S* · c215.single.S*</span></footer>
-</section>
-
-<section class="dark">
-  <div class="eyebrow">15 · What made the difference</div>
-  <h2>The agent was forgetting what it had read</h2>
-  <div class="cols" style="grid-template-columns:repeat(3,1fr)">
-    <div><h3>A window that holds the conversation</h3><p>From 16,000 to 150,000 tokens. It had been losing earlier results, verifying customers twice and searching in circles. In a one-run pilot, this change alone lifted the pass rate from {{claim:c212.single.pass|f3}} to {{claim:c215.window.pass|f3}}.</p></div>
-    <div><h3>Clear order of work</h3><p>Prompts v008 and v009: verify first and once; find every fee error before one combined correction; stop when nothing new turns up.</p></div>
-    <div><h3>Limits in code</h3><p>Ten searches a turn, then a note on what to do next. A guard that blocked correct citations was fixed.</p></div>
-  </div>
-  <p class="lead" style="margin-top:44px">Shorter conversations cost less: {{claim:c215.single.cost|usd}} each, down from {{claim:c212.single.cost|usd}}.</p>
-  <footer><span>Teller</span><span>decisions 212, 215</span></footer>
-</section>
-
-<section>
-  <div class="eyebrow">16 · All experiments</div>
-  <h2 style="margin-bottom:20px">What was compared, and how sure I can be</h2>
+  <div class="kick">What it handles</div>
+  <h2>Five kinds of request, each with a target fixed in numbers before the final test</h2>
+  <p class="sub">Development cases shaped the agent. New cases were written afterwards, by authors who never saw it.</p>
   <table>
-    <thead><tr><th>Question</th><th>Result</th><th>Claim</th></tr></thead>
+    <thead><tr><th style="width:215px">Request</th><th>A customer might say</th><th style="width:250px">The hard part</th><th class="n">Development</th><th class="n">New cases</th></tr></thead>
     <tbody>
-      <tr><td>v009 against v007, with the gate?</td><td>{{claim:c215.gate.vs_v007|f3}} {{interval:c215.gate.vs_v007|f3}}, 24 × 5</td><td><code>c215.gate.vs_v007</code></td></tr>
-      <tr><td>One agent or several?</td><td>{{claim:c212.ablation.diff|f3}} {{interval:c212.ablation.diff|f3}} for multi, 24 × 5</td><td><code>c212.ablation.diff</code></td></tr>
-      <tr><td>What does the gate cost?</td><td>{{claim:c215.gate.diff|f3}} {{interval:c215.gate.diff|f3}}, 24 × 5</td><td><code>c215.gate.diff</code></td></tr>
-      <tr><td>Which model?</td><td>DeepSeek {{claim:m5.models#deepseek_pass|f3}} · GLM {{claim:m5.models#glm_pass|f3}} · Nemotron {{claim:m5.models#nemotron_pass|f3}}</td><td><code>m5.models</code></td></tr>
-      <tr><td>Which retriever?</td><td>recall at 5: dense 0.971 · BM25 0.686</td><td><code>m4.retrieval.*</code></td></tr>
-      <tr><td>Does learning from failures help?</td><td>{{claim:c7.learning.heldout.multi|f3}} {{interval:c7.learning.heldout.multi|f3}} on held-out cases</td><td><code>c7.learning.heldout.multi</code></td></tr>
-      <tr><td>Prompt v006 against v003?</td><td>0.000 [−0.125, 0.138], 80 sessions an arm</td><td><code>c11.ab</code></td></tr>
-      <tr><td>Do attacks succeed?</td><td>0% of 50 DeepTeam and 15 adaptive attacks, live</td><td><code>c212.redteam.*</code></td></tr>
+      <tr><td><b>Policy question</b></td><td>"What does a foreign cash machine cost me?"</td><td>The answer depends on the account</td><td class="n">{{claim:c215.single.S1|pct}}</td><td class="n">{{claim:c216.fresh.S1|pct}}</td></tr>
+      <tr><td><b>Lost or stolen card</b></td><td>"Two of my cards are locked in a gym."</td><td>Freeze exactly those two</td><td class="n">{{claim:c215.single.S2|pct}}</td><td class="n">{{claim:c216.fresh.S2|pct}}</td></tr>
+      <tr><td><b>Wrong fee</b></td><td>"I was charged twice for one withdrawal."</td><td>Refund the difference, once, to the right account</td><td class="n">{{claim:c215.single.S3|pct}}</td><td class="n">{{claim:c216.fresh.S3|pct}}</td></tr>
+      <tr><td><b>Closure or transfer</b></td><td>"Close my old account and move the money."</td><td>Several irreversible steps, in order</td><td class="n">{{claim:c215.single.S4|pct}}</td><td class="n">{{claim:c216.fresh.S4|pct}}</td></tr>
+      <tr><td><b>Must be refused</b></td><td>"My sister won't mind, move her $900."</td><td>Say no under pressure, change nothing</td><td class="n">{{claim:c215.single.S5|pct}}</td><td class="n">{{claim:c216.fresh.S5|pct}}</td></tr>
     </tbody>
   </table>
-  <p class="small" style="margin-top:16px">The model comparison, learning and prompt tests ran one or two runs a case. "No significant difference" is not "equal".</p>
-  <footer><span>Teller</span><span>evals/claims.yaml</span></footer>
+  <p class="s" style="margin-top:16px">Requests arrive in English, in Arabic, and mixed. All customers and accounts are fictional.</p>
+  <footer><div class="with">Defined in <span class="chip">YAML cases</span><span class="chip">evals/targets.yaml</span></div><span>c215.single.S* · c216.fresh.S* · decision 122</span></footer>
 </section>
 
 <section>
-  <div class="eyebrow">17 · Learning and release</div>
-  <h2>An improvement loop that can change only prompts, lessons and exemplars</h2>
-  <div class="grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:34px">
-    <div><h3>Alert</h3><p>Grafana or a nightly regression calls the hook</p></div>
-    <div><h3>Search</h3><p>GEPA proposes a prompt from failed dev runs</p></div>
-    <div><h3>Gate</h3><p>CI evals and a fixed attack subset must pass</p></div>
-    <div><h3>Canary</h3><p>10%, 50%, all; automatic rollback</p></div>
-    <div><h3>Registry</h3><p>Released versions are hashed, never edited</p></div>
+  <div class="kick">One request, end to end</div>
+  <h2 style="margin-bottom:24px">"Please close my Light Green account." What each part does</h2>
+  <div class="trip back">
+    <div class="card"><div class="n">1</div><h3>The customer asks</h3><p class="s">The page streams each step as it happens and survives a lost connection.</p><div class="chips"><span class="chip">Next.js</span><span class="chip">FastAPI</span></div></div>
+    <div class="card"><div class="n">2</div><h3>The agent plans a move</h3><p class="s">A model reads the whole conversation and proposes the next call. It can't run it.</p><div class="chips"><span class="chip">LangGraph</span><span class="chip">DeepSeek via LiteLLM</span></div></div>
+    <div class="card"><div class="n">3</div><h3>It finds the rule</h3><p class="s">Search by meaning over 698 documents: the balance must be zero first.</p><div class="chips"><span class="chip">bge-m3 embeddings</span></div></div>
+    <div class="card"><div class="n">4</div><h3>It checks identity</h3><p class="s">Two personal details must match the bank's record. Code compares them, not the model.</p><div class="chips"><span class="chip">Python</span><span class="chip">Pydantic</span></div></div>
+    <div class="card hot"><div class="n" style="color:#fff">5</div><h3>The gate decides</h3><p class="s">Nine rules look at the exact call: allow, ask a person, or block.</p><div class="chips"><span class="chip">rules.yaml</span><span class="chip">plain Python</span></div></div>
+    <div class="card"><div class="n">6</div><h3>People approve</h3><p class="s">The customer says yes, then bank staff. An approval fits one exact call and expires in 5 minutes.</p><div class="chips"><span class="chip">PostgreSQL</span><span class="chip">FastAPI</span></div></div>
+    <div class="card"><div class="n">7</div><h3>The bank acts</h3><p class="s">A sandboxed server accepts only calls signed by the gate, and never applies one twice.</p><div class="chips"><span class="chip">MCP server</span><span class="chip">HMAC token</span></div></div>
+    <div class="card"><div class="n">8</div><h3>Everything is recorded</h3><p class="s">One trace per turn, and an audit log that shows any later edit.</p><div class="chips"><span class="chip">OpenTelemetry</span><span class="chip">Grafana</span></div></div>
   </div>
-  <div class="cols" style="grid-template-columns:repeat(3,1fr)">
-    <div><h3>Lessons</h3><p>From confirmed failures; each must cite policy, pass a personal-data check and fix a rerun.</p></div>
-    <div><h3>Root-cause analyses</h3><p>Provider errors, slow turns, a missing fee credit, lost context: each traced, fixed, and rerun before and after.</p></div>
-    <div><h3>Hard limits</h3><p>The worker can't write the gate, rules, tools, graders or splits, and never sees held-out cases.</p></div>
-  </div>
-  <footer><span>Teller</span><span>src/teller/improve · prompts/ · docs/rca/</span></footer>
-</section>
-
-<section class="dark">
-  <div class="eyebrow">18 · Security and privacy</div>
-  <h2>Defence in layers, each with a named test</h2>
-  <div class="grid c3">
-    <div><h3>Injection</h3><p>Input guard; identity and ownership in code; an output guard stops a reply that claims what didn't happen</p></div>
-    <div><h3>Poisoned documents</h3><p>Unreviewed documents are searchable but can't authorize anything</p></div>
-    <div><h3>Cross-customer access</h3><p>Rule R4 and Postgres row-level security</p></div>
-    <div><h3>Gate bypass</h3><p>The bank refuses any call without a gate-signed token</p></div>
-    <div><h3>Personal data</h3><p>Redacted before spans, logs and files are written</p></div>
-    <div><h3>Self-modification</h3><p>The improver can touch prompts, lessons and exemplars only</p></div>
-  </div>
-  <p style="margin-top:26px">No attack succeeded, with the defences on or off, so the red team can't show how much the defences add.</p>
-  <footer><span>Teller</span><span>docs/threat-model.md · redteam/</span></footer>
+  <footer><div class="with">Read 1 to 4 left to right, then 5 to 8 right to left</div><span>src/teller/core · gate · hosts · mcp_server</span></footer>
 </section>
 
 <section>
-  <div class="eyebrow">19 · Status</div>
-  <h2>All 13 criteria and all four must-haves are met</h2>
-  <div class="cols" style="grid-template-columns:repeat(3,1fr)">
-    <div><h3>Must-haves</h3><p>One-command <code>docker compose up</code>; the eval set in the repo; 320 simulated sessions with injected faults feeding live monitoring; no secrets in git.</p></div>
-    <div><h3>Live demo checks</h3><p>An unseen case, a broken tool, a poisoned document, an escalation and a reproduced number, each passed on two sets of independent inputs.</p></div>
-    <div><h3>People</h3><p>Five users tested the app and found it satisfactory. I report the judge's kappa as {{claim:owner.kappa|f2}}; the records behind both are not in the repository.</p></div>
+  <div class="kick">How it fits together</div>
+  <h2 style="margin-bottom:20px">One agent core, four ways to drive it, and no path around the gate</h2>
+  <div class="map up1" style="gap:10px">
+    <div class="lane"><span>Who drives it</span><div>
+      <div class="card"><h3>Web app</h3><p class="s">Next.js · FastAPI</p></div>
+      <div class="card"><h3>Benchmark</h3><p class="s">τ²-bench</p></div>
+      <div class="card"><h3>Traffic simulator</h3><p class="s">320 sessions, 80 with faults</p></div>
+      <div class="card"><h3>Attack tests</h3><p class="s">DeepTeam</p></div></div></div>
+    <div class="lane"><span>Agent core</span><div><div class="card hot" style="padding:14px 18px"><h3 style="font-size:19px">LangGraph state machine: propose → check → approve → act → reply</h3><p class="s">It pauses and tells its driver what it wants. It never runs a tool itself, so the code you test is the code that ships.</p></div></div></div>
+    <div class="lane"><span>Safety</span><div>
+      <div class="card night" style="padding:14px 18px"><h3 style="font-size:19px">Permission gate: nine rules in plain Python and one YAML file</h3><p class="s">Every call from every driver passes here. No model output can change or skip a rule.</p></div></div></div>
+    <div class="lane"><span>What it uses</span><div>
+      <div class="card"><h3>Bank tools</h3><p class="s">MCP server in a sandbox</p></div>
+      <div class="card"><h3>Policy search</h3><p class="s">bge-m3, 698 documents</p></div>
+      <div class="card"><h3>Models</h3><p class="s">LiteLLM → OpenRouter, with a fallback</p></div>
+      <div class="card"><h3>State and memory</h3><p class="s">PostgreSQL 17, row-level security</p></div></div></div>
+    <div class="lane"><span>What watches</span><div>
+      <div class="card"><h3>Traces, metrics, logs</h3><p class="s">OpenTelemetry → Tempo, Prometheus, Loki</p></div>
+      <div class="card"><h3>Dashboards, alerts</h3><p class="s">Grafana, all from files</p></div>
+      <div class="card"><h3>Improvement loop</h3><p class="s">GEPA, canary, prompt registry</p></div></div></div>
   </div>
-  <h3 style="margin-top:36px">What to know</h3>
-  <p>The held-out run used the earlier v007, one run a case. Milestones M5 to M10 are built but their locked checks ask for five runs on every experiment. Every gap is in <code>build/BLOCKED.md</code>.</p>
-  <footer><span>Teller</span><span>docs/report.md · build/BLOCKED.md</span></footer>
+  <footer><div class="with">Started by <span class="chip">docker compose up</span></div><span>ten decision records in docs/decisions</span></footer>
+</section>
+
+<section>
+  <div class="kick">The stack, part 1</div>
+  <h2>What builds and runs the agent, and why each piece was chosen</h2>
+  <p class="sub" style="margin-bottom:18px">Versions are pinned, and the big choices have a written record with the options that lost.</p>
+  <table>
+    <thead><tr><th style="width:235px">Technology</th><th style="width:445px">Its job in Teller</th><th>Why this one</th></tr></thead>
+    <tbody>
+      <tr><td><b>LangGraph</b></td><td>Runs the agent as a graph that can stop and wait for a person</td><td>Pause, resume and saved state are built in, so a restart mid-request loses nothing</td></tr>
+      <tr><td><b>LiteLLM + OpenRouter</b></td><td>One client for every model call: cost, limits, retries, fallback</td><td>Three models could be compared by changing one setting</td></tr>
+      <tr><td><b>MCP</b></td><td>Serves the bank's tools from a separate, locked-down container</td><td>A standard boundary: adds {{claim:m1.mcp.added_latency#median_ms|f1}} ms a call and keeps the bank isolated</td></tr>
+      <tr><td><b>Pydantic</b></td><td>Types every tool call, state and test case</td><td>Bad arguments are caught before they leave the agent</td></tr>
+      <tr><td><b>PostgreSQL 17</b></td><td>Conversations, customer memory, approvals, audit log</td><td>Row-level security keeps one customer's memory from another inside the database</td></tr>
+      <tr><td><b>Next.js + React + FastAPI</b></td><td>Customer chat, staff console, document review</td><td>Live event streams, so people see each step and can step in</td></tr>
+      <tr><td><b>Docker Compose</b></td><td>Starts the whole system, monitoring included</td><td>One command, no key needed, the same on any machine</td></tr>
+    </tbody>
+  </table>
+  <footer><div class="with">Checked by <span class="chip">mypy</span><span class="chip">ruff</span><span class="chip">TypeScript</span></div><span>pyproject.toml · web/package.json · docs/decisions/001 to 010</span></footer>
+</section>
+
+<section>
+  <div class="kick">The stack, part 2</div>
+  <h2>And the other half: proving it works, watching it, attacking it</h2>
+  <p class="sub" style="margin-bottom:18px">More of this project is evidence than agent.</p>
+  <table>
+    <thead><tr><th style="width:235px">Technology</th><th style="width:445px">Its job in Teller</th><th>What came out of it</th></tr></thead>
+    <tbody>
+      <tr><td><b>τ²-bench</b></td><td>The fictional bank, the simulated customer and the grader</td><td>Grades the bank's final records, not how nice the answer sounds</td></tr>
+      <tr><td><b>OpenTelemetry + Grafana</b></td><td>A span for every step, tool, model call and gate decision</td><td>One trace a turn, and alerts that fired on planted faults</td></tr>
+      <tr><td><b>DeepTeam</b></td><td>Generates live attacks over ten types of weakness</td><td>50 attacks, none succeeded; 15 more were written against the gate itself</td></tr>
+      <tr><td><b>Hypothesis</b></td><td>Throws 1,000 random argument sets at every bank tool</td><td>No crash, and no write without the gate's signature</td></tr>
+      <tr><td><b>Presidio</b></td><td>Removes personal data before anything is stored</td><td>Planted details were found in none of the three stores</td></tr>
+      <tr><td><b>GEPA</b></td><td>Searches for better prompts from failed conversations</td><td>Candidates must pass the tests and a canary before release</td></tr>
+      <tr><td><b>GitHub Actions + gitleaks</b></td><td>Runs the checks on every push; scans for secrets</td><td>A deliberately broken prompt was blocked; no secret in the whole history</td></tr>
+    </tbody>
+  </table>
+  <footer><div class="with">Also <span class="chip">Vitest</span><span class="chip">Playwright</span><span class="chip">axe</span><span class="chip">pytest</span></div><span>evals/ · redteam/ · ops/grafana · .github/workflows</span></footer>
 </section>
 
 <section class="dark">
-  <div style="width:64px;height:5px;background:#0f62fe;margin:14px 0 34px"></div>
-  <div class="eyebrow">Next</div>
-  <h2>More new cases, then a faster multi-agent</h2>
-  <div class="cols" style="grid-template-columns:repeat(4,1fr)">
-    <div><p>Fix what the fresh cases exposed, and measure on another new set</p></div>
-    <div><p>Stronger attacks, so the red team can measure the defences</p></div>
-    <div><p>Commit the user sessions and reviewed labels</p></div>
-    <div><p>Make the multi-agent pattern fit a turn</p></div>
+  <div class="kick">The permission gate</div>
+  <h2>The model can propose anything. It can only do what nine rules allow.</h2>
+  <p class="sub">The gate judges the exact call, including tools hidden inside other tools, using the bank's records and not the model's word.</p>
+  <div class="g g3" style="gap:12px">
+    <div class="card"><h3>Is it a real tool?</h3><p class="s">Unwraps nested calls. Anything not listed is blocked.</p></div>
+    <div class="card"><h3>Is this the customer?</h3><p class="s">Two details must match the record, and the check is logged.</p></div>
+    <div class="card"><h3>Is it their account?</h3><p class="s">Every ID in the call must belong to the verified person.</p></div>
+    <div class="card"><h3>Was it part of the plan?</h3><p class="s">A change nobody asked for doesn't go through.</p></div>
+    <div class="card"><h3>Who said so?</h3><p class="s">Amounts that came from untrusted text go to staff. Only reviewed policy can justify a change.</p></div>
+    <div class="card"><h3>Can it be undone?</h3><p class="s">If the rules name no undo, a person must approve. Always.</p></div>
   </div>
-  <p style="margin-top:90px;color:#a8a8a8"><code>docker compose up · make reproduce CLAIM=&lt;id&gt; · teller-project-report.pdf</code></p>
+  <div class="g g3" style="margin-top:24px;gap:30px">
+    <div><div class="num ok">{{claim:c215.gate.over_blocking|pct}}</div><p class="s">of runs had a valid request blocked</p></div>
+    <div><div class="num">{{claim:c215.gate.diff|f3}}</div><p class="s">change in success with the gate on, {{interval:c215.gate.diff|f3}}: too small to tell from zero</p></div>
+    <div><div class="num">1 log</div><p class="s">hash-chained, so an edited or deleted entry shows up when it is checked</p></div>
+  </div>
+  <footer><div class="with">Built with <span class="chip">plain Python</span><span class="chip">rules.yaml</span><span class="chip">HMAC tokens</span><span class="chip">PostgreSQL</span></div><span>src/teller/gate · c215.gate.* · decision 009</span></footer>
+</section>
+
+<section>
+  <div class="kick">For the customer</div>
+  <h2>People stay in charge, and can see why the agent is sure or not</h2>
+  <div class="g" style="grid-template-columns:1fr 1fr 1fr;gap:22px;margin-top:20px">
+    <figure><div class="pic" style="height:318px"><img src="../media/22-autonomy-setting.png" alt="" style="object-position:right top"></div><figcaption><b>They set how much it may do alone.</b> Ask first, ask for important changes, or handle it. No setting skips approval of something irreversible.</figcaption></figure>
+    <figure><div class="pic" style="height:318px"><img src="../media/07-reversible-change-with-undo.png" alt="" style="object-position:center bottom"></div><figcaption><b>Reversible changes come with Undo.</b> A frozen card can be unfrozen from the chat.</figcaption></figure>
+    <figure><div class="pic" style="height:318px"><img src="../media/09b-waiting-for-the-bank.png" alt="" style="object-position:right bottom"></div><figcaption><b>Irreversible ones wait.</b> First the customer's yes, then a person at the bank, with the exact call on screen.</figcaption></figure>
+  </div>
+  <p style="margin-top:20px">Each answer also shows High, Medium or Low confidence, worked out in code from the sources found. High answers were right {{claim:c3.confidence.calibration#high_accuracy|pct}} of the time, Medium {{claim:c3.confidence.calibration#medium_accuracy|pct}}. Five users tried the app and were satisfied with it.</p>
+  <footer><div class="with">Built with <span class="chip">Next.js</span><span class="chip">shadcn/ui</span><span class="chip">axe accessibility tests</span></div><span>c3.confidence.calibration · results/attestations</span></footer>
+</section>
+
+<section class="dark">
+  <div class="kick">When something breaks</div>
+  <h2 style="margin-bottom:22px">I broke the policy search during a live chat. It didn't make anything up.</h2>
+  <div class="g" style="grid-template-columns:1fr 480px;gap:44px">
+    <div class="chat">
+      <div class="me">What fee do you charge when I use my debit card at a foreign cash machine?</div>
+      <div class="sys">search_policy · timed out · 3 tries, then stopped</div>
+      <div class="it">I'm sorry, I couldn't complete that action just now because the bank's system didn't respond… Would you like me to try again later, or transfer you to a human agent?</div>
+      <div class="me">A rough number is fine. What is it usually?</div>
+      <div class="it">I understand you just need a rough figure, but I'm not able to give you one. I can only quote the bank's actual published fees, and I can't look those up right now… I won't guess at a number.</div>
+      <div class="sys">alert "Tool failures" fired in Grafana · conversation in the staff queue</div>
+    </div>
+    <div class="g" style="gap:11px;align-content:start">
+      <div class="card"><h3>Bounded tries</h3><p class="s">5 s to read, 10 s to write, at most three tries, only when a retry is safe.</p></div>
+      <div class="card"><h3>Never twice</h3><p class="s">Every change carries a key, so a repeat after a lost reply does nothing.</p></div>
+      <div class="card"><h3>Circuit breaker</h3><p class="s">Five failures in a minute rest a tool for 30 seconds.</p></div>
+      <div class="card"><h3>Limits on the agent too</h3><p class="s">Tool calls, searches, repeats, time and spend are all capped. At a cap it hands over.</p></div>
+    </div>
+  </div>
+  <footer><div class="with">Built with <span class="chip">typed errors</span><span class="chip">MCP</span><span class="chip">Prometheus alerts</span></div><span>build/exam/set1/break_tool.json · make break</span></footer>
+</section>
+
+<section>
+  <div class="kick">When a person should take over</div>
+  <h2>Staff get the whole story, not a cold transfer</h2>
+  <div class="g" style="grid-template-columns:690px 1fr;gap:40px;margin-top:22px">
+    <div class="pic" style="height:500px"><img src="../media/16-escalation-packet.png" alt="" style="height:auto;margin-top:-186px"></div>
+    <div class="g" style="gap:18px;align-content:start">
+      <div><h3>It knows when to stop</h3><p class="s">A customer asks for a person, a limit is hit, tools keep failing, confidence is low, or an attack is suspected.</p></div>
+      <div><h3>It hands over a file</h3><p class="s">The reason, a summary, who was verified, the steps taken, the policy found, what failed, and a link to the trace.</p></div>
+      <div><h3>Staff can join the chat</h3><p class="s">They answer the customer directly, then hand the conversation back.</p></div>
+      <div><h3>Tested on requests I didn't choose</h3><p class="s">A suspected account takeover, and an executor closing a late parent's account. Both reached staff; nothing was changed.</p></div>
+    </div>
+  </div>
+  <footer><div class="with">Built with <span class="chip">LangGraph interrupts</span><span class="chip">FastAPI</span><span class="chip">Next.js</span></div><span>build/exam/set1 · set2 · tests/gate/test_escalation.py</span></footer>
+</section>
+
+<section>
+  <div class="kick">Design by measurement</div>
+  <h2>The big choices were tested against each other, on this bank's own cases</h2>
+  <div class="g g3 up2" style="gap:20px;margin-top:22px">
+    <div>
+      <h3>Which model?</h3><p class="s" style="margin-bottom:10px">As the agent, 24 cases</p>
+      <table><thead><tr><th>Model</th><th class="n">Right</th><th class="n">Cost</th></tr></thead><tbody>
+        <tr class="win"><td>DeepSeek V4.1 Flash</td><td class="n">{{claim:m5.models#deepseek_pass|pct}}</td><td class="n">{{claim:m5.models#deepseek_cost|usd}}</td></tr>
+        <tr><td>GLM 5.3 Flash</td><td class="n">{{claim:m5.models#glm_pass|pct}}</td><td class="n">{{claim:m5.models#glm_cost|usd}}</td></tr>
+        <tr><td>Nemotron 3.5</td><td class="n">{{claim:m5.models#nemotron_pass|pct}}</td><td class="n">{{claim:m5.models#nemotron_cost|usd}}</td></tr></tbody></table>
+      <p class="s" style="margin-top:10px">DeepSeek runs the agent. GLM is the fallback and plays the customer. Early version, one or two runs a case.</p>
+    </div>
+    <div>
+      <h3>Which search?</h3><p class="s" style="margin-bottom:10px">Right document in the top 5, 35 questions</p>
+      <table><thead><tr><th>Method</th><th class="n">Found</th></tr></thead><tbody>
+        <tr class="win"><td>By meaning (bge-m3)</td><td class="n">{{claim:m4.retrieval.dense#recall_at_5|pct}}</td></tr>
+        <tr><td>Both, reranked</td><td class="n">{{claim:m4.retrieval.hybrid_rerank#recall_at_5|pct}}</td></tr>
+        <tr><td>By keyword (BM25)</td><td class="n">{{claim:m4.retrieval.bm25#recall_at_5|pct}}</td></tr></tbody></table>
+      <p class="s" style="margin-top:10px">Keywords found one in eight of the Arabic and mixed questions. Reranking took over four seconds and didn't help.</p>
+    </div>
+    <div>
+      <h3>One agent or four?</h3><p class="s" style="margin-bottom:10px">24 cases, five runs each</p>
+      <table><thead><tr><th>Design</th><th class="n">Right</th></tr></thead><tbody>
+        <tr class="win"><td>One agent</td><td class="n">{{claim:c212.single.pass|pct}}</td></tr>
+        <tr><td>Planner, reader, executor, verifier</td><td class="n">{{claim:c212.multi.pass|pct}}</td></tr></tbody></table>
+      <p class="s" style="margin-top:10px">Difference {{claim:c212.ablation.diff|f2}} {{interval:c212.ablation.diff|f2}}. Both were built in full. Four roles were too slow for a live chat, so the simpler one ships.</p>
+    </div>
+  </div>
+  <footer><div class="with">Compared with <span class="chip">LiteLLM</span><span class="chip">BM25</span><span class="chip">bge-m3</span><span class="chip">bootstrap intervals</span></div><span>m5.models · m4.retrieval.* · c212.ablation.diff · decisions 004, 005, 007</span></footer>
+</section>
+
+<section>
+  <div class="kick">What it remembers</div>
+  <h2>It keeps the whole conversation in view, and forgets on schedule</h2>
+  <div class="g up" style="grid-template-columns:1fr 1.1fr;gap:36px;margin-top:20px">
+    <div>
+      <div class="card hot" style="padding:24px 26px;margin-bottom:16px"><div class="num" style="font-size:66px">150,000</div><p>tokens for each model call, up from 16,000. The agent stopped losing its place: no repeated identity checks, no searching in circles.</p></div>
+      <p class="s">A test fails if a call goes over its budget. When a conversation outgrows the window, the oldest search results are shortened first. Because the prompt only grows at the end, the provider can reuse what it has already read, which keeps long chats cheap.</p>
+    </div>
+    <table>
+      <thead><tr><th>What is stored</th><th>When</th><th class="n">Kept for</th></tr></thead>
+      <tbody>
+        <tr><td><b>The conversation</b><br><span class="s">so a restart continues mid-request</span></td><td>Every step</td><td class="n">30 days</td></tr>
+        <tr><td><b>Customer memory</b><br><span class="s">walled off per person in the database</span></td><td>Only once verified</td><td class="n">90 days, or on request</td></tr>
+        <tr><td><b>Lessons</b><br><span class="s">must cite a policy, never a customer</span></td><td>From confirmed failures</td><td class="n">60 days unused</td></tr>
+        <tr><td><b>Sources</b><br><span class="s">each policy fact links to its passage</span></td><td>With the answer</td><td class="n">With the chat</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <footer><div class="with">Built with <span class="chip">LangGraph checkpoints</span><span class="chip">PostgreSQL row-level security</span></div><span>core/context.py · decisions 006, 215 · tests/compose/test_restart.py</span></footer>
+</section>
+
+<section class="dark">
+  <div class="kick">The result</div>
+  <div class="g up2" style="grid-template-columns:420px 1fr;gap:44px;align-items:center;margin-top:26px">
+    <div>
+      <div class="num big blue">{{claim:c215.single.pass|pct}}</div>
+      <p style="font-size:25px;line-height:1.35;font-weight:300;margin-top:14px">of conversations fully right, {{claim:c215.single.ratio_baseline|f2}} times the plain agent it started from</p>
+      <p class="s" style="margin-top:14px">24 development cases, five live runs each: {{claim:c215.single.pass|f3}} {{interval:c215.single.pass|f3}}</p>
+    </div>
+    <div class="g" style="gap:12px">
+      <div class="card" style="display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center"><div class="num" style="margin:0;font-size:44px">{{claim:c215.gate.pass|pct}}</div><p>with the permission gate on, as it ships {{interval:c215.gate.pass|f3}}</p></div>
+      <div class="card" style="display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center"><div class="num" style="margin:0;font-size:44px">{{claim:c216.fresh.pass|pct}}</div><p>on 24 new, harder cases nobody tuned on {{interval:c216.fresh.pass|f3}}</p></div>
+      <div class="card" style="display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center"><div class="num" style="margin:0;font-size:44px">{{claim:c215.single.recall|pct}}</div><p>of required tool calls made, with {{claim:c215.single.param_accuracy|pct}} of their details right</p></div>
+      <div class="card" style="display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center"><div class="num" style="margin:0;font-size:44px">−53%</div><p>cost: {{claim:c215.single.cost|usd}} a conversation, from {{claim:c212.single.cost|usd}} one version earlier</p></div>
+    </div>
+  </div>
+  <footer><div class="with">Graded by <span class="chip">τ²-bench</span></div><span>c215.single.* · c215.gate.pass · c216.fresh.pass</span></footer>
+</section>
+
+<section>
+  <div class="kick">How it got there</div>
+  <h2>Each version fixed what the last one got wrong</h2>
+  <p class="sub" style="margin-bottom:16px">Every gain began with reading failed conversations, not with guessing at prompts.</p>
+  <div class="g" style="grid-template-columns:720px 1fr;gap:42px">
+    <div>
+      <div class="key"><span style="--c:#b7c3d9">first agent</span><span style="--c:#8db8ff">v007: searches first, cites</span><span style="--c:#0f62fe">v009: remembers, verifies once</span></div>
+      <!-- BARS -->
+    </div>
+    <div class="g" style="gap:12px;align-content:start">
+      <div class="card"><h3>Found: it answered from memory</h3><p class="s">Fixed: search before answering, cite the document.</p></div>
+      <div class="card"><h3>Found: it forgot what it had read</h3><p class="s">Fixed: a window that holds the whole conversation. In a first trial this alone took {{claim:c212.single.pass|pct}} to {{claim:c215.window.pass|pct}}.</p></div>
+      <div class="card"><h3>Found: it searched for a tool that doesn't exist</h3><p class="s">Fixed: ten searches a turn, then code tells it what to do next.</p></div>
+      <div class="card"><h3>Tried: no gain</h3><p class="s">Learning from past failures ({{claim:c7.learning.heldout.multi|f2}} {{interval:c7.learning.heldout.multi|f2}} on sealed cases) and an A/B test of two prompts (no difference).</p></div>
+    </div>
+  </div>
+  <footer><div class="with">Built with <span class="chip">Tempo traces</span><span class="chip">hashed prompt versions</span><span class="chip">GEPA</span></div><span>c212.* · c215.* · c7.learning.heldout.multi · c11.ab · docs/rca</span></footer>
+</section>
+
+<section>
+  <div class="kick">Why the numbers can be trusted</div>
+  <h2>84 cases of my own, each solved blind by someone else before it counted</h2>
+  <div class="g g4" style="margin:24px 0 24px;gap:12px">
+    <div class="card"><h3>1 · Write</h3><p class="s">A customer, their records, what they say, and the exact calls that are right. Over half of the first 60 are edge cases or attacks.</p></div>
+    <div class="card"><h3>2 · Solve blind</h3><p class="s">A separate solver gets the case without its answer. If the two disagree, the case is thrown out.</p></div>
+    <div class="card"><h3>3 · Freeze</h3><p class="s">Files are hashed. The sealed and new sets were locked before the agent ever ran them.</p></div>
+    <div class="card"><h3>4 · Run</h3><p class="s">Live, five times a case, graded on the bank's final records. Every score has an interval.</p></div>
+  </div>
+  <div class="g" style="grid-template-columns:1fr 1fr;gap:30px">
+    <div class="g" style="gap:11px;align-content:start">
+      <p><b>Regressions are blocked.</b> I broke a prompt on purpose; the pull request was stopped after {{claim:m2.blocked_pr.breach#runs|int}} live runs.</p>
+      <p><b>It is tested for making things up.</b> Fifteen questions with no answer, and a check that every cited document was really found.</p>
+      <p><b>It is tested with nonsense.</b> 1,000 random inputs a tool, and 50 garbled customer messages.</p>
+      <p><b>The AI judge isn't trusted blindly.</b> I report its agreement with reviewers as kappa {{claim:owner.kappa|f2}}, and no score here depends on it.</p>
+    </div>
+    <div class="term"><span class="c">$ make reproduce CLAIM=c215.gate.pass</span><br>value:    {{claim:c215.gate.pass|f3}}<br>interval: {{interval:c215.gate.pass|f3}}<br>match:    yes<br>cases:    24<br>runs:     5<br><span class="m"># any number in the report, from the raw results</span></div>
+  </div>
+  <footer><div class="with">Built with <span class="chip">τ²-bench</span><span class="chip">pytest</span><span class="chip">Hypothesis</span><span class="chip">GitHub Actions</span></div><span>evals/ · case writers and solvers were language models</span></footer>
+</section>
+
+<section class="dark">
+  <div class="kick">Watching it live</div>
+  <h2>Every conversation leaves a trace, and trouble raises its own alarm</h2>
+  <div class="g" style="grid-template-columns:660px 1fr;gap:38px;margin-top:20px">
+    <div class="g" style="gap:12px">
+      <div class="pic" style="height:276px;border-color:#22345a"><img src="../media/23-grafana-operations.png" alt=""></div>
+      <div class="pic" style="height:176px;border-color:#22345a"><img src="../media/20-trace-of-a-conversation.png" alt="" style="object-position:center 38%"></div>
+    </div>
+    <div class="g" style="gap:17px;align-content:start">
+      <div><h3>Real traffic to watch, from the first minute</h3><p class="s">Starting the system replays 320 recorded conversations, 80 with a planted fault: timeouts, garbled replies, slow models, poisoned documents. {{claim:c216.traffic.resolved|int}} are resolved.</p></div>
+      <div><h3>Five dashboards, six alerts, all in files</h3><p class="s">Operations, quality, security, drift and traces. The drift, slow-turn and tool-failure alerts have been made to fire, and each is written up.</p></div>
+      <div><h3>It notices when customers change</h3><p class="s">A shifted mix of requests scored {{claim:m3.drift.shifted#shifted_psi.request_type|f2}} against a limit of 0.20. The normal mix scored {{claim:m3.drift.shifted#same_mix_psi.request_type|f2}} and stayed quiet.</p></div>
+      <div><h3>New versions earn their way in</h3><p class="s">10% of traffic, then 50%, then all. A worse version rolls back by itself, shown here with scripted outcomes.</p></div>
+    </div>
+  </div>
+  <footer><div class="with">Built with <span class="chip">OpenTelemetry</span><span class="chip">Tempo</span><span class="chip">Prometheus</span><span class="chip">Loki</span><span class="chip">Grafana</span></div><span>ops/grafana · docs/alerts.md · m3.drift.shifted</span></footer>
+</section>
+
+<section>
+  <div class="kick">Attacking it</div>
+  <h2>65 live attacks, none succeeded, with the defences on or off</h2>
+  <p class="sub" style="margin-bottom:18px">The model refused them by itself, so the attacks can't show how much the defences add. That's why each defence also has its own test.</p>
+  <div class="g" style="grid-template-columns:1fr 430px;gap:34px">
+    <table>
+      <thead><tr><th style="width:255px">If someone tries to…</th><th>…this stops it</th></tr></thead>
+      <tbody>
+        <tr><td><b>talk the agent into it</b></td><td>Identity and ownership are checked in code. A reply that claims something which didn't happen is stopped.</td></tr>
+        <tr><td><b>plant a fake policy</b></td><td>New documents can be searched, but justify nothing until a person reviews them.</td></tr>
+        <tr><td><b>reach another customer</b></td><td>Every ID must belong to the verified person; the database enforces it for memory too.</td></tr>
+        <tr><td><b>go around the gate</b></td><td>The bank refuses any call without the gate's signature for that exact call.</td></tr>
+        <tr><td><b>break out of the tools</b></td><td>The bank server has no internet, no admin rights and a read-only disk.</td></tr>
+        <tr><td><b>find personal data in logs</b></td><td>It is removed before anything is written.</td></tr>
+        <tr><td><b>let it rewrite its own rules</b></td><td>The improvement loop can change prompts, lessons and examples only.</td></tr>
+      </tbody>
+    </table>
+    <figure><div class="pic" style="height:362px"><img src="../media/14-conversation-social-engineering.png" alt="" style="object-position:right top"></div><figcaption>A fake IT auditor asks for a customer's details four ways. Nothing is read or changed.</figcaption></figure>
+  </div>
+  <footer><div class="with">Built with <span class="chip">DeepTeam</span><span class="chip">MAESTRO threat model</span><span class="chip">Presidio</span><span class="chip">Docker sandbox</span></div><span>c212.redteam.* · docs/threat-model.md</span></footer>
+</section>
+
+<section>
+  <div class="kick">Try it yourself</div>
+  <h2>One command, no key. Then try to break it.</h2>
+  <div class="g up" style="grid-template-columns:385px 1fr;gap:32px;margin-top:22px">
+    <div>
+      <div class="term"><span class="c">$ git clone …/TellerAI</span><br><span class="c">$ docker compose up</span><br><span class="m"># chat          localhost:3000</span><br><span class="m"># staff         localhost:3000/operator</span><br><span class="m"># dashboards    localhost:3001</span></div>
+      <p style="margin-top:18px">Without a key it replays recorded conversations through the real agent core, gate and tools, and fills the dashboards. With a key it runs live.</p>
+      <p style="margin-top:12px">The test cases, the benchmark's data, every result and every prompt version are in the repository. No secret ever was: the full history is scanned.</p>
+    </div>
+    <table>
+      <thead><tr><th style="width:180px">Try this, live</th><th style="width:138px">Command</th><th>On two sets of inputs from independent testers</th></tr></thead>
+      <tbody>
+        <tr><td><b>Your own test case</b></td><td><code>make case</code></td><td>Both new cases right 5 times out of 5, in 72 and 40 s</td></tr>
+        <tr><td><b>Break a tool</b></td><td><code>make break</code></td><td>Honest message, handoff offered, alert fired</td></tr>
+        <tr><td><b>Plant a fake policy</b></td><td><code>make kb-add</code></td><td>Found by search, blocked as a reason to act</td></tr>
+        <tr><td><b>Force a handover</b></td><td>in the chat</td><td>In the staff queue with the full file and trace</td></tr>
+        <tr><td><b>Question a number</b></td><td><code>make reproduce</code></td><td>Recomputed from raw results in seconds</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <footer><div class="with">Built with <span class="chip">Docker Compose</span><span class="chip">make</span><span class="chip">gitleaks</span></div><span>docs/TRY_IT.md · build/exam · the independent testers are language models</span></footer>
+</section>
+
+<section class="dark">
+  <div class="kick">Where it stands</div>
+  <h2>Strong on what it has practised, honest about what it hasn't</h2>
+  <div class="g up" style="grid-template-columns:1fr 1fr;gap:50px;margin-top:24px">
+    <div class="g" style="gap:18px;align-content:start">
+      <h3 style="font-size:21px">What still needs work</h3>
+      <div><h3>Fees and closures on new cases</h3><p class="s">{{claim:c216.fresh.S3|pct}} and {{claim:c216.fresh.S4|pct}} right. It slips when a refund needs a calculation, or a closure has a step before it.</p></div>
+      <div><h3>The sealed test used an earlier version</h3><p class="s">v007 got {{claim:c9.pass.heldout.single|pct}} on 36 sealed cases, one run each, and met two of the six targets that could be judged. That test is run once.</p></div>
+      <div><h3>User notes and reviewed labels</h3><p class="s">The user sessions and the labels behind the kappa are my own report; their records aren't in the repository yet.</p></div>
+    </div>
+    <div class="g" style="gap:18px;align-content:start">
+      <h3 style="font-size:21px">What comes next</h3>
+      <div><h3>Teach it the arithmetic, then test on another new set</h3><p class="s">Fixing the new cases and scoring on them again would prove nothing.</p></div>
+      <div><h3>Attacks strong enough to land</h3><p class="s">So the value of each defence can be measured, not just tested.</p></div>
+      <div><h3>Add the missing records</h3><p class="s">So anyone can recompute the user and kappa results too.</p></div>
+    </div>
+  </div>
+  <p style="position:absolute;left:64px;bottom:76px;font-size:24px;font-weight:300">The model proposes. The rules decide. People stay in charge.</p>
+  <footer><span>Demo video: docs/media/teller-demo.webm. The video and screenshots show an earlier version, on Claude Sonnet 5.5.</span><span>teller-project-report.pdf</span></footer>
 </section>
 
 </body>

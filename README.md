@@ -886,8 +886,8 @@ its license is listed in [`THIRD_PARTY.md`](THIRD_PARTY.md) (`make licenses`).
 Both are in the repository root:
 
 - [`teller-project-report.pdf`](teller-project-report.pdf): the project report.
-- [`teller-deck.pdf`](teller-deck.pdf): the slide deck on architecture, the screens, Grafana
-  monitoring, evaluation and results. Its source is [`docs/deck/`](docs/deck/); `make deck` rebuilds it
+- [`teller-deck.pdf`](teller-deck.pdf): the slide deck: one request followed through the
+  system, what each technology does, the results and how to try it. Its source is [`docs/deck/`](docs/deck/); `make deck` rebuilds it
   with the numbers in `evals/claims.yaml`.
 
 The report is a standalone document organized by the grading criteria:

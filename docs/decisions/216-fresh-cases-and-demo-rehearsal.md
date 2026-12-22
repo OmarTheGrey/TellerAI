@@ -53,8 +53,14 @@
 **Demo checks:** all five passed on both sets. The two unseen cases passed 5 of 5 runs each, in 72 and
 40 seconds.
 
-**Recorded traffic** (`results/simulator/v215/`, claim `c216.traffic.resolved`): 277 of 320 sessions
-resolved, against 121 in the old recording; 231 of the 240 without an injected fault. No recording miss.
+**Recorded traffic** (`results/simulator/v215/`, claim `c216.traffic.resolved`): 276 of 320 sessions
+resolved, against 121 in the old recording; 230 of the 240 without an injected fault.
+
+A clean-copy test then found two faults in the first version of that recording. Two sessions that sent
+the same request at the same moment both went live, and the second reply replaced the first, so 9
+sessions couldn't be replayed. The recorder now keeps the first reply for both, and those 9 were recorded
+again. And four replay processes each held every full request in memory and filled the simulator's 4 GB; a
+replay now keeps only the replies.
 
 ## Limits
 - The authors, solvers and examiners are language models. No person checked the fresh cases.

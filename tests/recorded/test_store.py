@@ -1,8 +1,10 @@
 import gzip
+import json
 from pathlib import Path
 
 import pytest
 
+from teller.recorded.keys import request_key
 from teller.recorded.store import RecordingError, RecordingSet
 
 
@@ -42,3 +44,22 @@ def test_old_recordings_match_without_max_tokens(tmp_path: Path) -> None:
     s = RecordingSet(p)
     new = {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
     assert s.get(request_key(new)) == {"id": "r"}
+
+
+def test_a_replay_only_set_answers_the_same_without_the_requests(tmp_path: Path) -> None:
+    """Decision 216: the traffic set's requests hold whole conversations; four replay processes that
+    each kept them all filled the simulator's 4 GB."""
+    path = tmp_path / "s.jsonl.gz"
+    full = RecordingSet(path)
+    long = [{"role": "user", "content": "x" * 5000}, {"role": "user", "content": "last"}]
+    req = {"model": "m", "messages": long, "seed": 1}
+    full.put(request_key(req), {"id": "r"}, prompt_version="v", tools_hash="h",
+             profile={"pattern": "single"}, request=req)  # fmt: skip
+    full.save()
+    slim = RecordingSet(path, replay_only=True)
+    assert slim.get(request_key(req)) == {"id": "r"} and slim.profile == {"pattern": "single"}
+    assert slim.get_seedless({**req, "seed": 2}) == {"id": "r"}
+    assert slim.closest({**req, "messages": [long[0], {"role": "user", "content": "lost"}]})[0]
+    assert "x" * 100 not in json.dumps(slim.entries)
+    with pytest.raises(RuntimeError, match="replay only"):
+        slim.save()

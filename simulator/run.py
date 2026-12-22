@@ -432,7 +432,7 @@ def run_sessions(
     out.parent.mkdir(parents=True, exist_ok=True)
     done = {json.loads(x)["session_id"] for x in out.read_text(encoding="utf-8").splitlines() if x.strip()} if out.exists() else set()  # fmt: skip  # noqa: E501
     todo = [s for s in specs if s.session_id not in done]
-    rec = recording if recording is not None else RecordingSet(set_path(SET))
+    rec = recording if recording is not None else RecordingSet(set_path(SET), replay_only=not live)
     runner = runner or run_one
     budget = forward = None
     if live:
@@ -526,7 +526,7 @@ def main(argv: list[str] | None = None) -> int:
     from teller.recorded.store import RecordingSet
 
     run_sessions(specs, a.live, run=a.run, concurrency=a.concurrency, pace_s=a.pace, row=a.row,
-                 recording=RecordingSet(set_path(a.set)))  # fmt: skip
+                 recording=RecordingSet(set_path(a.set), replay_only=not a.live))  # fmt: skip
     return 0
 
 

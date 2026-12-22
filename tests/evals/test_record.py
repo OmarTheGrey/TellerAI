@@ -72,3 +72,30 @@ def test_a_miss_is_counted_not_forwarded(tmp_path: Path) -> None:
     misses: list[dict[str, Any]] = []
     run(RecordingSet(tmp_path / "empty.jsonl.gz"), misses=misses)
     assert misses and misses[0]["type"] == "recording_miss"
+
+
+def test_two_sessions_sending_the_same_request_at_once_share_the_first_reply(
+    tmp_path: Path,
+) -> None:
+    """Decision 216: sessions of one case start alike. When both went live, the second reply took
+    the place of the first, whose session could then not be replayed."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    import httpx
+
+    both = threading.Barrier(2, timeout=10)
+    n = iter(range(2))
+
+    def forward(body: dict[str, Any]) -> dict[str, Any]:
+        both.wait()  # both requests are upstream before either is answered
+        return {"id": f"reply-{next(n)}", "choices": []}
+
+    rec = RecordingSet(tmp_path / "t.jsonl.gz")
+    body = {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
+    with serve(make_app(rec, forward=forward, profile=PROFILE)) as url:
+        with ThreadPoolExecutor(2) as pool:
+            post = lambda _: httpx.post(f"{url}/v1/chat/completions", json=body).json()  # noqa: E731
+            got = [r["id"] for r in pool.map(post, range(2))]
+    assert len(set(got)) == 1
+    assert [e["reply"]["id"] for e in rec.entries.values()] == got[:1]

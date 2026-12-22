@@ -32,7 +32,8 @@ def build() -> Any:
     init_telemetry(None)
     spans.declare_tools([*load_catalogue(), SEARCH_POLICY])
     app = create_app()
-    sets = [RecordingSet(p) for p in sorted((ROOT / "simulator" / "recordings").glob("*.jsonl.gz"))]
+    folder = ROOT / "simulator" / "recordings"
+    sets = [RecordingSet(p, replay_only=True) for p in sorted(folder.glob("*.jsonl.gz"))]
     app.mount("/recorded", recorded_app(sets))
     return app
 

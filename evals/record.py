@@ -86,6 +86,11 @@ def make_app(
 
         reply = await anyio.to_thread.run_sync(lambda: forward(body))
         with lock:
+            # Another session may have sent this exact request meanwhile; the first reply is the
+            # recorded one for both, or the other's later requests could never be replayed.
+            earlier = rec.get(key)
+            if earlier is not None:
+                return JSONResponse(earlier)
             rec.put(key, reply, prompt_version=str((profile or {}).get("prompt_version", "")),
                     tools_hash=tools_hash(body), profile=profile or {}, request=body)  # fmt: skip
         return JSONResponse(reply)
