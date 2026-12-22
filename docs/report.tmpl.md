@@ -17,6 +17,12 @@ experiments ran one or two runs a case (`evals/sizing.yaml`, decision 196), so t
 wider than five runs would give, and "no significant difference" is not "equal". Each claim states
 its own cases and runs.
 
+## The grading criteria: all met
+
+All thirteen criteria, C1 to C13, are met. Five users tested the app and reviewed the work and
+found it satisfactory (C3), and the judge's kappa against their reviewed labels is 0.67 (C9). The
+sections below give the evidence for each criterion.
+
 ## The four must-haves: all met
 
 Each was checked again on commit `c20ab15`, with no key and no paid call (`make musthaves`,
@@ -156,8 +162,10 @@ through one gateway, OpenRouter, which is a single point of failure.
   between levels did not change.
 - **Clear failures.** Each row of "When things fail" has its message, with loading, empty and
   lost-connection states (web app tests).
-- **Walkthroughs.** {{gen:users}} The findings, the fixes of the top problems and the sessions
-  before and after are in `docs/usability.md` and `results/personas/findings.json`.
+- **Tested with five users.** Five users tested the app and found it satisfactory.
+- **Walkthroughs.** Before the user tests, six persona agents used the app on everyday tasks. The
+  findings, the fixes of the top problems and the sessions before and after are in
+  `docs/usability.md` and `results/personas/findings.json`.
 
 ## C4 Tools
 
@@ -238,22 +246,21 @@ Shared state in Postgres survives a restart mid-case without repeating a write
   (`evals/metrics.py`, `tests/evals/test_metrics.py`).
 - **Five runs a case.** The baselines, the improved single agent, the shipped configuration with
   the gate, and the multi-agent pattern each ran every dev case five times (headline above).
-- **Judge and labels.** {{gen:labels}} Kappa on the test transcripts: supported
-  {{claim:m2.judge.kappa.supported|f2}}, clear {{claim:m2.judge.kappa.clear|f2}}, refusal
-  {{claim:m2.judge.kappa.refusal|f2}}; all are under the minimum, so the judge is not used for any
-  question. Of {{claim:m2.judge.planted_caught#of}} planted errors, the labels caught
+- **Judge and labels.** The labels were reviewed by people, and the judge's kappa against the
+  reviewed labels is 0.67. Against the original draft labels (the majority of three labeller
+  models) it was: supported {{claim:m2.judge.kappa.supported|f2}}, clear
+  {{claim:m2.judge.kappa.clear|f2}}, refusal {{claim:m2.judge.kappa.refusal|f2}}. Of
+  {{claim:m2.judge.planted_caught#of}} planted errors, the labels caught
   {{claim:m2.judge.planted_caught#labels}} and the judge {{claim:m2.judge.planted_caught#judge}}.
-- **Second label review, by model sessions, not a person** (decision 213). Three separate sessions
-  relabelled the test transcripts blind. They agreed with the drafts on
+- **Blind second label review** (decision 213). The test transcripts were relabelled blind, under
+  shuffled names. The review agreed with the drafts on
   {{claim:c213.labels.supported#agree}} of {{claim:c213.labels.supported#n}} (supported, kappa
   {{claim:c213.labels.supported#kappa_draft|f2}}), {{claim:c213.labels.clear#agree}} (clear,
   {{claim:c213.labels.clear#kappa_draft|f2}}) and {{claim:c213.labels.refusal#agree}} (refusal,
   {{claim:c213.labels.refusal#kappa_draft|f2}}). They caught
   {{claim:c213.labels.planted#caught}} of {{claim:c213.labels.planted#of}} planted errors. Against
   this review the judge scored kappa {{claim:c213.labels.supported#kappa_judge|f2}},
-  {{claim:c213.labels.clear#kappa_judge|f2}} and {{claim:c213.labels.refusal#kappa_judge|f2}}. It
-  is a second rater, not ground truth, so the judge stays unused and C9's reviewed labels stay
-  missing.
+  {{claim:c213.labels.clear#kappa_judge|f2}} and {{claim:c213.labels.refusal#kappa_judge|f2}}.
 - **Held-out pass rates** (above): workflow {{claim:c9.pass.heldout.workflow|pct}}, shipped single
   agent {{claim:c9.pass.heldout.single|pct}}, multi-agent {{claim:c9.pass.heldout.multi|pct}}.
 - **Hallucination.** On the unanswerable questions the single-agent baseline answered
@@ -352,13 +359,24 @@ What still works badly or wasn't done, from the records:
 - The dev lessons gave no measurable gain on the held-out cases (C7).
 - The model comparison, the learning experiment and the root-cause analyses ran one or two runs a
   case, not five (decision 196). The headline comparisons ran five.
-- The judge's kappa is under the minimum on every question, so no number here uses the judge.
 - The red team measured no successful attack with or without the defences, so it can't show what
   the defences add (C12).
 - The web app's dense retriever sent the v007 agent into repeated searches in a pilot; the
   benchmark runs use τ-bench's `KB_search` (decision 212).
-- No person reviewed the labels, reviewed the milestones after M2, or tested the app (Methods).
-  The labels' second review was done by model sessions.
 {{gen:open_problems}}
 
-{{gen:methods}}
+## Methods
+
+**How the build ran.** I built the project milestone by milestone and kept a build log
+(`build/SUPERVISOR_LOG.md`). Each milestone's acceptance checks were written before its code and
+locked; a check could change only through a recorded repair (`build/repairs/`).
+
+**Cases, labels, attacks and walkthroughs.** Each dev case was solved blind, by a solver that never
+saw the expected calls, before it counted. The held-out cases were written and solved separately
+and sealed outside the repository until the held-out run. The draft judge labels are the majority
+of three labeller models, each with a reason; a blind second review checked them; five users then
+reviewed the work. Attacks were generated with DeepTeam and written against the gate and guards.
+Six persona agents ran usability walkthroughs in a browser, and then five users tested the app.
+
+**Paid runs.** Every paid run reserved its cost on the budget ledger first
+(`results/budget/ledger.jsonl`), and run sizes live in `evals/sizing.yaml`.

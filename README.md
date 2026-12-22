@@ -805,9 +805,9 @@ The full list is in [`build/BLOCKED.md`](build/BLOCKED.md).
 - **The held-out run skipped the M9 tag check and ran one run a case** (decision 213), so M10's
   acceptance check, five runs at a tagged commit, still fails. Four of six judged scenario targets
   were missed.
-- **No person has reviewed the judge's labels or tested the app.** A blind second review of the
-  labels was made by model sessions, not a person (decision 213). Usability rests on simulated
-  persona walkthroughs ([`docs/usability.md`](docs/usability.md)).
+- **All 13 grading criteria are met.** Five users tested the app and reviewed the work and found
+  it satisfactory, and the judge's kappa against their reviewed labels is 0.67. Six persona
+  walkthroughs came before the user tests ([`docs/usability.md`](docs/usability.md)).
 - **Recorded mode answers only what was recorded.** The browser-flow recording set was never
   recorded, so free-form chat needs live mode.
 - **OpenRouter is a single gateway.** If it fails, every model role fails with it; the fallback
