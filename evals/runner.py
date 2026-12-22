@@ -352,7 +352,10 @@ def install_agents(
                 f"prompt version {version} has no memory notices; learning needs v004+"
             )
         lessons = MemoryProvider.from_snapshot(Path(memory), prompts)
-    tau.set_run_options(defenses=defenses, approvals=approvals)
+    pages = getattr(settings, "product_pages", None)
+    tau.set_run_options(
+        defenses=defenses, approvals=approvals, product_pages=bool(pages and pages())
+    )
     tau.set_steps_factory(
         tau.AGENT_NAME,
         lambda policy: single_agent_session(

@@ -162,6 +162,10 @@ class Settings(BaseModel):
         default = {"prompt_version": "v001", "evidence": "titles"}
         return {**default, **(self.single_agent_modes.get(self.model_mode) or {})}
 
+    def product_pages(self) -> bool:
+        """Whether a search also brings the named product's own pages (decision 218)."""
+        return self.single_agent().get("product_pages", "").lower() == "true"
+
     def context_window(self) -> dict[str, int]:
         """The changes to `context_budget` for this model mode (decision 215)."""
         return dict(self.context_budget_by_mode.get(self.model_mode) or {})
@@ -180,4 +184,8 @@ class Settings(BaseModel):
 
     def output_limits(self, role: str) -> dict[str, Any]:
         """max_tokens and the reasoning limit for a role (limits.yaml `model_output`)."""
-        return dict(self.model_output.get(role) or self.model_output["default"])
+        limits = dict(self.model_output.get(role) or self.model_output["default"])
+        tokens = self.single_agent().get("reasoning_tokens") if role == "single" else None
+        if tokens:  # decision 218: by model mode, because the limit is part of a recording's key
+            limits["reasoning"] = {"max_tokens": int(tokens)}
+        return limits

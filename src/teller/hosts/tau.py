@@ -40,7 +40,13 @@ from teller.core.types import HostStep, SessionConfig
 from teller.guards.redact import redact
 from teller.hosts import benchmark_order
 from teller.hosts.loop import Steps, auto_approval
-from teller.knowledge.search import KB_SEARCH, retriever_from_profile, search_policy
+from teller.knowledge.search import (
+    KB_SEARCH,
+    kb_documents,
+    retriever_from_profile,
+    search_policy,
+    with_product_pages,
+)
 from teller.telemetry import spans
 from teller.telemetry.setup import session_attrs
 from teller.tools.schemas import SEARCH_POLICY
@@ -64,6 +70,10 @@ class TauState(BaseModel):
     # and the searches made since the last reply, which ride on that reply's raw_data.
     pending: list[dict[str, Any]] = Field(default_factory=list)
     searches: list[dict[str, Any]] = Field(default_factory=list)
+    # Decision 218: the KB_search queries now with the benchmark, by call ID, and the products whose
+    # pages this conversation already has.
+    queries: dict[str, str] = Field(default_factory=dict)
+    products: set[str] = Field(default_factory=set)
 
 
 # (query, k) -> the search_policy answer as text. None: the benchmark's KB_search answers.
@@ -106,6 +116,7 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
         thread_prefix: str = "tau",
         search: HostSearch | None = None,
         retriever: str = "",
+        product_pages: bool = False,
         **_: Any,
     ) -> None:
         super().__init__(tools=tools, domain_policy=domain_policy)
@@ -116,6 +127,7 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
         self.thread_prefix = thread_prefix
         self.search = search
         self.retriever = retriever
+        self.product_pages = product_pages
         self._turns: dict[str, spans.Turn] = {}
 
     def get_init_state(self, message_history: list[Any] | None = None) -> TauState:
@@ -145,13 +157,31 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
         results = [
             {
                 "call_id": tm.id,
-                "content": tm.content if tm.content is not None else "",
+                "content": self._documents(tm, state),
                 "error": bool(tm.error),
             }
             for tm in tool_messages
         ]
         results, state.pending = [*state.pending, *results], []
         return self.steps.resume(state.thread_id, results)
+
+    def _documents(self, tm: ToolMessage, state: TauState) -> str:
+        """A tool result as the core gets it. For a KB_search with product pages on (decision 218):
+        every document returned, each one whole, then the pages of the product the query names. The
+        pages ride on the next reply's raw_data, as host-answered searches do."""
+        content = tm.content if tm.content is not None else ""
+        asked = state.queries.pop(tm.id, None)
+        if asked is None or tm.error:
+            return content
+        import json
+
+        found = kb_documents(content)
+        if not found:
+            return content
+        docs = with_product_pages(asked, found, state.products)
+        state.searches.append({"query": asked, "k": len(found), "retriever": "product_pages",
+                               "doc_ids": [d["id"] for d in docs]})  # fmt: skip
+        return json.dumps(docs, ensure_ascii=False)
 
     def _answer_search(self, call: dict[str, Any], state: TauState) -> dict[str, Any]:
         """Run one search_policy call here (M4): the benchmark never sees it."""
@@ -226,6 +256,10 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
             step = self.steps.resume(state.thread_id, auto_approval(step, self.approvals))
         step = self._host_searches(step, state)
         if step.kind == "tools":
+            if self.product_pages:
+                for c in step.payload["calls"]:
+                    if c["tool"] == SEARCH_POLICY:
+                        state.queries[c["id"]] = str(c["args"]["query"])
             reply = AssistantMessage(
                 role="assistant", tool_calls=[_to_benchmark_call(c) for c in step.payload["calls"]]
             )
@@ -276,11 +310,15 @@ class TellerTauAgent(HalfDuplexAgent[TauState]):  # type: ignore[misc]
 StepsFactory = Callable[[str], Steps]
 _steps_factories: dict[str, StepsFactory] = {}
 # How the benchmark agent runs its sessions (M6): the runner sets defenses on for the gate rerun.
-_run_options: dict[str, Any] = {"defenses": False, "approvals": "grant_all"}
+_run_options: dict[str, Any] = {
+    "defenses": False, "approvals": "grant_all", "product_pages": False,
+}  # fmt: skip
 
 
-def set_run_options(*, defenses: bool = False, approvals: str = "grant_all") -> None:
-    _run_options.update(defenses=defenses, approvals=approvals)
+def set_run_options(
+    *, defenses: bool = False, approvals: str = "grant_all", product_pages: bool = False
+) -> None:
+    _run_options.update(defenses=defenses, approvals=approvals, product_pages=product_pages)
 
 
 # Which retriever answers search_policy in agents created from now on, and the settings (model mode,

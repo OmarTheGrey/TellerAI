@@ -12,6 +12,7 @@ they still replay.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 KB_SEARCH = "kb_search"
@@ -47,3 +48,51 @@ def search_errors() -> tuple[type[Exception], ...]:
     from teller.llm import ModelUnavailable
 
     return (EmbeddingsUnavailable, IndexMissing, RerankFailed, ModelUnavailable)
+
+
+# --- what the live agent gets for a search (decision 218) ---------------------------------------
+
+# An entry of the benchmark's KB_search listing. The next entry starts at a numbered line followed by
+# its ID and score: a numbered step inside a document is part of the document.
+_NEXT = r"^\d+\. [^\n]*\n\s+ID: \S+\n\s+Score: "
+_ENTRY = re.compile(
+    r"^\d+\. (?P<title>[^\n]*)\n\s+ID: (?P<id>\S+)\n\s+Score: (?P<score>[\d.]+)[^\n]*\n\s+Content: "
+    rf"(?P<content>.*?)(?={_NEXT}|\Z)",
+    re.M | re.S,
+)
+_TIMING = re.compile(r"\n*\[Timing: [^\]]*\]\s*\Z")
+
+
+def kb_documents(listing: str) -> list[dict[str, Any]]:
+    """The documents in a KB_search listing, each one whole."""
+    return [
+        {
+            "id": m["id"],
+            "title": m["title"].strip(),
+            "score": float(m["score"]),
+            "content": m["content"].strip(),
+        }
+        for m in _ENTRY.finditer(_TIMING.sub("", listing or ""))
+    ]
+
+
+def with_product_pages(
+    query: str, found: list[dict[str, Any]], seen: set[str]
+) -> list[dict[str, Any]]:
+    """The results, then the pages of each product the query names. A product's pages come once a
+    conversation: `seen` holds the ones already given. They take the weakest result's score, so how
+    well the search matched is still told by the results alone."""
+    from teller.knowledge.products import named_products, product_pages
+
+    out, ids = list(found), {d["id"] for d in found}
+    score = min((float(d.get("score") or 0.0) for d in found), default=0.0)
+    for slug in named_products(query):
+        if slug in seen:
+            continue
+        seen.add(slug)
+        out += [
+            {"id": d.id, "title": d.title, "score": score, "content": d.content}
+            for d in product_pages(slug)
+            if d.id not in ids
+        ]
+    return out

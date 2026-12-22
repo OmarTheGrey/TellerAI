@@ -77,6 +77,9 @@ class Budget:
     # earlier turns stay whole, and the conversation may fill what is left of `total_input`.
     evidence: str = "titles"
     trimmed_doc_chars: int = 1200
+    # Decision 218: the host has already chosen what a search brings (the best matches and the named
+    # product's pages), so the view shows at least this many of its documents.
+    min_docs: int = 0
 
     @classmethod
     def from_config(
@@ -211,7 +214,7 @@ def build_messages(
         old = i < turn_start
         if docs:  # an empty search ("[]") is shown as it came, so the model sees "no documents"
             raw_k = args.get("k")
-            k = max(1, raw_k if isinstance(raw_k, int) else budget.default_k)
+            k = max(1, budget.min_docs, raw_k if isinstance(raw_k, int) else budget.default_k)
             brief = v.brief_search(docs[:k])
             if old and full:
                 shown = v.full_search(docs, k)

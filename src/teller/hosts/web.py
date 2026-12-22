@@ -283,6 +283,8 @@ class WebHandler:
                     if isinstance(res.data, str)
                     else json.dumps(res.data, ensure_ascii=False)
                 )
+                if tool in SEARCH_TOOLS:
+                    content = self.app.documents_for(self.thread.thread_id, c["args"], content)
                 results.append({"call_id": c["id"], "content": content, "error": False})
             else:
                 unavailable = res.error.code in UNAVAILABLE_CODES
@@ -438,6 +440,26 @@ class WebApp:
         self.ids = itertools.count(1)
         # M7: False only for the red team's "before" arm; the default wiring never passes it.
         self.defenses = True
+        # Decision 218: a search also brings the pages of the product it names, once a conversation.
+        # The default wiring turns it on for the live agent.
+        self.product_pages = False
+        self._products: dict[str, set[str]] = {}
+
+    def documents_for(self, thread_id: str, args: dict[str, Any], content: str) -> str:
+        """A policy search's documents, then the pages of the product its query names."""
+        if not self.product_pages:
+            return content
+        from teller.knowledge.search import with_product_pages
+
+        try:
+            found = json.loads(content)
+        except ValueError:
+            return content
+        if not isinstance(found, list) or not found:
+            return content
+        seen = self._products.setdefault(thread_id, set())
+        docs = with_product_pages(str(args.get("query", "")), found, seen)
+        return json.dumps(docs, ensure_ascii=False)
 
     def state_of(self, thread_id: str) -> dict[str, Any] | None:
         get = getattr(self.session, "state", None)
@@ -611,6 +633,7 @@ def create_app(
     sweep_interval_s: float | None = None,
     world_per_thread: bool | None = None,
     new_world: Callable[[str], Any] | None = None,
+    product_pages: bool = False,
 ) -> FastAPI:
     """The web host. Without a session and runtime it builds the agent (`Settings().pattern`)
     behind the rule gate, and runtimes against the bank server named by TELLER_BANK_URL (M6
@@ -633,6 +656,9 @@ def create_app(
         if world_per_thread is None:
             world_per_thread = os.environ.get("TELLER_WEB_WORLDS", "thread") != "shared"
         new_world = new_world or wired["new_world"]
+        from teller.config import Settings
+
+        product_pages = product_pages or Settings().product_pages()
     assert session is not None
     w = WebApp(
         session=session,
@@ -653,6 +679,7 @@ def create_app(
         new_world=new_world,
     )
     w.defenses = defenses
+    w.product_pages = product_pages
     hub = w.hub
     interval = float(
         web_limits()["sweep_interval_s"] if sweep_interval_s is None else sweep_interval_s

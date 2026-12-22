@@ -6,6 +6,7 @@ run) and the released prompt `prompts/v000/single.md`.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from teller.config import Settings
@@ -17,6 +18,8 @@ from teller.prompts import load_prompts
 from teller.tools.schemas import model_tool_schemas
 
 PROMPT_VERSION = "v001"  # the recorded runs' version; live runs take limits.yaml single_agent
+
+SHOW_ALL = 100  # more documents than a search ever brings
 
 
 def single_agent_session(
@@ -43,6 +46,8 @@ def single_agent_session(
         signer=signer,
     )
     deps.budget = Budget.from_config(changes=settings.context_window(), evidence=cfg["evidence"])
+    if settings.product_pages():
+        deps.budget = replace(deps.budget, min_docs=SHOW_ALL)
     if settings.model_mode == "recorded":
         # A replay reproduces a live run's decisions: the turn-time limit must not trip on a slow
         # machine where the live run didn't (decision 139). The clock only times turns.

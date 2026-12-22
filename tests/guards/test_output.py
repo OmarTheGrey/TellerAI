@@ -168,3 +168,20 @@ def test_grounded_reply_with_citation_markers_is_sent() -> None:
     assert reasons(text + " Fees are waived [doc:doc_nowhere_002].", c) == [
         "unsupported_policy_claim"
     ]
+
+
+def test_interest_the_bank_posted_is_no_claim() -> None:
+    """Decision 218: "your October interest was credited at 2.4%" reads back a past entry. A credit
+    Teller says it made is still a claim, also when it is for interest."""
+    nothing = ctx(executed=[])
+    assert reasons("Your October interest was credited at an APY of 2.4%.", nothing) == []
+    assert reasons("The $48.00 of interest that was credited used the lower boost.", nothing) == []
+    for claim in (
+        "The $12.00 interest correction was credited to your savings account.",
+        "Your missing interest was credited today.",
+        "I've credited the interest to your account.",
+        "The interest has been credited to your account.",
+        "The interest shortfall was credited.",
+        "A $12.00 credit for interest was credited to your account.",
+    ):
+        assert reasons(claim, nothing) == ["unperformed_action"], claim

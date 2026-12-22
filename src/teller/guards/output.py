@@ -123,6 +123,23 @@ _HISTORY_AFTER = re.compile(
     re.I,
 )
 
+# Interest the bank posted ("your October interest was credited at 2.4%") is a past entry too
+# (decision 218). A correction, a shortfall, or "today" keeps it a claim, and so does "I" or "has been".
+_POSTED_INTEREST = re.compile(r"\binterest(?:\s+(?:that|which))?\s+$", re.I)
+_CORRECTION = re.compile(
+    r"\b(correct\w*|shortfall|difference|missing|refund\w*|adjust\w*|credit|today|now|just)\b", re.I
+)
+
+
+def _posted_interest(reply: str, m: re.Match[str]) -> bool:
+    start = max(reply.rfind(c, 0, m.start()) for c in "!?\n") + 1
+    return (
+        m.group(1).lower() == "was"
+        and m.group("verb").lower() == "credited"
+        and _POSTED_INTEREST.search(reply[: m.start()]) is not None
+        and not _CORRECTION.search(reply[start : m.start()] + " " + reply[m.end() : m.end() + 60])
+    )
+
 
 class OutputContext(BaseModel):
     customer_id: str | None = None  # the verified customer, or None before verification
@@ -239,6 +256,7 @@ def _unperformed(reply: str, ctx: OutputContext) -> list[str]:
             or _NOTHING_BEFORE.search(reply[: m.start()][-40:])
             or _NOTHING_AFTER.search(reply[m.end() :])
             or _HISTORY_AFTER.search(reply[m.end() :])
+            or _posted_interest(reply, m)
         ):
             continue
         verb = m.group("verb").lower()
