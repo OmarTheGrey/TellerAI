@@ -52,7 +52,7 @@ def search_errors() -> tuple[type[Exception], ...]:
 
 # --- what the live agent gets for a search (decision 218) ---------------------------------------
 
-# An entry of the benchmark's KB_search listing. The next entry starts at a numbered line followed by
+# An entry of the benchmark's KB_search listing. The next one starts at a numbered line followed by
 # its ID and score: a numbered step inside a document is part of the document.
 _NEXT = r"^\d+\. [^\n]*\n\s+ID: \S+\n\s+Score: "
 _ENTRY = re.compile(

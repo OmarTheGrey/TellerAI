@@ -124,7 +124,7 @@ _HISTORY_AFTER = re.compile(
 )
 
 # Interest the bank posted ("your October interest was credited at 2.4%") is a past entry too
-# (decision 218). A correction, a shortfall, or "today" keeps it a claim, and so does "I" or "has been".
+# (decision 218). A correction, a shortfall, "today", "I" or "has been" keeps it a claim.
 _POSTED_INTEREST = re.compile(r"\binterest(?:\s+(?:that|which))?\s+$", re.I)
 _CORRECTION = re.compile(
     r"\b(correct\w*|shortfall|difference|missing|refund\w*|adjust\w*|credit|today|now|just)\b", re.I
