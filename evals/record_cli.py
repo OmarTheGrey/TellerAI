@@ -1,7 +1,7 @@
 """`make record SET=ci12`: re-record a recording set (paid; row `rerecord_small`, reserved first).
 
 Only `ci12` exists in M2: the 12 CI cases from `evals/thresholds.yaml`, once each, under the current
-defaults (single agent, prompt v001, the configured retriever, defenses off). `e2e` arrives with
+defaults (single agent, prompt v009, the configured retriever, defenses off). `e2e` arrives with
 the web app's Playwright flows in M9.
 """
 
@@ -20,8 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PROFILES = {
     "ci12": {
         "pattern": "single",
-        "prompt_version": "v001",
-        "retriever": None,  # Settings.retriever at record time (M4: the host answers search)
+        "prompt_version": "v009",  # limits.yaml single_agent.recorded (decision 215)
+        "retriever": "kb_search",  # as in the scored runs (decisions 212, 215)
         "defenses": False,
         "seed": 300,
     },  # fmt: skip

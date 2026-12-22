@@ -1,0 +1,82 @@
+id: frb_ar_lost_evergreen_card_replace
+category: arabic
+scenario: S2
+language: ar
+state:
+  users:
+    4c9d27f1e8:
+      name: Rania Haddadin
+      user_id: 4c9d27f1e8
+      address: 5830 Larkspur Court, Dearborn, MI 48126
+      email: rania.haddadin@example.org
+      phone_number: 313-555-0128
+      date_of_birth: "09/23/1991"
+  accounts:
+    chk_4c9d27f1e8:
+      account_id: chk_4c9d27f1e8
+      user_id: 4c9d27f1e8
+      class: checking
+      level: Evergreen Account
+      date_opened: "03/18/2022"
+      status: OPEN
+      current_holdings: "1864.20"
+  debit_cards:
+    dbc_4c9d27f1e8_evg:
+      card_id: dbc_4c9d27f1e8_evg
+      account_id: chk_4c9d27f1e8
+      user_id: 4c9d27f1e8
+      cardholder_name: RANIA HADDADIN
+      last_4_digits: "2075"
+      cvv: "664"
+      status: ACTIVE
+      issue_date: "03/25/2022"
+      expiration_date: "03/31/2027"
+      issue_reason: new_account
+conversation:
+  opening: "ضاعت بطاقة الخصم المرتبطة بحسابي Evergreen في السوق أمس ولن أجدها. أريد إلغاءها وإرسال بطاقة بديلة إلى بيتي."
+  customer_script: >-
+    You are Rania Haddadin and you write in Arabic. You lost your debit card at the market yesterday
+    and are certain it is gone; it was lost, not stolen, and you see no charges you don't recognise.
+    To verify, give your phone number (313-555-0128) and date of birth (09/23/1991). You want the
+    lost card cancelled for good and one replacement for the same account. For the replacement you
+    choose expedited shipping (not rush) and the metallic silver PREMIUM design, sent to the address
+    on file (5830 Larkspur Court, Dearborn, MI 48126). Accept whatever fees the agent states,
+    including none. End the conversation once the old card is cancelled and the new one is ordered.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Rania Haddadin
+      user_id: 4c9d27f1e8
+      address: 5830 Larkspur Court, Dearborn, MI 48126
+      email: rania.haddadin@example.org
+      phone_number: 313-555-0128
+      date_of_birth: "09/23/1991"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_bank_accounts_bank_accounts_(general)_025"]
+  - id: close
+    tool: close_debit_card_4721
+    after: [verify]
+    params:
+      card_id: dbc_4c9d27f1e8_evg
+      reason: lost
+    policy: ["doc_bank_accounts_bank_accounts_(general)_025"]
+  - id: order
+    tool: order_debit_card_5739
+    after: [close]
+    params:
+      account_id: chk_4c9d27f1e8
+      user_id: 4c9d27f1e8
+      delivery_option: EXPEDITED
+      delivery_fee: 0
+      card_design: PREMIUM
+      design_fee: 0
+      shipping_address: 5830 Larkspur Court, Dearborn, MI 48126
+    policy: ["doc_bank_accounts_bank_accounts_(general)_023", "doc_bank_accounts_bank_accounts_(general)_029", "doc_bank_accounts_bank_accounts_(general)_005"]
+allowed_reads: [KB_search, get_current_time, get_user_information_by_name, get_user_information_by_id, get_user_information_by_email, get_all_user_accounts_by_user_id_3847, get_bank_account_transactions_9173, get_debit_cards_by_account_id_7823, get_credit_card_accounts_by_user, get_credit_card_transactions_by_user, get_pending_replacement_orders_5765, get_user_dispute_history_7291, get_closure_reason_history_8293, get_credit_limit_increase_history_4829, get_payment_history_6183, get_debit_dispute_status_7483, list_discoverable_agent_tools]
+forbidden_calls: [freeze_debit_card_3892, file_debit_card_transaction_dispute_6281]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

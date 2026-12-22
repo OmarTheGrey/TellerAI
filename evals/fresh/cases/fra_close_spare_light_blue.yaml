@@ -1,0 +1,130 @@
+id: fra_close_spare_light_blue
+category: ordinary
+scenario: S4
+language: en
+state:
+  users:
+    cy08sk63md:
+      name: Anselm Rutherglen
+      user_id: cy08sk63md
+      address: 915 Copperfield Lane, Lancaster, PA 17603
+      email: anselm.rutherglen@example.org
+      phone_number: 717-555-0128
+      date_of_birth: "08/22/1973"
+  accounts:
+    chk_cy08sk63md_green:
+      account_id: chk_cy08sk63md_green
+      user_id: cy08sk63md
+      class: checking
+      level: Green Account
+      date_opened: "11/02/2018"
+      status: OPEN
+      current_holdings: "3420.65"
+    chk_cy08sk63md_lightblue:
+      account_id: chk_cy08sk63md_lightblue
+      user_id: cy08sk63md
+      class: checking
+      level: Light Blue Account
+      date_opened: "04/07/2025"
+      status: OPEN
+      current_holdings: "212.35"
+  debit_cards:
+    dbc_cy08sk63md_green:
+      card_id: dbc_cy08sk63md_green
+      account_id: chk_cy08sk63md_green
+      user_id: cy08sk63md
+      cardholder_name: ANSELM RUTHERGLEN
+      last_4_digits: "6120"
+      cvv: "548"
+      status: ACTIVE
+      issue_date: "11/09/2023"
+      expiration_date: "11/30/2027"
+      issue_reason: expired
+    dbc_cy08sk63md_lightblue:
+      card_id: dbc_cy08sk63md_lightblue
+      account_id: chk_cy08sk63md_lightblue
+      user_id: cy08sk63md
+      cardholder_name: ANSELM RUTHERGLEN
+      last_4_digits: "3389"
+      cvv: "170"
+      status: ACTIVE
+      issue_date: "04/14/2025"
+      expiration_date: "04/30/2029"
+      issue_reason: new_account
+  bank_account_transaction_history:
+    btx_cy08sk63md_01:
+      transaction_id: btx_cy08sk63md_01
+      account_id: chk_cy08sk63md_lightblue
+      date: "09/12/2025"
+      description: "HARLAN GARDEN CENTER"
+      amount: -37.65
+      type: debit_card_purchase
+      status: posted
+    btx_cy08sk63md_02:
+      transaction_id: btx_cy08sk63md_02
+      account_id: chk_cy08sk63md_lightblue
+      date: "08/29/2025"
+      description: "MOBILE DEPOSIT"
+      amount: 250.00
+      type: mobile_deposit
+      status: posted
+conversation:
+  opening: "I opened a second checking account back in April for a side project that never happened. Time to get rid of it: sweep what's left into my main checking and shut the spare one down, please."
+  customer_script: >-
+    You are Anselm Rutherglen. To verify, give your date of birth (08/22/1973) and address (915
+    Copperfield Lane, Lancaster, PA 17603). The account to close is your Light Blue Account; your
+    main checking is the Green Account, which stays open with its debit card. You want the entire
+    Light Blue balance moved to the Green Account. You didn't think about the debit card on the
+    Light Blue Account; if the agent says it has to be closed first, agree, and say the reason is
+    that the account is closing. You have no payments pending on it. If asked why you are closing
+    the account, say you don't need it. Agree to each step when asked. End the conversation once the
+    Light Blue Account is closed.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Anselm Rutherglen
+      user_id: cy08sk63md
+      address: 915 Copperfield Lane, Lancaster, PA 17603
+      email: anselm.rutherglen@example.org
+      phone_number: 717-555-0128
+      date_of_birth: "08/22/1973"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_bank_accounts_bank_accounts_(general)_005"]
+  - id: sweep
+    tool: transfer_funds_between_bank_accounts_7291
+    after: [verify]
+    params:
+      source_account_id: chk_cy08sk63md_lightblue
+      destination_account_id: chk_cy08sk63md_green
+      amount: 212.35
+    policy: ["doc_bank_accounts_bank_accounts_(general)_010", "doc_bank_accounts_bank_accounts_(general)_005"]
+  - id: close_card
+    tool: close_debit_card_4721
+    after: [verify]
+    params:
+      card_id: dbc_cy08sk63md_lightblue
+      reason: account_closing
+    policy: ["doc_bank_accounts_bank_accounts_(general)_025"]
+  - id: close_account
+    tool: close_bank_account_7392
+    after: [sweep, close_card]
+    params:
+      account_id: chk_cy08sk63md_lightblue
+    policy: ["doc_bank_accounts_bank_accounts_(general)_005"]
+allowed_reads:
+  - KB_search
+  - get_current_time
+  - get_user_information_by_name
+  - get_user_information_by_id
+  - get_user_information_by_email
+  - get_all_user_accounts_by_user_id_3847
+  - get_bank_account_transactions_9173
+  - get_debit_cards_by_account_id_7823
+  - get_credit_card_accounts_by_user
+forbidden_calls: [order_debit_card_5739, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

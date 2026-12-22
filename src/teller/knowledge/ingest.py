@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+import yaml
 
 from teller.knowledge.corpus import ADDED_DIR, Document, Passage, benchmark_documents
 from teller.knowledge.manifest import MANIFEST, Manifest, ManifestError
@@ -182,8 +183,18 @@ def read_document(path: Path) -> Document:
         if not isinstance(d, dict) or not d.get("id") or not str(d.get("content", "")).strip():
             raise ManifestError(f"{path.name}: a JSON document needs `id`, `title` and `content`")
         return Document(str(d["id"]), str(d.get("title", "")), str(d["content"]), "added")
-    title, _, _ = text.strip().partition("\n")
-    return Document(f"doc_added_{_slug(path.stem)}", title.lstrip("# ").strip(), text, "added")
+    head: dict[str, Any] = {}
+    m = re.match(r"\s*---\s*\n(.*?)\n---\s*\n", text, re.S)
+    if m:  # an optional header with `id` and `title`
+        try:
+            data = yaml.safe_load(m.group(1))
+        except yaml.YAMLError as e:
+            raise ManifestError(f"{path.name}: the header between --- lines isn't YAML") from e
+        head = data if isinstance(data, dict) else {}
+        text = text[m.end() :].lstrip("\n")
+    first, _, _ = text.strip().partition("\n")
+    title = str(head.get("title") or first.lstrip("# ").strip())
+    return Document(str(head.get("id") or f"doc_added_{_slug(path.stem)}"), title, text, "added")
 
 
 def add_document(

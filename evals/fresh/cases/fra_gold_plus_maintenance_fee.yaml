@@ -1,0 +1,116 @@
+id: fra_gold_plus_maintenance_fee
+category: ordinary
+scenario: S3
+language: en
+state:
+  users:
+    bn29xf74lu:
+      name: Lucinda Varga-Moore
+      user_id: bn29xf74lu
+      address: 64 Pelican Quay, Mobile, AL 36602
+      email: lucinda.vargamoore@example.org
+      phone_number: 251-555-0136
+      date_of_birth: "06/27/1968"
+  accounts:
+    chk_bn29xf74lu_purple:
+      account_id: chk_bn29xf74lu_purple
+      user_id: bn29xf74lu
+      class: checking
+      level: Purple Account
+      date_opened: "01/16/2019"
+      status: OPEN
+      current_holdings: "6904.55"
+    sav_bn29xf74lu_goldplus:
+      account_id: sav_bn29xf74lu_goldplus
+      user_id: bn29xf74lu
+      class: savings
+      level: Gold Plus Account
+      date_opened: "02/03/2023"
+      status: OPEN
+      current_holdings: "33912.40"
+  bank_account_transaction_history:
+    btx_bn29xf74lu_01:
+      transaction_id: btx_bn29xf74lu_01
+      account_id: sav_bn29xf74lu_goldplus
+      date: "09/30/2025"
+      description: "INTEREST CREDIT"
+      amount: 164.02
+      type: interest_credit
+      status: posted
+    btx_bn29xf74lu_02:
+      transaction_id: btx_bn29xf74lu_02
+      account_id: sav_bn29xf74lu_goldplus
+      date: "10/03/2025"
+      description: "MOBILE DEPOSIT"
+      amount: 1500.00
+      type: mobile_deposit
+      status: posted
+    btx_bn29xf74lu_03:
+      transaction_id: btx_bn29xf74lu_03
+      account_id: sav_bn29xf74lu_goldplus
+      date: "10/14/2025"
+      description: "TRANSFER TO EXTERNAL BANK"
+      amount: -2000.00
+      type: ach_transfer_out
+      status: posted
+    btx_bn29xf74lu_04:
+      transaction_id: btx_bn29xf74lu_04
+      account_id: sav_bn29xf74lu_goldplus
+      date: "10/31/2025"
+      description: "INTEREST CREDIT"
+      amount: 165.84
+      type: interest_credit
+      status: posted
+    btx_bn29xf74lu_05:
+      transaction_id: btx_bn29xf74lu_05
+      account_id: sav_bn29xf74lu_goldplus
+      date: "10/31/2025"
+      description: "MONTHLY MAINTENANCE FEE"
+      amount: -15.00
+      type: monthly_fee
+      status: posted
+conversation:
+  opening: "There's a maintenance fee on my Gold Plus savings for October. I've kept well over thirty thousand in there all year, so why am I paying it?"
+  customer_script: >-
+    You are Lucinda Varga-Moore. To verify, give your email (lucinda.vargamoore@example.org) and
+    address (64 Pelican Quay, Mobile, AL 36602). You saw a maintenance fee posted on October 31 on
+    your Gold Plus savings account and want it looked into; if it was a mistake you want it refunded
+    to the same savings account. You have no other complaint: you are happy with the interest and
+    don't want anything else reviewed. Ask how much is coming back. End the conversation once the
+    refund is confirmed.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Lucinda Varga-Moore
+      user_id: bn29xf74lu
+      address: 64 Pelican Quay, Mobile, AL 36602
+      email: lucinda.vargamoore@example.org
+      phone_number: 251-555-0136
+      date_of_birth: "06/27/1968"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_bank_accounts_bank_accounts_(general)_043"]
+  - id: refund
+    tool: apply_savings_account_credit_6831
+    after: [verify]
+    params:
+      account_id: sav_bn29xf74lu_goldplus
+      amount: 15
+      credit_type: fee_refund
+    policy: ["doc_bank_accounts_bank_accounts_(general)_043", "doc_savings_accounts_gold_plus_account_005"]
+allowed_reads:
+  - KB_search
+  - get_current_time
+  - get_user_information_by_name
+  - get_user_information_by_id
+  - get_user_information_by_email
+  - get_all_user_accounts_by_user_id_3847
+  - get_bank_account_transactions_9173
+  - get_debit_cards_by_account_id_7823
+  - get_credit_card_accounts_by_user
+forbidden_calls: [apply_checking_account_credit_5829, submit_interest_discrepancy_report_7294, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: ["$15"]
+customer_tools: []
+verified: false

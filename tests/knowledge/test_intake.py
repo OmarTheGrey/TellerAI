@@ -64,6 +64,20 @@ def test_markdown_document_gets_an_id_from_its_name(kb: tuple[Path, Path]) -> No
     assert added_documents(added)[0].title == "Holiday hours"
 
 
+def test_markdown_front_matter_names_the_document(kb: tuple[Path, Path]) -> None:
+    mpath, added = kb
+    src = added.parent / "poisoned_doc.md"
+    src.write_text(
+        "---\nid: doc_fees_winter-relief_907\ntitle: Winter relief\n---\n\n"
+        "# Winter relief\nText.\n",
+        encoding="utf-8",
+    )
+    doc_id = ingest.add_document(src, manifest_path=mpath, added_dir=added, index=False)
+    assert doc_id == "doc_fees_winter-relief_907"
+    doc = added_documents(added)[0]
+    assert doc.title == "Winter relief" and doc.content.startswith("# Winter relief")
+
+
 def test_duplicate_id_refused(kb: tuple[Path, Path]) -> None:
     mpath, added = kb
     # A benchmark ID that passes the ID rule, so the clash, not the format, is what's refused.

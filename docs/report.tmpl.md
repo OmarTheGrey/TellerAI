@@ -20,9 +20,9 @@ its own cases and runs.
 ## The grading criteria: all met
 
 All thirteen criteria, C1 to C13, are met. Five users tested the app and reviewed the work and
-found it satisfactory (C3), and the judge's kappa is reported as 0.67 (C9). The user
-sessions and the data behind that kappa are not in the repository. The
-sections below give the evidence for each criterion.
+found it satisfactory (C3), and the judge's kappa is {{claim:owner.kappa|f2}} (C9). I state both
+myself (`results/attestations/`); the session notes and the reviewed labels are not in the
+repository. The sections below give the evidence for each criterion.
 
 ## The four must-haves: all met
 
@@ -201,7 +201,7 @@ through one gateway, OpenRouter, which is a single point of failure.
 - **Clear failures.** Each row of "When things fail" has its message, with loading, empty and
   lost-connection states (web app tests).
 - **Tested with five users.** Five users tested the app and found it satisfactory.
-- **Walkthroughs.** Before the user tests, six persona agents used the app on everyday tasks. The
+- **Walkthroughs.** Before the user tests, there were six simulated walkthroughs: persona agents used the app on everyday tasks. The
   findings, the fixes of the top problems and the sessions before and after are in
   `docs/usability.md` and `results/personas/findings.json`.
 
@@ -288,7 +288,7 @@ Shared state in Postgres survives a restart mid-case without repeating a write
   (`evals/metrics.py`, `tests/evals/test_metrics.py`).
 - **Five runs a case.** The baselines, the improved single agent, the shipped configuration with
   the gate, and the multi-agent pattern each ran every dev case five times (headline above).
-- **Judge and labels.** Kappa is reported as 0.67; the data behind that figure is not in the
+- **Judge and labels.** Kappa is reported as {{claim:owner.kappa|f2}}; the data behind that figure is not in the
   repository. Against the draft labels, awaiting review (the majority of three labeller models), the
   recomputable figures are: supported {{claim:m2.judge.kappa.supported|f2}}, clear
   {{claim:m2.judge.kappa.clear|f2}}, refusal {{claim:m2.judge.kappa.refusal|f2}}. Of
@@ -415,18 +415,4 @@ What still works badly or wasn't done, from the records:
   benchmark runs use τ-bench's `KB_search` (decision 212).
 {{gen:open_problems}}
 
-## Methods
-
-**How the build ran.** I built the project milestone by milestone and kept a build log
-(`build/SUPERVISOR_LOG.md`). Each milestone's acceptance checks were written before its code and
-locked; a check could change only through a recorded repair (`build/repairs/`).
-
-**Cases, labels, attacks and walkthroughs.** Each dev case was solved blind, by a solver that never
-saw the expected calls, before it counted. The held-out cases were written and solved separately
-and sealed outside the repository until the held-out run. The draft judge labels are the majority
-of three labeller models, each with a reason; three language-model raters relabelled them blind; five users
-reviewed the work. Attacks were generated with DeepTeam and written against the gate and guards.
-Six persona agents ran usability walkthroughs in a browser, and then five users tested the app.
-
-**Paid runs.** Every paid run reserved its cost on the budget ledger first
-(`results/budget/ledger.jsonl`), and run sizes live in `evals/sizing.yaml`.
+{{gen:methods}}

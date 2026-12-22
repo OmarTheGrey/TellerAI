@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -128,6 +128,17 @@ def record_tool(span: Any, *, tool: str, code: str, latency_s: float) -> None:
     span.set_attribute("tool.latency_s", float(latency_s))
     metrics.add("teller_tool_calls_total", 1, tool=tool, code=code)
     metrics.observe("teller_tool_seconds", float(latency_s), tool=tool, code=code)
+
+
+FAILURE_CODES = ("timeout", "upstream", "malformed")
+
+
+def declare_tools(tools: Iterable[str]) -> None:
+    """Start each tool's failure counters at zero. Prometheus' rate() can't see a counter that
+    first appears already above zero, so without this a tool's first failures raise no alert."""
+    for tool in tools:
+        for code in FAILURE_CODES:
+            metrics.add("teller_tool_calls_total", 0, tool=tool, code=code)
 
 
 def gate_span(rule_id: str, verdict: str, *, tool: str | None = None) -> None:

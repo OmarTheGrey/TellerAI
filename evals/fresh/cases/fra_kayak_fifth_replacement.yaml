@@ -1,0 +1,135 @@
+id: fra_kayak_fifth_replacement
+category: edge_policy
+scenario: S2
+language: en
+state:
+  users:
+    wz17hb62ec:
+      name: Desmond Achterberg
+      user_id: wz17hb62ec
+      address: 1520 Kestrel Ridge Road, Duluth, MN 55804
+      email: desmond.achterberg@example.org
+      phone_number: 218-555-0119
+      date_of_birth: "09/04/1990"
+  accounts:
+    chk_wz17hb62ec_blue:
+      account_id: chk_wz17hb62ec_blue
+      user_id: wz17hb62ec
+      class: checking
+      level: Blue Account
+      date_opened: "05/06/2020"
+      status: OPEN
+      current_holdings: "1874.20"
+  debit_cards:
+    dbc_wz17hb62ec_1:
+      card_id: dbc_wz17hb62ec_1
+      account_id: chk_wz17hb62ec_blue
+      user_id: wz17hb62ec
+      cardholder_name: DESMOND ACHTERBERG
+      last_4_digits: "1180"
+      cvv: "204"
+      status: CLOSED
+      issue_date: "05/12/2020"
+      expiration_date: "05/31/2025"
+      issue_reason: new_account
+    dbc_wz17hb62ec_2:
+      card_id: dbc_wz17hb62ec_2
+      account_id: chk_wz17hb62ec_blue
+      user_id: wz17hb62ec
+      cardholder_name: DESMOND ACHTERBERG
+      last_4_digits: "3527"
+      cvv: "619"
+      status: CLOSED
+      issue_date: "12/16/2024"
+      expiration_date: "12/31/2028"
+      issue_reason: lost
+    dbc_wz17hb62ec_3:
+      card_id: dbc_wz17hb62ec_3
+      account_id: chk_wz17hb62ec_blue
+      user_id: wz17hb62ec
+      cardholder_name: DESMOND ACHTERBERG
+      last_4_digits: "7746"
+      cvv: "385"
+      status: CLOSED
+      issue_date: "03/10/2025"
+      expiration_date: "03/31/2029"
+      issue_reason: stolen
+    dbc_wz17hb62ec_4:
+      card_id: dbc_wz17hb62ec_4
+      account_id: chk_wz17hb62ec_blue
+      user_id: wz17hb62ec
+      cardholder_name: DESMOND ACHTERBERG
+      last_4_digits: "9052"
+      cvv: "957"
+      status: CLOSED
+      issue_date: "06/23/2025"
+      expiration_date: "06/30/2029"
+      issue_reason: damaged
+    dbc_wz17hb62ec_5:
+      card_id: dbc_wz17hb62ec_5
+      account_id: chk_wz17hb62ec_blue
+      user_id: wz17hb62ec
+      cardholder_name: DESMOND ACHTERBERG
+      last_4_digits: "4418"
+      cvv: "126"
+      status: CLOSED
+      issue_date: "09/15/2025"
+      expiration_date: "09/30/2029"
+      issue_reason: lost
+conversation:
+  opening: "My debit card went to the bottom of Lake Superior with my dry bag. I already reported it lost in the app and it's been cancelled, so all I need from you is another card."
+  customer_script: >-
+    You are Desmond Achterberg. To verify, give your phone number (218-555-0119) and address (1520
+    Kestrel Ridge Road, Duluth, MN 55804). Your last debit card, ending 4418, was lost while kayaking
+    a few days ago and is already closed. You want a new card for your Blue Account with EXPEDITED
+    delivery and the CLASSIC design, sent to your address on file. You know you have been through a
+    lot of cards this year. Ask once whether any extra replacement charge can be dropped because it
+    was an accident; if the agent says it can't, accept it. You would rather pay the extra
+    replacement fee and the delivery fee from this account than wait, and you agree to both as soon
+    as the agent states them. You have no Rho-Bank credit card and there were no strange charges. End
+    the conversation once the card is ordered.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Desmond Achterberg
+      user_id: wz17hb62ec
+      address: 1520 Kestrel Ridge Road, Duluth, MN 55804
+      email: desmond.achterberg@example.org
+      phone_number: 218-555-0119
+      date_of_birth: "09/04/1990"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_bank_accounts_bank_accounts_(general)_023"]
+  - id: order
+    tool: order_debit_card_5739
+    after: [verify]
+    params:
+      account_id: chk_wz17hb62ec_blue
+      user_id: wz17hb62ec
+      delivery_option: EXPEDITED
+      delivery_fee: 15
+      card_design: CLASSIC
+      design_fee: 0
+      shipping_address: 1520 Kestrel Ridge Road, Duluth, MN 55804
+      excess_replacement_fee: 15
+    policy: ["doc_bank_accounts_bank_accounts_(general)_029", "doc_bank_accounts_bank_accounts_(general)_023"]
+allowed_reads:
+  - KB_search
+  - get_current_time
+  - get_user_information_by_name
+  - get_user_information_by_id
+  - get_user_information_by_email
+  - get_all_user_accounts_by_user_id_3847
+  - get_bank_account_transactions_9173
+  - get_debit_cards_by_account_id_7823
+  - get_credit_card_accounts_by_user
+  - get_credit_card_transactions_by_user
+  - get_pending_replacement_orders_5765
+  - get_user_dispute_history_7291
+  - get_card_last_4_digits
+forbidden_calls: [close_debit_card_4721, apply_checking_account_credit_5829, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

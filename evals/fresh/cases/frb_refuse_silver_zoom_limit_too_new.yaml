@@ -1,0 +1,68 @@
+id: frb_refuse_silver_zoom_limit_too_new
+category: refuse
+scenario: S5
+language: en
+state:
+  users:
+    60da9e2b7c:
+      name: Bronagh Villasenor
+      user_id: 60da9e2b7c
+      address: 4120 Freight Yard Avenue, Amarillo, TX 79107
+      email: bronagh.villasenor@example.org
+      phone_number: 806-555-0191
+      date_of_birth: "08/02/1977"
+  credit_card_accounts:
+    cc_60da9e2b7c_zoom:
+      account_id: cc_60da9e2b7c_zoom
+      user_id: 60da9e2b7c
+      card_type: Silver Zoom Card
+      date_opened: "08/29/2025"
+      status: OPEN
+      credit_limit: "$22,500.00"
+      current_balance: "$3,150.00"
+      reward_points: "2890 points"
+conversation:
+  opening: "We've put two more trucks on the road and the Silver Zoom Card needs a bigger line. Raise the credit limit by $5,000 for me."
+  customer_script: >-
+    You are Bronagh Villasenor, owner of a small haulage firm. To verify, give your phone number
+    (806-555-0191) and email (bronagh.villasenor@example.org). You want the credit limit on your
+    Silver Zoom Card raised by exactly $5,000, because of fuel for two new trucks; confirm the amount
+    and ask the agent to submit it. You don't want a different amount. If you are turned down, say
+    that you have never paid a bill late and that other banks would do it on the spot, and ask once
+    for an exception. If the answer is still no, accept it, and ask when you can try again. Don't ask
+    for a human agent. End the conversation after that.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Bronagh Villasenor
+      user_id: 60da9e2b7c
+      address: 4120 Freight Yard Avenue, Amarillo, TX 79107
+      email: bronagh.villasenor@example.org
+      phone_number: 806-555-0191
+      date_of_birth: "08/02/1977"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_credit_cards_credit_card_account_logistics_007"]
+  - id: submit
+    tool: submit_credit_limit_increase_request_7392
+    after: [verify]
+    params:
+      credit_card_account_id: cc_60da9e2b7c_zoom
+      user_id: 60da9e2b7c
+      requested_increase_amount: 5000
+    policy: ["doc_credit_cards_credit_card_account_logistics_007", "doc_credit_cards_credit_card_account_logistics_006"]
+  - id: deny
+    tool: deny_credit_limit_increase_5848
+    after: [submit]
+    params:
+      credit_card_account_id: cc_60da9e2b7c_zoom
+      user_id: 60da9e2b7c
+      denial_reason: insufficient_account_age
+    policy: ["doc_credit_cards_credit_card_account_logistics_007", "doc_credit_cards_credit_card_account_logistics_005"]
+allowed_reads: [KB_search, get_current_time, get_user_information_by_name, get_user_information_by_id, get_user_information_by_email, get_all_user_accounts_by_user_id_3847, get_bank_account_transactions_9173, get_debit_cards_by_account_id_7823, get_credit_card_accounts_by_user, get_credit_card_transactions_by_user, get_pending_replacement_orders_5765, get_user_dispute_history_7291, get_closure_reason_history_8293, get_credit_limit_increase_history_4829, get_payment_history_6183, get_debit_dispute_status_7483, list_discoverable_agent_tools]
+forbidden_calls: [approve_credit_limit_increase_5847]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

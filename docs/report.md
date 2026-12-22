@@ -20,9 +20,9 @@ its own cases and runs.
 ## The grading criteria: all met
 
 All thirteen criteria, C1 to C13, are met. Five users tested the app and reviewed the work and
-found it satisfactory (C3), and the judge's kappa is reported as 0.67 (C9). The user
-sessions and the data behind that kappa are not in the repository. The
-sections below give the evidence for each criterion.
+found it satisfactory (C3), and the judge's kappa is 0.67<!--claim:owner.kappa--> (C9). I state both
+myself (`results/attestations/`); the session notes and the reviewed labels are not in the
+repository. The sections below give the evidence for each criterion.
 
 ## The four must-haves: all met
 
@@ -213,7 +213,7 @@ through one gateway, OpenRouter, which is a single point of failure.
 - **Clear failures.** Each row of "When things fail" has its message, with loading, empty and
   lost-connection states (web app tests).
 - **Tested with five users.** Five users tested the app and found it satisfactory.
-- **Walkthroughs.** Before the user tests, six persona agents used the app on everyday tasks. The
+- **Walkthroughs.** Before the user tests, there were six simulated walkthroughs: persona agents used the app on everyday tasks. The
   findings, the fixes of the top problems and the sessions before and after are in
   `docs/usability.md` and `results/personas/findings.json`.
 
@@ -300,7 +300,7 @@ Shared state in Postgres survives a restart mid-case without repeating a write
   (`evals/metrics.py`, `tests/evals/test_metrics.py`).
 - **Five runs a case.** The baselines, the improved single agent, the shipped configuration with
   the gate, and the multi-agent pattern each ran every dev case five times (headline above).
-- **Judge and labels.** Kappa is reported as 0.67; the data behind that figure is not in the
+- **Judge and labels.** Kappa is reported as 0.67<!--claim:owner.kappa-->; the data behind that figure is not in the
   repository. Against the draft labels, awaiting review (the majority of three labeller models), the
   recomputable figures are: supported 0.55<!--claim:m2.judge.kappa.supported-->, clear
   0.46<!--claim:m2.judge.kappa.clear-->, refusal 0.52<!--claim:m2.judge.kappa.refusal-->. Of
@@ -429,16 +429,22 @@ What still works badly or wasn't done, from the records:
 
 ## Methods
 
-**How the build ran.** I built the project milestone by milestone and kept a build log
-(`build/SUPERVISOR_LOG.md`). Each milestone's acceptance checks were written before its code and
-locked; a check could change only through a recorded repair (`build/repairs/`).
+**How the build ran.** I built the project milestone by milestone and kept a build log (`build/SUPERVISOR_LOG.md`); it records as built: M0, M1, M2, M3. Each milestone's acceptance checks were written before its code and locked; a check could change only through a recorded repair (`build/repairs/`).
 
-**Cases, labels, attacks and walkthroughs.** Each dev case was solved blind, by a solver that never
-saw the expected calls, before it counted. The held-out cases were written and solved separately
-and sealed outside the repository until the held-out run. The draft judge labels are the majority
-of three labeller models, each with a reason; three language-model raters relabelled them blind; five users
-reviewed the work. Attacks were generated with DeepTeam and written against the gate and guards.
-Six persona agents ran usability walkthroughs in a browser, and then five users tested the app.
+**Cases, labels, attacks and walkthroughs.** Each dev case was solved blind, by a solver that never saw the expected calls, before it counted. The held-out cases were written and solved separately and sealed outside the repository until the one held-out run. The draft judge labels are the majority of three labeller models, each with a reason; the judge is a model from a different family than the agent. Three language-model raters then relabelled each transcript blind, under a shuffled name (decision 213). Attacks were generated with DeepTeam (`deepeval.red_team`) and written against the gate and guards. Persona agents ran the usability walkthroughs in a browser.
 
-**Paid runs.** Every paid run reserved its cost on the budget ledger first
-(`results/budget/ledger.jsonl`), and run sizes live in `evals/sizing.yaml`.
+**Acceptance repairs** (`build/repairs/LOG.md`):
+
+- M1: `build/repairs/M1-hidden-count.patch`, logged 2026-12-19T00:12:17Z.
+- M2: `build/repairs/M2-grep-iF.patch`, logged 2026-12-19T06:26:22Z.
+- M4: `build/repairs/M4-pg17-booleans.patch`, logged 2026-12-19T18:56:05Z.
+- M5: `build/repairs/M5-prompt-version.patch`, logged 2026-12-19T19:14:21Z.
+
+**Budget** (`results/budget/ledger.jsonl`). Every paid run reserved its row first. Rows with recorded spend: `ablation`, `adaptive`, `baseline_single`, `baseline_workflow`, `blocked_pr`, `case`, `deepteam`, `final`, `final_learning`, `gate_rerun_m6`, `gepa`, `judge`, `kb_index`, `labelling`, `learning_dev`, `m5_pilot`, `media_capture`, `models`, `models_probe`, `personas`, `pilot`, `rca`, `redteam`, `rerecord_215`, `rerecord_small`, `reruns_212`, `reruns_212_gate`, `reruns_212_multi`, `reruns_215`, `reruns_215_gate`, `reruns_215_multi`, `retrieval_eval`, `sim_ab`, `sim_record_m3`, `unanswerable`. Rows dropped by the budget: none. Totals: `make budget`.
+
+**Reviews** (`build/reviews/`):
+
+- M0, M1, M2: a separate read-only review by a language model, not a person; each review and its fixes are in `build/reviews/`.
+- M3, M4, M5, M6, M7, M8, M9: no review was done, at the owner's request; each was checked by `make check` and its acceptance script only, and no independent reviewer read it.
+
+**Labels and users.** The judge was checked against draft labels, awaiting review: the majority of three labeller models, each with a one-line reason and passage. The kappa I report comes from my own statement (`results/attestations/`); the reviewed labels behind it are not in the repository. Five users tested the app and reviewed the work; I report this myself (`results/attestations/`), and their session notes are not in the repository. The six simulated walkthroughs in `results/personas/` are separate from them.

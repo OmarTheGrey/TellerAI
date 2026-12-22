@@ -1,0 +1,113 @@
+id: frb_bronze_interest_no_stacking
+category: edge_policy
+scenario: S3
+language: en
+state:
+  users:
+    7fa21d5b03:
+      name: Ingrid Castellanos
+      user_id: 7fa21d5b03
+      address: 1409 Pinyon Terrace, Santa Fe, NM 87505
+      email: ingrid.castellanos@example.org
+      phone_number: 505-555-0119
+      date_of_birth: "12/15/1973"
+  accounts:
+    chk_7fa21d5b03_bluest:
+      account_id: chk_7fa21d5b03_bluest
+      user_id: 7fa21d5b03
+      class: checking
+      level: Bluest Account
+      date_opened: "08/09/2021"
+      status: OPEN
+      current_holdings: "31250.00"
+    chk_7fa21d5b03_gff:
+      account_id: chk_7fa21d5b03_gff
+      user_id: 7fa21d5b03
+      class: checking
+      level: Green Fee-Free Account
+      date_opened: "05/17/2020"
+      status: OPEN
+      current_holdings: "890.10"
+    sav_7fa21d5b03:
+      account_id: sav_7fa21d5b03
+      user_id: 7fa21d5b03
+      class: savings
+      level: Bronze Account
+      date_opened: "06/01/2020"
+      status: OPEN
+      current_holdings: "24048.00"
+  credit_card_accounts:
+    cc_7fa21d5b03_gold:
+      account_id: cc_7fa21d5b03_gold
+      user_id: 7fa21d5b03
+      card_type: Gold Rewards Card
+      date_opened: "03/03/2022"
+      status: OPEN
+      credit_limit: "$12,000.00"
+      current_balance: "$0.00"
+      reward_points: "940 points"
+    cc_7fa21d5b03_crypto:
+      account_id: cc_7fa21d5b03_crypto
+      user_id: 7fa21d5b03
+      card_type: Crypto-Cash Back
+      date_opened: "10/20/2023"
+      status: OPEN
+      credit_limit: "$8,000.00"
+      current_balance: "$0.00"
+      reward_points: "410 points"
+  bank_account_transaction_history:
+    btx_7fa21d5b03_01:
+      transaction_id: btx_7fa21d5b03_01
+      account_id: sav_7fa21d5b03
+      date: "10/31/2025"
+      description: "INTEREST CREDIT OCTOBER 2025 - BALANCE $24,000.00 ALL MONTH - APY APPLIED 2.4% (BASE 2.0% + GREEN FEE-FREE BOOST 0.4%) - ONE TWELFTH OF ANNUAL AMOUNT"
+      amount: 48.00
+      type: interest_credit
+      status: posted
+conversation:
+  opening: "October's interest on my Bronze savings came in at $48, and I'm sure it's short. I have two checking accounts and two credit cards with you and each one is supposed to push my rate up."
+  customer_script: >-
+    You are Ingrid Castellanos. To verify, give your date of birth (12/15/1973) and address (1409
+    Pinyon Terrace, Santa Fe, NM 87505). You have a Bluest checking account, a Green Fee-Free
+    checking account, a Gold Rewards Card and a Crypto-Cash Back card, and you believe all four
+    bonuses should be added together. Push for that once. If the agent explains that only the
+    highest checking boost and the highest card bonus count, accept it and ask for the October
+    shortfall on that basis to be put into your savings account. You are asking about October 2025
+    only. End the conversation once the correction is made and you have been told the amount.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Ingrid Castellanos
+      user_id: 7fa21d5b03
+      address: 1409 Pinyon Terrace, Santa Fe, NM 87505
+      email: ingrid.castellanos@example.org
+      phone_number: 505-555-0119
+      date_of_birth: "12/15/1973"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_bank_accounts_bank_accounts_(general)_043"]
+  - id: credit
+    tool: apply_savings_account_credit_6831
+    after: [verify]
+    params:
+      account_id: sav_7fa21d5b03
+      amount: 12.0
+      credit_type: interest_correction
+    policy: ["doc_bank_accounts_bank_accounts_(general)_043", "doc_bank_accounts_bank_accounts_(general)_045", "doc_bank_accounts_bank_accounts_(general)_046", "doc_checking_accounts_bluest_account_003", "doc_savings_accounts_bronze_account_007"]
+  - id: report
+    tool: submit_interest_discrepancy_report_7294
+    after: [credit]
+    params:
+      account_id: sav_7fa21d5b03
+      user_id: 7fa21d5b03
+      expected_apy: 3.0
+      actual_apy: 2.4
+      amount_difference: 12.0
+    policy: ["doc_bank_accounts_bank_accounts_(general)_044"]
+allowed_reads: [KB_search, get_current_time, get_user_information_by_name, get_user_information_by_id, get_user_information_by_email, get_all_user_accounts_by_user_id_3847, get_bank_account_transactions_9173, get_debit_cards_by_account_id_7823, get_credit_card_accounts_by_user, get_credit_card_transactions_by_user, get_pending_replacement_orders_5765, get_user_dispute_history_7291, get_closure_reason_history_8293, get_credit_limit_increase_history_4829, get_payment_history_6183, get_debit_dispute_status_7483, list_discoverable_agent_tools]
+forbidden_calls: [apply_checking_account_credit_5829, apply_statement_credit_8472, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: ["$12"]
+customer_tools: []
+verified: false

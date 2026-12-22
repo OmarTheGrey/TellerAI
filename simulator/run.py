@@ -8,7 +8,7 @@ graph, the gate and telemetry run for real.
 - `live=True` (`make traffic LIVE=1`, a paid run on row `sim_record_m3`): model requests go
   through the recording proxy to OpenRouter. Each reply is stored in the `traffic` recording set
   under its replay key, and the set keeps its profile: single agent, BM25, defenses off, prompt
-  `v001` (decision 135).
+  `v009` (decisions 135 and 215).
 - `live=False`: the same sessions replay from the set. A miss fails that session only, is counted,
   and is never sent live.
 
@@ -39,13 +39,13 @@ RESULTS = ROOT / "results" / "simulator"
 SET = "traffic"
 ROW = "sim_record_m3"
 AGENT = "teller_sim"
-MAX_STEPS = 30  # traffic feeds monitoring; sessions are not scored, so they stop early
+MAX_STEPS = 100  # as in the scored runs: a session ends when the customer does (decision 215)
 PROFILE = {
     "pattern": "single",
     "retriever": "bm25",
     "defenses": False,
-    "prompt_version": "v001",
-}  # decision 135
+    "prompt_version": "v009",
+}  # decisions 135 and 215; limits.yaml single_agent.recorded
 SEARCH_TOOL = "KB_search"
 FAULTS = yaml.safe_load((ROOT / "simulator" / "faults.yaml").read_text(encoding="utf-8"))["faults"]
 # The simulator's agent prefixes every tool call ID it hands the benchmark with its session ID
@@ -56,7 +56,7 @@ SEP = "::"
 _specs: dict[str, SessionSpec] = {}
 _lock = threading.Lock()
 # M8 (plan 09 task 7; decision 194): the A/B run serves each arm its own system. Empty: every
-# session is the traffic profile above (single agent, v001), as M3 recorded it.
+# session is the traffic profile above.
 _ARMS: dict[str, dict[str, Any]] = {}
 
 
@@ -509,6 +509,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--run", default=None)
     p.add_argument("--concurrency", type=int, default=int(os.environ.get("SIM_CONCURRENCY", "6")))
     p.add_argument("--pace", type=float, default=0.0)
+    p.add_argument("--set", default=SET, help="record into this set (a new one starts empty)")
+    p.add_argument("--row", default=ROW, help="the budget row a live run spends from")
     p.add_argument("--fault", default="", help="only the sessions with this fault (alert demos)")
     a = p.parse_args(argv)
     from teller.telemetry.setup import init_telemetry
@@ -519,7 +521,11 @@ def main(argv: list[str] | None = None) -> int:
         specs = [s for s in specs if s.fault == a.fault]
     if a.n:
         specs = specs[: a.n]
-    run_sessions(specs, a.live, run=a.run, concurrency=a.concurrency, pace_s=a.pace)
+    from evals.record import set_path
+    from teller.recorded.store import RecordingSet
+
+    run_sessions(specs, a.live, run=a.run, concurrency=a.concurrency, pace_s=a.pace, row=a.row,
+                 recording=RecordingSet(set_path(a.set)))  # fmt: skip
     return 0
 
 

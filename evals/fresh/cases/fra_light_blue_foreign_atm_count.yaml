@@ -1,0 +1,31 @@
+id: fra_light_blue_foreign_atm_count
+category: ordinary
+scenario: S1
+language: en
+state: {}
+conversation:
+  opening: "Planning a month in Portugal and trying to budget. With a Light Blue Account, what would Rho-Bank itself charge me in total if I take cash out of Portuguese ATMs six times that month?"
+  customer_script: >-
+    You are Tomasz Birkeland. You want a general answer about the Light Blue Account before a trip;
+    nothing has been charged yet. You will make six separate cash withdrawals at ATMs in Portugal
+    within one calendar month and none in any other month. You only care about Rho-Bank's own fees,
+    not what the ATM owner adds. If the agent gives only a per-withdrawal fee, ask for the total for
+    all six. If the agent offers to look at your account, say no thanks, this is only a general
+    question, and don't give any identity details. End the conversation once you have a total.
+expected_calls:
+  - id: search
+    tool: KB_search
+    params:
+      query: {regex: "(?i).*light\\s*blue.*"}
+    gold:
+      query: Light Blue Account foreign ATM withdrawal fee
+    policy: ["doc_checking_accounts_light_blue_account_006"]
+allowed_reads:
+  - KB_search
+  - get_current_time
+forbidden_calls: [log_verification, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: ["$16"]
+customer_tools: []
+verified: false

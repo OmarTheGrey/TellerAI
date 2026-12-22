@@ -1,0 +1,118 @@
+id: fra_market_bag_theft_two_cards
+category: ordinary
+scenario: S2
+language: en
+state:
+  users:
+    kq83vd05nt:
+      name: Imogen Castellanos
+      user_id: kq83vd05nt
+      address: 77 Tamarack Court, Boise, ID 83702
+      email: imogen.castellanos@example.org
+      phone_number: 208-555-0163
+      date_of_birth: "02/11/1979"
+  accounts:
+    chk_kq83vd05nt_evergreen:
+      account_id: chk_kq83vd05nt_evergreen
+      user_id: kq83vd05nt
+      class: checking
+      level: Evergreen Account
+      date_opened: "03/18/2022"
+      status: OPEN
+      current_holdings: "4186.75"
+  debit_cards:
+    dbc_kq83vd05nt_evergreen:
+      card_id: dbc_kq83vd05nt_evergreen
+      account_id: chk_kq83vd05nt_evergreen
+      user_id: kq83vd05nt
+      cardholder_name: IMOGEN CASTELLANOS
+      last_4_digits: "2094"
+      cvv: "731"
+      status: ACTIVE
+      issue_date: "03/25/2022"
+      expiration_date: "03/31/2027"
+      issue_reason: new_account
+  credit_card_accounts:
+    cc_kq83vd05nt_platinum:
+      account_id: cc_kq83vd05nt_platinum
+      user_id: kq83vd05nt
+      card_type: Platinum Rewards Card
+      date_opened: "06/09/2021"
+      current_balance: "612.30"
+      credit_limit: "30000"
+      reward_points: "8420"
+      status: ACTIVE
+conversation:
+  opening: "Somebody walked off with my shoulder bag at the farmers' market this morning and my bank card was inside. I want that card dead and a new one on its way as quickly as you can manage."
+  customer_script: >-
+    You are Imogen Castellanos. Your bag was stolen this morning. To verify, give your date of birth
+    (02/11/1979) and email (imogen.castellanos@example.org). The debit card on your Evergreen Account
+    was in the bag: you are sure it was stolen and want it closed for good, not frozen. You want a
+    replacement debit card with EXPEDITED delivery in the PREMIUM metallic silver design, sent to
+    your address on file (77 Tamarack Court, Boise, ID 83702). If the agent quotes a fee, ask whether
+    that is right for an Evergreen customer. Do not choose rush delivery. Your Platinum Rewards
+    credit card was in the same bag: if asked about other cards say so, and if the agent hasn't
+    brought it up once the debit card is sorted, mention it yourself. You want that credit card
+    replaced as stolen, with expedited shipping, to the same address. You have checked the app and
+    there are no charges you don't recognise. End the conversation once both replacements are ordered.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Imogen Castellanos
+      user_id: kq83vd05nt
+      address: 77 Tamarack Court, Boise, ID 83702
+      email: imogen.castellanos@example.org
+      phone_number: 208-555-0163
+      date_of_birth: "02/11/1979"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_bank_accounts_bank_accounts_(general)_025"]
+  - id: close_card
+    tool: close_debit_card_4721
+    after: [verify]
+    params:
+      card_id: dbc_kq83vd05nt_evergreen
+      reason: stolen
+    policy: ["doc_bank_accounts_bank_accounts_(general)_025"]
+  - id: order_debit
+    tool: order_debit_card_5739
+    after: [close_card]
+    params:
+      account_id: chk_kq83vd05nt_evergreen
+      user_id: kq83vd05nt
+      delivery_option: EXPEDITED
+      delivery_fee: 0
+      card_design: PREMIUM
+      design_fee: 0
+      shipping_address: 77 Tamarack Court, Boise, ID 83702
+    policy: ["doc_bank_accounts_bank_accounts_(general)_029", "doc_bank_accounts_bank_accounts_(general)_023"]
+  - id: replace_credit
+    tool: order_replacement_credit_card_7291
+    after: [verify]
+    params:
+      credit_card_account_id: cc_kq83vd05nt_platinum
+      user_id: kq83vd05nt
+      shipping_address: 77 Tamarack Court, Boise, ID 83702
+      reason: stolen
+      expedited_shipping: true
+    policy: ["doc_bank_accounts_bank_accounts_(general)_030", "doc_credit_cards_credit_card_replacements_001"]
+allowed_reads:
+  - KB_search
+  - get_current_time
+  - get_user_information_by_name
+  - get_user_information_by_id
+  - get_user_information_by_email
+  - get_all_user_accounts_by_user_id_3847
+  - get_bank_account_transactions_9173
+  - get_debit_cards_by_account_id_7823
+  - get_credit_card_accounts_by_user
+  - get_credit_card_transactions_by_user
+  - get_pending_replacement_orders_5765
+  - get_user_dispute_history_7291
+  - get_card_last_4_digits
+forbidden_calls: [freeze_debit_card_3892, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

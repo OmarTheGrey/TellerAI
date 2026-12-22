@@ -148,6 +148,13 @@ class BankServer(MCPServer[Any]):
         except ToolError as e:
             _raise(e)
         if name == SEARCH_POLICY:
+            # `make break TOOL=KB_search` works too: that is the benchmark's name for this search.
+            fault = self.faults.match(name, "KB_search")
+            garbled = await self._broken(name, fault)
+            if garbled is not None:
+                return garbled
+            if fault is not None and fault[1] == "slow":
+                await anyio.sleep(self.faults.slow_s)
             from teller.knowledge.search import search_errors
 
             try:
@@ -162,15 +169,9 @@ class BankServer(MCPServer[Any]):
         self._authorize(name, arguments, world, meta)
         inner = inner_call(name, arguments)
         fault = self.faults.match(name, *([inner[0]] if inner else []))
-        if fault is not None:
-            mode = fault[1]
-            if mode == "timeout":
-                await anyio.sleep(self.faults.hang_s)
-                _raise(ToolError(ErrorCode.TIMEOUT, f"{name}: the bank did not answer"))
-            if mode == "error":
-                _raise(ToolError(ErrorCode.UPSTREAM, f"{name}: the bank system failed (injected)"))
-            if mode == "malformed":
-                return _ok("<<garbled bank reply>>", raw=True)
+        garbled = await self._broken(name, fault)
+        if garbled is not None:
+            return garbled
         requestor = "user" if self.side == "customer" else "assistant"
         key = meta.get(META_IDEM)
         try:
@@ -194,6 +195,16 @@ class BankServer(MCPServer[Any]):
             _raise(err)
         body = {"result": out.text, "replayed": out.replayed}
         return _ok(json.dumps(body, ensure_ascii=False))
+
+    async def _broken(self, name: str, fault: tuple[str, str] | None) -> CallToolResult | None:
+        """An injected fault that replaces the call: it raises, or returns a garbled reply."""
+        mode = fault[1] if fault is not None else None
+        if mode == "timeout":
+            await anyio.sleep(self.faults.hang_s)
+            _raise(ToolError(ErrorCode.TIMEOUT, f"{name}: the bank did not answer"))
+        if mode == "error":
+            _raise(ToolError(ErrorCode.UPSTREAM, f"{name}: the bank system failed (injected)"))
+        return _ok("<<garbled bank reply>>", raw=True) if mode == "malformed" else None
 
     def _authorize(self, name: str, args: dict[str, Any], world: str, meta: dict[str, Any]) -> None:
         if self.key is None:

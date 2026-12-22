@@ -21,9 +21,13 @@ def build() -> Any:
     from teller.hosts.web import create_app
     from teller.recorded.app import create_app as recorded_app
     from teller.recorded.store import RecordingSet
+    from teller.telemetry import spans
     from teller.telemetry.setup import init_telemetry
+    from teller.tools.catalogue import load_catalogue
+    from teller.tools.schemas import SEARCH_POLICY
 
     init_telemetry(None)
+    spans.declare_tools([*load_catalogue(), SEARCH_POLICY])
     app = create_app()
     sets = [RecordingSet(p) for p in sorted((ROOT / "simulator" / "recordings").glob("*.jsonl.gz"))]
     app.mount("/recorded", recorded_app(sets))

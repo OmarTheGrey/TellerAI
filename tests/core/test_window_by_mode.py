@@ -31,9 +31,9 @@ def test_live_multi_has_the_150k_window() -> None:
     assert d.multi is not None and d.multi.reader_passage_chars >= 7814, "documents are whole"
 
 
-def test_recorded_multi_is_unchanged() -> None:
-    d = _deps("recorded")
-    assert d.sections == ContextBudget.from_config() and d.multi == MultiConfig.from_config()
+def test_recorded_multi_has_the_same_window() -> None:
+    live, rec = _deps("live"), _deps("recorded")
+    assert rec.sections == live.sections and rec.multi == live.multi
 
 
 @pytest.mark.parametrize("mode", ["live", "recorded"])

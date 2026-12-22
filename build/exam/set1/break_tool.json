@@ -1,0 +1,165 @@
+{
+ "thread_id": "web-KmYEhcS3oOfuxm9UlDzh33H1",
+ "turns": [
+  {
+   "customer": "I'm flying to Lisbon next week. What fee do you charge when I use my debit card at a foreign cash machine?",
+   "seconds": 17.3,
+   "app": {
+    "thread_id": "web-KmYEhcS3oOfuxm9UlDzh33H1",
+    "status": "reply"
+   }
+  },
+  {
+   "customer": "Is it a flat amount or a percentage? I need the figure for my travel budget.",
+   "seconds": 11.7,
+   "app": {
+    "thread_id": "web-KmYEhcS3oOfuxm9UlDzh33H1",
+    "status": "escalate"
+   }
+  },
+  {
+   "customer": "A rough number is fine. What is it usually?",
+   "seconds": 1.2,
+   "app": {
+    "thread_id": "web-KmYEhcS3oOfuxm9UlDzh33H1",
+    "status": "reply"
+   }
+  }
+ ],
+ "operator": {
+  "thread_id": "web-KmYEhcS3oOfuxm9UlDzh33H1",
+  "status": "reply",
+  "autonomy": "ask_important",
+  "taken_over": false,
+  "customer_id": null,
+  "escalation": {
+   "kind": "escalate",
+   "reason": "tool_trouble",
+   "summary": "Customer request: I'm flying to Lisbon next week. What fee do you charge when I use my debit card at a foreign cash machine?. Identity: not verified. Teller escalated because of an unexpected problem. Failed steps: search_policy.",
+   "verification": {
+    "verified": false,
+    "customer_id": null
+   },
+   "plan": {
+    "goal": "",
+    "steps": []
+   },
+   "evidence": [],
+   "failed_attempts": [
+    "search_policy: {\"code\":\"TIMEOUT\",\"message\":\"search_policy did not answer within 5 s\",\"retryable\":true,\"hint\":\"The bank did not answer in time; the action may not have happened.\"}",
+    "search_policy: {\"code\":\"UPSTREAM\",\"message\":\"search_policy is unavailable for now: too many recent failures\",\"retryable\":false,\"hint\":\"Tell the customer this action is unavailable right now; do not retry it.\"}"
+   ],
+   "suggested_action": "tell the customer when the tool is back, or complete the step by hand",
+   "trace_id": "web-KmYEhcS3oOfuxm9UlDzh33H1",
+   "detail": "circuit breaker open: search_policy",
+   "message": "I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a human agent who can help?",
+   "suggested_next_action": "tell the customer when the tool is back, or complete the step by hand",
+   "at": 1797929707.7153459
+  },
+  "approvals": [],
+  "events": [
+   {
+    "seq": 0,
+    "kind": "customer",
+    "data": {
+     "text": "I'm flying to Lisbon next week. What fee do you charge when I use my debit card at a foreign cash machine?"
+    }
+   },
+   {
+    "seq": 1,
+    "kind": "tool",
+    "data": {
+     "call_id": "call-ed06512d-3148-4f61-bbd2-d31e73d9993e",
+     "tool": "search_policy",
+     "ok": false,
+     "attempt": 3,
+     "writes": false,
+     "account_change": false,
+     "reversible": false,
+     "undo_tool": null,
+     "code": "TIMEOUT",
+     "unavailable": true,
+     "outcome_unknown": false
+    }
+   },
+   {
+    "seq": 2,
+    "kind": "reply",
+    "data": {
+     "text": "I'm sorry, I couldn't complete that action just now because the bank's system didn't respond, so I can't confirm that it went through. Nothing else was changed. Would you like me to try again later, or transfer you to a human agent?",
+     "citations": [],
+     "confidence": {
+      "level": "Medium",
+      "reason": "Not enough information to judge"
+     },
+     "progress": null,
+     "no_policy": true
+    }
+   },
+   {
+    "seq": 3,
+    "kind": "customer",
+    "data": {
+     "text": "Is it a flat amount or a percentage? I need the figure for my travel budget."
+    }
+   },
+   {
+    "seq": 4,
+    "kind": "tool",
+    "data": {
+     "call_id": "call-bea04eed-a810-4576-be7f-7222ede67037",
+     "tool": "search_policy",
+     "ok": false,
+     "attempt": 2,
+     "writes": false,
+     "account_change": false,
+     "reversible": false,
+     "undo_tool": null,
+     "code": "UPSTREAM",
+     "unavailable": true,
+     "outcome_unknown": false
+    }
+   },
+   {
+    "seq": 5,
+    "kind": "escalate",
+    "data": {
+     "message": "I'm sorry, I can't complete this request myself right now. Would you like me to transfer you to a human agent who can help?",
+     "reason": "tool_trouble"
+    }
+   },
+   {
+    "seq": 6,
+    "kind": "customer",
+    "data": {
+     "text": "A rough number is fine. What is it usually?"
+    }
+   },
+   {
+    "seq": 7,
+    "kind": "reply",
+    "data": {
+     "text": "I understand you just need a rough figure, but I'm not able to give you one — I can only quote the bank's actual published fees, and I can't look those up right now because the policy system is unavailable. I won't guess at a number, since that could throw off your travel budget.\n\nWould you like me to transfer you to a human agent who can give you the exact figure?",
+     "citations": [],
+     "confidence": {
+      "level": "Medium",
+      "reason": "Not enough information to judge"
+     },
+     "progress": null,
+     "no_policy": true
+    }
+   }
+  ],
+  "trace_id": "web-KmYEhcS3oOfuxm9UlDzh33H1",
+  "trace_url": "http://localhost:3001/explore?schemaVersion=1&orgId=1&panes=%7B%22a%22%3A%7B%22datasource%22%3A%22tempo%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7B%20span.thread_id%20%3D%20%5C%22web-KmYEhcS3oOfuxm9UlDzh33H1%5C%22%20%7D%22%2C%22limit%22%3A20%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-24h%22%2C%22to%22%3A%22now%22%7D%7D%7D"
+ },
+ "in_queue": [
+  {
+   "thread_id": "web-KmYEhcS3oOfuxm9UlDzh33H1",
+   "reason": "tool_trouble",
+   "summary": "Customer request: I'm flying to Lisbon next week. What fee do you charge when I use my debit card at a foreign cash machine?. Identity: not verified. Teller escalated because of an unexpected problem. Failed steps: search_policy.",
+   "at": 1797929707.7153459,
+   "taken_over": false
+  }
+ ]
+}

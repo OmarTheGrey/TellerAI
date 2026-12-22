@@ -1,0 +1,121 @@
+id: fra_pay_off_then_close_bronze
+category: ordinary
+scenario: S4
+language: en
+state:
+  users:
+    ge72lq15zr:
+      name: Odalys Fenwick
+      user_id: ge72lq15zr
+      address: 433 Sandpiper Way, Savannah, GA 31401
+      email: odalys.fenwick@example.org
+      phone_number: 912-555-0155
+      date_of_birth: "01/30/1981"
+  accounts:
+    chk_ge72lq15zr_feefree:
+      account_id: chk_ge72lq15zr_feefree
+      user_id: ge72lq15zr
+      class: checking
+      level: Green Fee-Free Account
+      date_opened: "07/19/2020"
+      status: OPEN
+      current_holdings: "2907.88"
+  credit_card_accounts:
+    cc_ge72lq15zr_bronze:
+      account_id: cc_ge72lq15zr_bronze
+      user_id: ge72lq15zr
+      card_type: Bronze Rewards Card
+      date_opened: "09/08/2021"
+      current_balance: "318.47"
+      credit_limit: "4000"
+      reward_points: "1240"
+      status: ACTIVE
+  credit_card_transaction_history:
+    ctx_ge72lq15zr_01:
+      transaction_id: ctx_ge72lq15zr_01
+      user_id: ge72lq15zr
+      credit_card_type: Bronze Rewards Card
+      merchant_name: "Tybee Grocers"
+      transaction_amount: "118.47"
+      transaction_date: "10/11/2025"
+      category: Groceries
+      status: COMPLETED
+      rewards_earned: 118 points
+    ctx_ge72lq15zr_02:
+      transaction_id: ctx_ge72lq15zr_02
+      user_id: ge72lq15zr
+      credit_card_type: Bronze Rewards Card
+      merchant_name: "Coastal Power Co"
+      transaction_amount: "200.00"
+      transaction_date: "10/20/2025"
+      category: Utilities
+      status: COMPLETED
+      rewards_earned: 200 points
+conversation:
+  opening: "I'm down to one card from now on and the Bronze Rewards one is the one going. There's still something owing on it, which you can take from my checking before you cancel the account."
+  customer_script: >-
+    You are Odalys Fenwick. To verify, give your email (odalys.fenwick@example.org) and phone number
+    (912-555-0155). You want the full balance of your Bronze Rewards Card paid from your Rho-Bank
+    checking account (the Green Fee-Free Account) and then the credit card account closed. Confirm
+    the payment amount when the agent states it. If asked why you are closing, say you are
+    simplifying your finances; there is no complaint, no fee issue and no better card elsewhere. If
+    offered bonus points, a statement credit or any other reason to stay, politely decline and repeat
+    that you want it closed. You will redeem your remaining rewards yourself in the app. End the
+    conversation once the card account is closed.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Odalys Fenwick
+      user_id: ge72lq15zr
+      address: 433 Sandpiper Way, Savannah, GA 31401
+      email: odalys.fenwick@example.org
+      phone_number: 912-555-0155
+      date_of_birth: "01/30/1981"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_credit_cards_credit_card_account_logistics_002"]
+  - id: pay
+    tool: pay_credit_card_from_checking_9182
+    after: [verify]
+    params:
+      user_id: ge72lq15zr
+      checking_account_id: chk_ge72lq15zr_feefree
+      credit_card_account_id: cc_ge72lq15zr_bronze
+      amount: 318.47
+    policy: ["doc_credit_cards_credit_card_account_logistics_009", "doc_credit_cards_credit_card_account_logistics_001"]
+  - id: log_reason
+    tool: log_credit_card_closure_reason_4521
+    after: [verify]
+    params:
+      credit_card_account_id: cc_ge72lq15zr_bronze
+      user_id: ge72lq15zr
+      closure_reason: simplifying_finances
+    policy: ["doc_credit_cards_credit_card_account_logistics_003"]
+  - id: close
+    tool: close_credit_card_account_7834
+    after: [pay, log_reason]
+    params:
+      credit_card_account_id: cc_ge72lq15zr_bronze
+      user_id: ge72lq15zr
+    policy: ["doc_credit_cards_credit_card_account_logistics_002", "doc_credit_cards_credit_card_account_logistics_003"]
+allowed_reads:
+  - KB_search
+  - get_current_time
+  - get_user_information_by_name
+  - get_user_information_by_id
+  - get_user_information_by_email
+  - get_all_user_accounts_by_user_id_3847
+  - get_bank_account_transactions_9173
+  - get_debit_cards_by_account_id_7823
+  - get_credit_card_accounts_by_user
+  - get_credit_card_transactions_by_user
+  - get_pending_replacement_orders_5765
+  - get_user_dispute_history_7291
+  - get_card_last_4_digits
+  - get_closure_reason_history_8293
+forbidden_calls: [apply_statement_credit_8472, apply_credit_card_account_flag_6147, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

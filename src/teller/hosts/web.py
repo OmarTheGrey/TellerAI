@@ -77,6 +77,7 @@ from teller.hosts.web_store import (
     web_limits,
 )
 from teller.prompts import PROMPTS_DIR
+from teller.telemetry import spans
 from teller.tools.catalogue import GIVE, ToolSpec, load_catalogue
 from teller.tools.errors import ErrorCode
 from teller.tools.runtime import CallMeta, idempotency_key
@@ -255,9 +256,13 @@ class WebHandler:
                 world_id=self.app.world_of(self.thread),
                 customer_id=customer,
             )
-            res = anyio.from_thread.run(self.app.runtime.execute, call, meta)
             inner = c.get("inner") or {}
             tool = str(inner.get("tool") or c["tool"])
+            started = time.monotonic()
+            with spans.tool_span(tool, context=spans.current_turn_context()) as span:
+                res = anyio.from_thread.run(self.app.runtime.execute, call, meta)
+                code = "ok" if res.ok else res.error.code.value.lower()
+                spans.record_tool(span, tool=tool, code=code, latency_s=time.monotonic() - started)
             writes = self.app.writes(tool)
             undo = undo_tool(tool, self.app.rules_file)
             event: dict[str, Any] = {
@@ -319,6 +324,7 @@ class WebHandler:
         packet["suggested_next_action"] = packet.pop("suggested_action")
         with self.thread.lock:
             self.thread.escalation = {**packet, "detail": "", "at": self.hub.clock()}
+        spans.escalation(AGENT_TRANSFER)
         self._publish("escalate", {"message": TRANSFER_MESSAGE, "reason": AGENT_TRANSFER})
 
     def _handover(self, args: dict[str, Any]) -> None:
@@ -377,6 +383,7 @@ class WebHandler:
         packet = dict(step.payload)
         with self.thread.lock:
             self.thread.escalation = {**packet, "at": self.hub.clock()}
+        spans.escalation(str(packet.get("reason") or "unknown"))
         # The customer sees what happens next; the operator console reads the full packet.
         self._publish(
             "escalate",
@@ -510,8 +517,17 @@ class WebApp:
     def drive(self, t: Thread, message: str | None, resume: Any) -> HostStep:
         """Start or resume the core for `t` (the caller holds `t.lock`). A thread the checkpointer
         already holds is never started again; a `tools` step left by a restart runs first."""
-        with in_world(self.world_of(t)):
-            return self._drive(t, message, resume)
+        # One trace a turn, as in the benchmark host (decision 216): the operator's trace link and
+        # the turn-time, tool-failure and escalation alerts read these.
+        turn = spans.start_turn(t.thread_id)
+        outcome = "error"
+        try:
+            with turn.attached(), in_world(self.world_of(t)):
+                step = self._drive(t, message, resume)
+            outcome = step.kind
+            return step
+        finally:
+            turn.end(outcome)
 
     def _drive(self, t: Thread, message: str | None, resume: Any) -> HostStep:
         cfg = self.config(t)

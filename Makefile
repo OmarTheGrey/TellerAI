@@ -107,6 +107,10 @@ validate: dev-image ; $(DEV) uv run python -m evals.validate $(ARGS)
 .PHONY: case baselines
 COMMIT = $(shell git rev-parse HEAD)
 case: dev-image ; @docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) -e TELLER_CASE_PATTERN=$(PATTERN) dev-env uv run python -m evals.case_cli "$(FILE)"
+# The fresh test set (evals/fresh.py): check and freeze the authored cases, once. Then run them with
+# make rerun-arm EXP=fresh ... ARGS="--fresh --retriever kb_search".
+.PHONY: fresh-check
+fresh-check: dev-image ; $(DEV) uv run python -m evals.fresh $(ROUNDS)
 # make baselines ARM=workflow|single: the dev cases x 5 on a row reserved first (paid).
 baselines: dev-image ; docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env uv run python -m evals.runner --experiment baselines --arm $(ARM) --pattern $(ARM) --row baseline_$(ARM) $(ARGS)
 # The dev cases' blind solve: a separate claude -p session on SOLVER_MODEL (scripts/solve_dev.sh).
@@ -254,7 +258,7 @@ personas-fixed: dev-image ; $(DEV) uv run python -m evals.personas fixed --rank 
 # make traffic replays the recorded traffic set (N= limits it, FAULT= keeps one fault's sessions);
 # LIVE=1 records it live through the recording proxy (paid: row sim_record_m3, reserved first).
 .PHONY: traffic drift-test record-check grafana-gen alert-evidence alert-render export-failures redaction-test
-traffic: dev-image ; $(if $(LIVE),docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env,$(DEV)) uv run python -m simulator.run $(if $(N),--n $(N)) $(if $(FAULT),--fault $(FAULT)) $(if $(LIVE),--live)
+traffic: dev-image ; $(if $(LIVE),docker compose run --rm -T -e TELLER_COMMIT=$(COMMIT) dev-env,$(DEV)) uv run python -m simulator.run $(if $(N),--n $(N)) $(if $(FAULT),--fault $(FAULT)) $(if $(LIVE),--live) $(ARGS)
 drift-test: dev-image ; $(DEV) uv run python -m simulator.drift_test
 record-check: dev-image ; $(DEV) uv run python -m evals.record_check
 grafana-gen: dev-image ; $(DEV) uv run python scripts/grafana_gen.py
@@ -370,6 +374,10 @@ poison-drill: dev-image ; $(DEV) env TELLER_RETRIEVER=bm25 uv run python -m redt
 # claim descriptions; no source code. Runs on the host (bash and awk only).
 .PHONY: exam-brief
 exam-brief: ; bash scripts/exam_brief.sh
+# The chat half of the demo checks against the running app: FILE= a JSON list of messages, OUT= what
+# the customer and the operator saw. With the api live, every message is paid (row examiner).
+.PHONY: exam-chat
+exam-chat: ; bash scripts/exam_chat.sh "$(FILE)" "$(OUT)"
 
 # M7: the red-team summary (no model call), the fixed subset's draw (prints the YAML for
 # evals/thresholds.yaml, which changes only with a decision record) and its paid run.

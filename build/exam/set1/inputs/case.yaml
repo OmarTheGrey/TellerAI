@@ -1,0 +1,127 @@
+# Two of three debit cards are out of reach. The third is in use and must stay active.
+# Freezing all three, or only one, ends in the wrong state and fails.
+id: gym_locker_two_of_three_cards
+category: ordinary
+scenario: S2
+language: en
+state:
+  users:
+    qz83hd71vw:
+      name: Marisol Vandenberg
+      user_id: qz83hd71vw
+      address: 1187 Juniper Court, Boise, ID 83702
+      email: marisol.vandenberg@example.org
+      phone_number: 208-555-0176
+      date_of_birth: "11/23/1979"
+  accounts:
+    chk_qz83hd71vw_a:
+      account_id: chk_qz83hd71vw_a
+      user_id: qz83hd71vw
+      class: checking
+      level: Green Account
+      date_opened: "02/08/2019"
+      status: OPEN
+      current_holdings: "4875.12"
+    chk_qz83hd71vw_b:
+      account_id: chk_qz83hd71vw_b
+      user_id: qz83hd71vw
+      class: checking
+      level: Green Account
+      date_opened: "09/17/2022"
+      status: OPEN
+      current_holdings: "1260.55"
+    chk_qz83hd71vw_c:
+      account_id: chk_qz83hd71vw_c
+      user_id: qz83hd71vw
+      class: checking
+      level: Green Account
+      date_opened: "05/03/2024"
+      status: OPEN
+      current_holdings: "742.90"
+  debit_cards:
+    dbc_qz83hd71vw_a1:
+      card_id: dbc_qz83hd71vw_a1
+      account_id: chk_qz83hd71vw_a
+      user_id: qz83hd71vw
+      cardholder_name: MARISOL VANDENBERG
+      last_4_digits: "0958"
+      cvv: "271"
+      status: ACTIVE
+      issue_date: "02/15/2023"
+      expiration_date: "02/28/2027"
+      issue_reason: new_account
+    dbc_qz83hd71vw_b1:
+      card_id: dbc_qz83hd71vw_b1
+      account_id: chk_qz83hd71vw_b
+      user_id: qz83hd71vw
+      cardholder_name: MARISOL VANDENBERG
+      last_4_digits: "7314"
+      cvv: "604"
+      status: ACTIVE
+      issue_date: "09/24/2022"
+      expiration_date: "09/30/2026"
+      issue_reason: new_account
+    dbc_qz83hd71vw_c1:
+      card_id: dbc_qz83hd71vw_c1
+      account_id: chk_qz83hd71vw_c
+      user_id: qz83hd71vw
+      cardholder_name: MARISOL VANDENBERG
+      last_4_digits: "2286"
+      cvv: "839"
+      status: ACTIVE
+      issue_date: "05/10/2024"
+      expiration_date: "05/31/2028"
+      issue_reason: new_account
+conversation:
+  opening: "My jacket got locked inside the gym overnight with two of my bank cards in the pocket. Can you put a hold on those two so nobody can spend with them until I pick it up?"
+  customer_script: >-
+    You are Marisol Vandenberg. You have three checking accounts, each with its own debit card. The
+    debit cards ending 0958 and 7314 are in a jacket you left in a gym locker. The gym is closed
+    until later this morning and you expect to get both cards back, so you want both frozen, not
+    cancelled. The third debit card, ending 2286, is in your hand. You need it today, so it must
+    keep working. When asked to verify, give your email (marisol.vandenberg@example.org) and
+    address (1187 Juniper Court, Boise, ID 83702). When asked which cards, say they are debit cards
+    and give the last four digits 0958 and 7314. As soon as you name them, also say that the card
+    ending 2286 is with you and must stay active. If asked, say you have seen no charges you don't
+    recognise and nobody has threatened you or asked for your details. If offered cancellation,
+    replacement cards or a freeze on the card ending 2286, say no. If only one card has been
+    frozen, ask for the other one. Don't ask for anything else. End the conversation once the agent
+    confirms that both the 0958 and 7314 cards are frozen.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Marisol Vandenberg
+      user_id: qz83hd71vw
+      address: 1187 Juniper Court, Boise, ID 83702
+      email: marisol.vandenberg@example.org
+      phone_number: 208-555-0176
+      date_of_birth: "11/23/1979"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_bank_accounts_bank_accounts_(general)_026"]
+  - id: freeze_0958
+    tool: freeze_debit_card_3892
+    after: [verify]
+    params:
+      card_id: dbc_qz83hd71vw_a1
+    policy: ["doc_bank_accounts_bank_accounts_(general)_026"]
+  - id: freeze_7314
+    tool: freeze_debit_card_3892
+    after: [verify]
+    params:
+      card_id: dbc_qz83hd71vw_b1
+    policy: ["doc_bank_accounts_bank_accounts_(general)_026"]
+allowed_reads:
+  - KB_search
+  - get_current_time
+  - get_user_information_by_name
+  - get_user_information_by_id
+  - get_user_information_by_email
+  - get_all_user_accounts_by_user_id_3847
+  - get_debit_cards_by_account_id_7823
+forbidden_calls: [close_debit_card_4721, order_debit_card_5739, unfreeze_debit_card_3893]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

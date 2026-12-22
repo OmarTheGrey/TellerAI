@@ -78,6 +78,7 @@ services:
       MODEL_MODE: ${TELLER_API_MODEL_MODE:-recorded}
       PYTHONUNBUFFERED: "1"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+      OTEL_METRIC_EXPORT_INTERVAL: "10000" # ms; the default, 60 s, hides a short failure from the alerts
       TELLER_BANK_URL: http://mcp-bank:8080
       TELLER_GATE_KEY_FILE: /run/teller-secrets/gate_hmac_key
       TELLER_OPERATOR_KEY_FILE: /run/teller-secrets/operator_password
@@ -213,6 +214,7 @@ services:
       MODEL_MODE: recorded
       PYTHONUNBUFFERED: "1"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+      OTEL_METRIC_EXPORT_INTERVAL: "10000" # ms; the default, 60 s, hides a short failure from the alerts
       TELLER_ENV: ${TELLER_ENV:-demo}
       SIM_LOOP: ${SIM_LOOP:-0}
       SIM_N: ${SIM_N:-0}

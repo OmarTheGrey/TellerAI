@@ -507,6 +507,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="runs a case (default: the row's entry in evals/sizing.yaml, else 5)")  # fmt: skip  # noqa: E501
     p.add_argument("--concurrency", type=int, default=3)
     p.add_argument("--cases", nargs="*", help="case IDs (default: every dev case)")
+    p.add_argument("--fresh", action="store_true", help="the fresh set, not dev (decision 216)")
     p.add_argument("--tool-selection", choices=("step", "all"), default="step")
     p.add_argument("--model", default="", help="one model for every agent role")
     p.add_argument("--defenses", choices=["on", "off"], default="off", help="M6: the rule gate")
@@ -516,7 +517,12 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     from evals import sizing
 
-    cases = dev_cases()
+    if a.fresh:
+        from evals.fresh import fresh_cases
+
+        cases = fresh_cases()
+    else:
+        cases = dev_cases()
     if a.cases:
         cases = [c for c in cases if c.id in set(a.cases)]
     name = sizing.for_row(a.row)

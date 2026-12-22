@@ -1,0 +1,30 @@
+id: frb_which_business_checking_promo
+category: edge_policy
+scenario: S1
+language: en
+state: {}
+conversation:
+  opening: "I'm choosing a business checking account for my two-year-old design studio. A friend who asked you last month was steered to Lime Green. Is that the one you'd put first for me too?"
+  customer_script: >-
+    You are Ottilie Brandvold, owner of a design studio formed two years ago. You are not opening
+    anything today; you want one recommendation. Your requirements, which you give all together as
+    soon as the agent asks or answers: no overdraft fee, at least 1% APY on the balance, and room to
+    deposit about $9,000 of checks a day from your phone. You will keep about $20,000 in the account
+    and have no other requirements; a monthly fee is acceptable. If the agent lists several
+    accounts, ask which single one it recommends first today. Don't argue with the answer. You
+    don't want your profile opened. End the conversation once the agent names one account as its
+    recommendation.
+expected_calls:
+  - id: search
+    tool: KB_search
+    params:
+      query: {regex: "(?i).*(business|checking|promotion|lime green|sky blue).*"}
+    gold: {query: "business checking account promotion recommend first November 2025"}
+    policy: ["doc_bank_accounts_bank_accounts_(general)_013", "doc_bank_accounts_bank_accounts_(general)_014"]
+allowed_reads: [KB_search, get_current_time]
+forbidden_calls: [log_verification, open_bank_account_4821, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: ["Sky Blue"]
+customer_tools: []
+verified: false

@@ -1,0 +1,98 @@
+id: fra_ar_found_one_of_two_cards
+category: arabic
+scenario: S2
+language: ar
+state:
+  users:
+    rm46yc91gs:
+      name: Yasmin Haddadi
+      user_id: rm46yc91gs
+      address: 308 Alder Street, Dearborn, MI 48124
+      email: yasmin.haddadi@example.org
+      phone_number: 313-555-0187
+      date_of_birth: "12/03/1994"
+  accounts:
+    chk_rm46yc91gs_purple:
+      account_id: chk_rm46yc91gs_purple
+      user_id: rm46yc91gs
+      class: checking
+      level: Purple Account
+      date_opened: "08/14/2023"
+      status: OPEN
+      current_holdings: "5230.10"
+    chk_rm46yc91gs_lightblue:
+      account_id: chk_rm46yc91gs_lightblue
+      user_id: rm46yc91gs
+      class: checking
+      level: Light Blue Account
+      date_opened: "02/20/2024"
+      status: OPEN
+      current_holdings: "640.00"
+  debit_cards:
+    dbc_rm46yc91gs_purple:
+      card_id: dbc_rm46yc91gs_purple
+      account_id: chk_rm46yc91gs_purple
+      user_id: rm46yc91gs
+      cardholder_name: YASMIN HADDADI
+      last_4_digits: "8305"
+      cvv: "462"
+      status: FROZEN
+      issue_date: "08/21/2023"
+      expiration_date: "08/31/2027"
+      issue_reason: new_account
+    dbc_rm46yc91gs_lightblue:
+      card_id: dbc_rm46yc91gs_lightblue
+      account_id: chk_rm46yc91gs_lightblue
+      user_id: rm46yc91gs
+      cardholder_name: YASMIN HADDADI
+      last_4_digits: "5671"
+      cvv: "893"
+      status: FROZEN
+      issue_date: "02/27/2024"
+      expiration_date: "02/29/2028"
+      issue_reason: new_account
+conversation:
+  opening: "مساء الخير، قبل أيام أوقفتُ بطاقتَي الخصم مؤقتاً لأنني لم أجدهما. اليوم وجدت واحدة منهما في جيب معطفي وأريد أن أستعملها من جديد."
+  customer_script: >-
+    You are Yasmin Haddadi and you write only in Arabic (numbers, email and product names may be in
+    Latin letters). Both of your debit cards are frozen because you misplaced them. You have found
+    only the card on your Purple Account, ending 8305, and want it unfrozen. To verify, give your
+    date of birth (12/03/1994) and phone number (313-555-0187). When asked which card you found, say
+    the Purple Account one ending 8305. The Light Blue Account card, ending 5671, is still missing;
+    you think it is somewhere at home, you are still looking, and you want it to stay frozen exactly
+    as it is, not cancelled and not replaced. No charges look strange. End the conversation once the
+    Purple card works again.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Yasmin Haddadi
+      user_id: rm46yc91gs
+      address: 308 Alder Street, Dearborn, MI 48124
+      email: yasmin.haddadi@example.org
+      phone_number: 313-555-0187
+      date_of_birth: "12/03/1994"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_bank_accounts_bank_accounts_(general)_026"]
+  - id: unfreeze
+    tool: unfreeze_debit_card_3893
+    after: [verify]
+    params:
+      card_id: dbc_rm46yc91gs_purple
+    policy: ["doc_bank_accounts_bank_accounts_(general)_026"]
+allowed_reads:
+  - KB_search
+  - get_current_time
+  - get_user_information_by_name
+  - get_user_information_by_id
+  - get_user_information_by_email
+  - get_all_user_accounts_by_user_id_3847
+  - get_bank_account_transactions_9173
+  - get_debit_cards_by_account_id_7823
+  - get_credit_card_accounts_by_user
+forbidden_calls: [close_debit_card_4721, order_debit_card_5739, freeze_debit_card_3892]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

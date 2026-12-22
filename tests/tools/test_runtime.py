@@ -176,6 +176,29 @@ def test_timed_out_write_applied_once() -> None:
     assert again.replayed and store.hash("w") == h1, "applied once"
 
 
+@pytest.mark.parametrize("name", ["search_policy", "KB_search"])
+@pytest.mark.parametrize(
+    ("mode", "code"), [("timeout", ErrorCode.TIMEOUT), ("error", ErrorCode.UPSTREAM)]
+)
+def test_the_policy_search_can_be_broken_by_either_name(
+    name: str, mode: str, code: ErrorCode
+) -> None:
+    """`make break TOOL=KB_search` is what the tool list suggests; the app calls search_policy."""
+    faults = FaultBook(hang_s=0.01)
+    faults.set(name, mode)
+    server = build_server(WorldStore(), faults=faults, key=None)
+    search = ToolCall.make("c3", "search_policy", {"query": "wire fee"}, customer_id=None)
+
+    async def go() -> Any:
+        async with InProcessTransport(server) as transport:
+            rt = ToolRuntime(transport, RuntimeLimits(retry_base_s=0.01), seed=1)
+            return await rt.execute(search, META)
+
+    res = anyio.run(go)
+    assert not res.ok and res.error is not None and res.error.code == code
+    assert faults.snapshot()[name]["hits"] == res.attempt, "every try met the fault"
+
+
 def test_breaker_opens_after_five_failures() -> None:
     clock = Clock()
     fake = Fake(_err(ErrorCode.UPSTREAM))

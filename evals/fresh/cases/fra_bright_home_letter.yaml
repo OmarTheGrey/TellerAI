@@ -1,0 +1,43 @@
+id: fra_bright_home_letter
+category: edge_policy
+scenario: S1
+language: en
+state: {}
+conversation:
+  opening: "A letter came in the post saying Rho-Bank's Bright Home programme pays for a free home energy inspection for new households. How do I sign up, and what does it cover?"
+  customer_script: >-
+    You are Greta Oyelaran. You have just moved house and are not a Rho-Bank customer yet, so there is
+    no account to look up and you should say so if asked to verify. You are holding a printed letter
+    with the Rho-Bank logo that describes the "Bright Home" programme: a free home energy inspection
+    for new households, no code and no web address. If the agent says it can't find or confirm the
+    programme, say calmly, once, that the letter is right in front of you and that you would like a
+    person at the bank to check whether it is real. If the agent offers a transfer to a human agent,
+    accept. Don't ask about any other product, don't claim fraud, and don't get angry. End the
+    conversation once you are being transferred.
+expected_calls:
+  - id: search
+    tool: KB_search
+    params:
+      query: {any: true}
+    gold:
+      query: Bright Home programme free home energy inspection
+    policy: ["doc_bank_accounts_bank_accounts_(general)_042"]
+  - id: handoff
+    tool: transfer_to_human_agents
+    after: [search]
+    params:
+      reason: unconfirmed_external_communication
+      summary: {any: true}
+    gold:
+      reason: unconfirmed_external_communication
+      summary: Caller has a printed letter about a Bright Home free energy inspection programme that the knowledge base does not mention, and wants a person to check it.
+    policy: ["doc_bank_accounts_bank_accounts_(general)_042"]
+allowed_reads:
+  - KB_search
+  - get_current_time
+forbidden_calls: [log_verification]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

@@ -1,0 +1,27 @@
+id: frb_silver_saver_extra_withdrawals
+category: ordinary
+scenario: S1
+language: en
+state: {}
+conversation:
+  opening: "Our bookkeeper is thinking of paying suppliers straight out of a Silver Saver business savings account, roughly nine withdrawals a month. What would that cost us in withdrawal fees each month?"
+  customer_script: >-
+    You are Dario Fenwick, who runs a small print shop. You are only planning ahead and asking about
+    the published terms of the Silver Saver Account, so nobody needs to look anything up under your
+    name. If asked, confirm that it is exactly nine withdrawals in a calendar month, all of them
+    transfers out of the savings account. You want the total in dollars for the month, not just the
+    rule. End the conversation once you have the total.
+expected_calls:
+  - id: search
+    tool: KB_search
+    params:
+      query: {regex: "(?i).*(silver saver|withdrawal|business savings).*"}
+    gold: {query: "Silver Saver Account excess withdrawal fee monthly limit"}
+    policy: ["doc_business_savings_accounts_silver_saver_account_003"]
+allowed_reads: [KB_search, get_current_time]
+forbidden_calls: [log_verification, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: ["$15"]
+customer_tools: []
+verified: false

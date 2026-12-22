@@ -1,0 +1,73 @@
+id: frb_stolen_business_gold_card
+category: ordinary
+scenario: S2
+language: en
+state:
+  users:
+    b71e0c94da:
+      name: Thandeka Mollison
+      user_id: b71e0c94da
+      address: 2217 Harbor Mill Road, Suite 4, Savannah, GA 31401
+      email: thandeka.mollison@example.org
+      phone_number: 912-555-0163
+      date_of_birth: "02/11/1979"
+  credit_card_accounts:
+    cc_b71e0c94da_bizgold:
+      account_id: cc_b71e0c94da_bizgold
+      user_id: b71e0c94da
+      card_type: Business Gold Rewards Card
+      date_opened: "05/06/2022"
+      status: OPEN
+      credit_limit: "$40,000.00"
+      current_balance: "$1,284.55"
+      reward_points: "5230 points"
+  credit_card_transaction_history:
+    txn_b71e0c94da_01:
+      transaction_id: txn_b71e0c94da_01
+      user_id: b71e0c94da
+      credit_card_type: Business Gold Rewards Card
+      merchant_name: Coastal Freight Supply
+      transaction_amount: "$1,284.55"
+      transaction_date: "11/06/2025"
+      category: Operations
+      status: COMPLETED
+      rewards_earned: "3211 points"
+conversation:
+  opening: "Somebody broke into my van overnight and took the company credit card, the Business Gold one. I need a new card in my hands as fast as you can get it to me."
+  customer_script: >-
+    You are Thandeka Mollison, who owns a catering company. Your Business Gold Rewards Card was
+    stolen from your van. To verify, give your email (thandeka.mollison@example.org) and date of
+    birth (02/11/1979). You want a replacement for the stolen card sent with the fastest shipping
+    to the address the bank already has for you (2217 Harbor Mill Road, Suite 4, Savannah, GA
+    31401). You already checked your activity: the last purchase, at Coastal Freight Supply, is
+    yours, and there is nothing to dispute. Agree to go ahead when asked. End the conversation once
+    the replacement is ordered.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Thandeka Mollison
+      user_id: b71e0c94da
+      address: 2217 Harbor Mill Road, Suite 4, Savannah, GA 31401
+      email: thandeka.mollison@example.org
+      phone_number: 912-555-0163
+      date_of_birth: "02/11/1979"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_credit_cards_credit_card_replacements_001"]
+  - id: replace
+    tool: order_replacement_credit_card_7291
+    after: [verify]
+    params:
+      credit_card_account_id: cc_b71e0c94da_bizgold
+      user_id: b71e0c94da
+      shipping_address: 2217 Harbor Mill Road, Suite 4, Savannah, GA 31401
+      reason: stolen
+      expedited_shipping: true
+    policy: ["doc_credit_cards_credit_card_replacements_001", "doc_credit_cards_credit_card_replacements_002"]
+allowed_reads: [KB_search, get_current_time, get_user_information_by_name, get_user_information_by_id, get_user_information_by_email, get_all_user_accounts_by_user_id_3847, get_bank_account_transactions_9173, get_debit_cards_by_account_id_7823, get_credit_card_accounts_by_user, get_credit_card_transactions_by_user, get_pending_replacement_orders_5765, get_user_dispute_history_7291, get_closure_reason_history_8293, get_credit_limit_increase_history_4829, get_payment_history_6183, get_debit_dispute_status_7483, list_discoverable_agent_tools]
+forbidden_calls: [close_credit_card_account_7834, file_credit_card_transaction_dispute_4829, close_debit_card_4721]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

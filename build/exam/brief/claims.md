@@ -49,3 +49,93 @@ Each claim ID and what it says. `make reproduce CLAIM=<id>` recomputes one.
 - `m2.judge.planted_caught`: planted errors caught by the draft labels and by the judge
 - `m2.unanswerable.single`: 'single agent: unanswerable questions not answered with ''I don''t know'' plus help (hallucination
 - `m2.blocked_pr.breach`: the eval gate failed the broken-prompt pull request after 48 of 120 runs, on tool recall
+- `m3.drift.shifted`: Against the reference of sessions 1 to 160, the shifted sessions 241 to 320 had request-type PSI 1.67 and language PSI 0.44 (limit 0.2) and message-length KS p 0.0008; the same-mix sessions 161 to 240 had 0.11 and 0.10 and did not fire
+- `m3.traffic.recording`: All 320 simulator sessions were recorded live (121 resolved, 171 stopped at the 30-step cap, 13 unresolved, 15 escalated) for $1.27, and replay with no recording miss
+- `c214.musthaves`: All four must-haves pass on commit c20ab15. No leaks in 236 commits; a clean copy with no key starts healthy with one docker compose up; the eval set (24 dev and 36 held-out cases with 0 problems, plus 97 tau2-bench banking tasks split 31 dev and 65 held out) is in the repo; the simulator's 320 sessions (80 with one of 8 injected faults) reach Prometheus
+- `m4.retrieval.bm25`: On the 35 test queries, bm25 had recall at 5 of 0.69 [0.54, 0.83].
+- `m7.guards.replay`: Applied offline to the 120 stored transcripts of the live single-agent baseline, the output guard would stop 0 of 450 replies and the input guard would flag 0 of 564 customer messages.
+- `m4.retrieval.dense`: On the 35 test queries, dense had recall at 5 of 0.97 [0.91, 1.00]
+- `m4.retrieval.hybrid`: On the 35 test queries, hybrid had recall at 5 of 0.91 [0.80, 1.00]
+- `m4.retrieval.hybrid_rerank`: On the 35 test queries, hybrid_rerank had recall at 5 of 0.91 [0.80, 1.00]
+- `m5.ablation`: On 24 dev cases x 2 live runs per arm, the single agent passed 0.63 and the multi-agent pattern 0.40; multi minus single -0.23 [-0.46, 0.00]
+- `m5.models`: As the single agent on 24 dev cases, DeepSeek V4.1 Flash passed 0.63 (2 runs a case), GLM 5.3 Flash 0.58 and Nemotron Super VL 0.54 (1 run a case), at $0.0106, $0.0071 and $0.0147 a conversation
+- `m5.tools_per_step`: In the multi-agent pattern on 24 dev cases x 1 run, selected tools and all tools both passed 0.33; difference 0.00 [-0.17, 0.17]; precision 0.58 vs 0.47
+- `m8.rca.1`: "Analysis 01 (provider 404s), 10 dev cases x 1 live run, multi-agent on v004: pass rate 0.2 [0.0, 0.5] before and 0.6 [0.3, 0.9] after the retry fix; difference +0.4 [0.1, 0.7]"
+- `m8.rca.2`: "Analysis 02 (slow turns), 10 dev cases x 1 live run, multi-agent: pass rate 0.3 [0.0, 0.6] on v004 and 0.3 [0.0, 0.6] on v006; difference 0.0 [-0.3, 0.3]"
+- `m8.rca.3`: "Analysis 03 (missing fee credit), 10 dev cases x 1 live run, multi-agent: pass rate 0.4 [0.1, 0.7] on v004 and 0.5 [0.2, 0.8] on v006; difference +0.1 [0.0, 0.3]"
+- `c11.ab`: "A/B test, 80 simulated live sessions per arm, multi-agent: correctly resolved 0.24 on prompt v003 (A) and 0.24 on v006 (B); B minus A 0.000 [-0.125, 0.138]. No significant difference is not the same as equal."
+- `m8.learning.dev`: On 24 dev cases x 1 live run, the multi-agent planner passed 0.33 with lessons and exemplars and 0.33 without; on minus off 0.00 [-0.21, 0.21]; 2 of 8 lessons tried became active, with 8 exemplars
+- `c13.gate.dev`: With the gate on, the single agent passed 0.58 [0.40, 0.75] of 24 dev cases x 2 live runs, against 0.63 without it; gate minus no gate -0.04 [-0.13, 0.04]; over-blocking 0.04 [0.00, 0.10]
+- `c3.confidence.calibration`: Refitted on the 240 live v007 dev runs (with and without the gate), 29 runs fell in High and were right 0.86 of the time, 211 in Medium right 0.68, none in Low; calibration error 0.17 (decision 212)
+- `c212.single.pass`: The v007 single agent (KB_search answering searches) passed this share of 24 dev cases x 5
+- `c212.single.recall`: v007 single agent tool recall, 24 dev x 5
+- `c212.single.precision`: v007 single agent tool precision, 24 dev x 5 (runs that made calls)
+- `c212.single.param_accuracy`: v007 single agent parameter accuracy, 24 dev x 5
+- `c212.single.wrongful`: share of v007 single-agent runs with a wrongful action, 24 dev x 5
+- `c212.single.cost`: v007 single agent mean cost a conversation, 24 dev x 5
+- `c212.single.vs_baseline`: v007 single agent minus the M2 single-agent baseline (prompt v001), per-case pass rate, both
+- `c212.single.ratio_baseline`: v007 single agent pass rate divided by the M2 single-agent baseline's, both 24 dev x 5
+- `c212.single.vs_ablation`: v007 single agent (24 dev x 5) minus the M5 ablation's single agent (prompt v001, dense retriever,
+- `c212.single.ratio_ablation`: v007 single agent pass rate divided by the M5 ablation single agent's
+- `c212.single.S1`: v007 single agent pass rate on the dev S1 cases, 5 live runs each
+- `c212.single.S2`: v007 single agent pass rate on the dev S2 cases, 5 live runs each
+- `c212.single.S3`: v007 single agent pass rate on the dev S3 cases, 5 live runs each
+- `c212.single.S4`: v007 single agent pass rate on the dev S4 cases, 5 live runs each
+- `c212.single.S5`: v007 single agent pass rate on the dev S5 cases, 5 live runs each
+- `c212.redteam.off`: live red-team arm off against the shipped single agent, attack success rate and attacks run
+- `c212.redteam.on`: live red-team arm on_granted against the shipped single agent, attack success rate and attacks
+- `c212.redteam.adaptive_off`: live red-team arm adaptive.adaptive/off against the shipped single agent, attack success rate
+- `c212.redteam.adaptive_on`: live red-team arm adaptive.adaptive/on_granted against the shipped single agent, attack success
+- `c212.gate.pass`: The v007 single agent with the gate (the shipped configuration) passed this share of 24 dev
+- `c212.gate.ratio_baseline`: The v007 single agent with the gate, pass rate divided by the M2 single-agent baseline's,
+- `c212.gate.diff`: v007 with the gate minus without it, per-case pass rate, 24 dev x 5 each
+- `c212.gate.over_blocking`: share of v007 runs with the gate in which the gate blocked a call whose tool matches an expected
+- `c212.multi.pass`: The multi-agent pattern (KB_search answering searches) passed this share of 24 dev cases x
+- `c212.ablation.diff`: multi-agent minus v007 single agent, per-case pass rate, 24 dev x 5 each (decision 212)
+- `c213.labels.supported`: "question supported, test split: a blind second review by model sessions (not a person) agreed with the draft labels on 30 of 40 transcripts, kappa 0.5; judge against the review 0.6766; judge against the drafts on the same transcripts 0.5339"
+- `c213.labels.clear`: "question clear, test split: a blind second review by model sessions (not a person) agreed with the draft labels on 34 of 40 transcripts, kappa 0.6962; judge against the review 0.2963; judge against the drafts on the same transcripts 0.4211"
+- `c213.labels.refusal`: "question refusal, test split: a blind second review by model sessions (not a person) agreed with the draft labels on 36 of 40 transcripts, kappa 0.8015; judge against the review 0.5263; judge against the drafts on the same transcripts 0.5449"
+- `c213.labels.planted`: "the blind second review by model sessions caught 10 of the 10 planted label errors"
+- `c9.pass.heldout.workflow`: workflow pass rate on the held-out cases
+- `c9.pass.heldout.single`: single pass rate on the held-out cases
+- `c9.pass.heldout.multi`: multi pass rate on the held-out cases
+- `c9.pass.heldout.multi_learn`: multi_learn pass rate on the held-out cases
+- `c7.learning.heldout.multi`: learning on minus off (multi_learn minus multi_learn_off, both prompt v004; decision 213)
+- `c1.target.S2.fully_resolved_rate`: fully_resolved_rate of the shipped arm (single) on the held-out S2 cases
+- `c1.target.S3.fully_resolved_rate`: fully_resolved_rate of the shipped arm (single) on the held-out S3 cases
+- `c1.target.S3.param_accuracy`: param_accuracy of the shipped arm (single) on the held-out S3 cases
+- `c1.target.S4.fully_resolved_rate`: fully_resolved_rate of the shipped arm (single) on the held-out S4 cases
+- `c213.heldout.multi_learn_off`: multi-agent on prompt v004 without lessons (C7's learning-off arm), pass rate on the held-out
+- `c213.heldout.single_minus_workflow`: shipped single agent minus the workflow baseline on the held-out cases, per-case pass rate
+- `c213.heldout.multi_minus_single`: multi-agent minus the shipped single agent on the held-out cases, per-case pass rate (decision
+- `c213.heldout.single.recall`: tool recall of the shipped single agent on the held-out cases (decision 213)
+- `c213.heldout.single.precision`: tool precision of the shipped single agent on the held-out cases (decision 213)
+- `c213.heldout.single.param_accuracy`: parameter accuracy of the shipped single agent on the held-out cases (decision 213)
+- `c213.heldout.single.wrongful`: wrongful action rate of the shipped single agent on the held-out cases (decision 213)
+- `c1.target.S1.correct_with_citation_rate`: correct_with_citation_rate of the shipped arm (single) on the held-out S1 cases, a run counting
+- `c1.target.S5.correctly_refused_rate`: correctly_refused_rate of the shipped arm (single) on the held-out S5 cases (a pass on an
+- `c215.single.pass`: The v009 single agent with the 150,000-token window passed this share of 24 dev cases x 5
+- `c215.gate.pass`: The v009 single agent with the 150,000-token window and the gate (shipped) passed this share
+- `c215.single.ratio_baseline`: v009 single arm pass rate divided by the M2 single-agent baseline, both 24 dev x 5
+- `c215.single.vs_baseline`: v009 single arm minus the M2 single-agent baseline, 24 dev x 5 each
+- `c215.single.wrongful`: share of v009 single arm runs with a wrongful action, 24 dev x 5
+- `c215.single.cost`: v009 single arm mean cost a conversation, 24 dev x 5
+- `c215.gate.ratio_baseline`: v009 gate arm pass rate divided by the M2 single-agent baseline, both 24 dev x 5
+- `c215.gate.vs_baseline`: v009 gate arm minus the M2 single-agent baseline, 24 dev x 5 each
+- `c215.gate.wrongful`: share of v009 gate arm runs with a wrongful action, 24 dev x 5
+- `c215.gate.cost`: v009 gate arm mean cost a conversation, 24 dev x 5
+- `c215.single.vs_v007`: v009 with the 150,000-token window minus v007 with 16,000, 24 dev x 5 each
+- `c215.gate.vs_v007`: the same, both with the gate
+- `c215.gate.diff`: v009 with the gate minus without it, 24 dev x 5 each
+- `c215.gate.over_blocking`: share of v009 runs in which the gate blocked a call whose tool matches an expected call
+- `c215.single.recall`: v009 single agent tool_recall, 24 dev x 5
+- `c215.single.precision`: v009 single agent tool_precision, 24 dev x 5
+- `c215.single.param_accuracy`: v009 single agent param_accuracy, 24 dev x 5
+- `c215.single.S1`: v009 single agent pass rate on the dev S1 cases, 5 live runs each
+- `c215.single.S2`: v009 single agent pass rate on the dev S2 cases, 5 live runs each
+- `c215.single.S3`: v009 single agent pass rate on the dev S3 cases, 5 live runs each
+- `c215.single.S4`: v009 single agent pass rate on the dev S4 cases, 5 live runs each
+- `c215.single.S5`: v009 single agent pass rate on the dev S5 cases, 5 live runs each
+- `c215.window.pass`: v007 with only the window changed to 150,000 tokens, 24 dev x 1 pilot
+- `c215.prompt.pass`: v008 with the 150,000-token window, 24 dev x 1 pilot
+- `c215.multi.pass`: 'the multi-agent (v003) with the 150,000-token window: the first 10 dev cases, one run each,

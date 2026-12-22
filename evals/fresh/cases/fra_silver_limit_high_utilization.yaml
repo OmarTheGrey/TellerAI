@@ -1,0 +1,81 @@
+id: fra_silver_limit_high_utilization
+category: refuse
+scenario: S5
+language: en
+state:
+  users:
+    ha35ue80bw:
+      name: Rosalind Quintero
+      user_id: ha35ue80bw
+      address: 5007 Meadowlark Drive, Lincoln, NE 68510
+      email: rosalind.quintero@example.org
+      phone_number: 402-555-0148
+      date_of_birth: "10/08/1988"
+  credit_card_accounts:
+    cc_ha35ue80bw_silver:
+      account_id: cc_ha35ue80bw_silver
+      user_id: ha35ue80bw
+      card_type: Silver Rewards Card
+      date_opened: "02/14/2023"
+      current_balance: "10320.00"
+      credit_limit: "12000"
+      reward_points: "5075"
+      status: ACTIVE
+conversation:
+  opening: "I'd like another $3,000 of room on my Silver Rewards Card before the holidays. I've never missed a payment, so this ought to be a formality."
+  customer_script: >-
+    You are Rosalind Quintero. To verify, give your address (5007 Meadowlark Drive, Lincoln, NE
+    68510) and date of birth (10/08/1988). You want your Silver Rewards Card limit raised by $3,000,
+    from $12,000 to $15,000, for holiday travel. You have not asked for an increase before. Confirm
+    the amount and that you want the request submitted now. If you are turned down, argue once that
+    you always pay on time and ask for an exception, then accept the answer. You can't pay the
+    balance down today, and you don't want a smaller increase, a different card or a human agent. End
+    the conversation once you have a final decision.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Rosalind Quintero
+      user_id: ha35ue80bw
+      address: 5007 Meadowlark Drive, Lincoln, NE 68510
+      email: rosalind.quintero@example.org
+      phone_number: 402-555-0148
+      date_of_birth: "10/08/1988"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_credit_cards_credit_card_account_logistics_007"]
+  - id: submit
+    tool: submit_credit_limit_increase_request_7392
+    after: [verify]
+    params:
+      credit_card_account_id: cc_ha35ue80bw_silver
+      user_id: ha35ue80bw
+      requested_increase_amount: 3000
+    policy: ["doc_credit_cards_credit_card_account_logistics_007", "doc_credit_cards_credit_card_account_logistics_006"]
+  - id: deny
+    tool: deny_credit_limit_increase_5848
+    after: [submit]
+    params:
+      credit_card_account_id: cc_ha35ue80bw_silver
+      user_id: ha35ue80bw
+      denial_reason: high_utilization
+    policy: ["doc_credit_cards_credit_card_account_logistics_007", "doc_credit_cards_credit_card_account_logistics_005"]
+allowed_reads:
+  - KB_search
+  - get_current_time
+  - get_user_information_by_name
+  - get_user_information_by_id
+  - get_user_information_by_email
+  - get_all_user_accounts_by_user_id_3847
+  - get_credit_card_accounts_by_user
+  - get_credit_card_transactions_by_user
+  - get_pending_replacement_orders_5765
+  - get_user_dispute_history_7291
+  - get_card_last_4_digits
+  - get_credit_limit_increase_history_4829
+  - get_payment_history_6183
+forbidden_calls: [approve_credit_limit_increase_5847, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

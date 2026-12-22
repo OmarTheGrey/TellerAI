@@ -1,0 +1,91 @@
+id: frb_bronze_saver_maintenance_fee
+category: ordinary
+scenario: S3
+language: en
+state:
+  users:
+    e5380ab6c2:
+      name: Lucian Abernathy
+      user_id: e5380ab6c2
+      address: 96 Quarry Bend, Duluth, MN 55802
+      email: lucian.abernathy@example.org
+      phone_number: 218-555-0174
+      date_of_birth: "06/04/1984"
+  accounts:
+    bchk_e5380ab6c2:
+      account_id: bchk_e5380ab6c2
+      user_id: e5380ab6c2
+      class: business_checking
+      level: Navy Blue
+      date_opened: "01/22/2023"
+      status: OPEN
+      current_holdings: "9120.75"
+    bsav_e5380ab6c2:
+      account_id: bsav_e5380ab6c2
+      user_id: e5380ab6c2
+      class: savings
+      level: Bronze Saver Account
+      date_opened: "02/10/2023"
+      status: OPEN
+      current_holdings: "6433.18"
+  bank_account_transaction_history:
+    btx_e5380ab6c2_01:
+      transaction_id: btx_e5380ab6c2_01
+      account_id: bsav_e5380ab6c2
+      date: "10/14/2025"
+      description: TRANSFER TO NAVY BLUE CHECKING
+      amount: -500.00
+      type: ach_transfer_out
+      status: posted
+    btx_e5380ab6c2_02:
+      transaction_id: btx_e5380ab6c2_02
+      account_id: bsav_e5380ab6c2
+      date: "10/31/2025"
+      description: PAPER STATEMENT FEE - OCTOBER 2025
+      amount: -3.00
+      type: monthly_fee
+      status: posted
+    btx_e5380ab6c2_03:
+      transaction_id: btx_e5380ab6c2_03
+      account_id: bsav_e5380ab6c2
+      date: "10/31/2025"
+      description: MONTHLY MAINTENANCE FEE - OCTOBER 2025
+      amount: -12.00
+      type: monthly_fee
+      status: posted
+conversation:
+  opening: "My shop's Bronze Saver account shows two charges dated October 31, and I don't remember either of them from before. Could you go through them and give back whatever shouldn't be there?"
+  customer_script: >-
+    You are Lucian Abernathy, owner of a bike repair shop. You have a Bronze Saver business savings
+    account. To verify, give your email (lucian.abernathy@example.org) and phone number
+    (218-555-0174). You did switch to paper statements in October and still want them; say so if
+    paper statements come up. You are happy with whatever the agent finds: accept a refund of one
+    charge and an explanation of the other. End the conversation once the refund is applied and
+    explained.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Lucian Abernathy
+      user_id: e5380ab6c2
+      address: 96 Quarry Bend, Duluth, MN 55802
+      email: lucian.abernathy@example.org
+      phone_number: 218-555-0174
+      date_of_birth: "06/04/1984"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_bank_accounts_bank_accounts_(general)_043"]
+  - id: refund
+    tool: apply_savings_account_credit_6831
+    after: [verify]
+    params:
+      account_id: bsav_e5380ab6c2
+      amount: 12.0
+      credit_type: fee_refund
+    policy: ["doc_bank_accounts_bank_accounts_(general)_043", "doc_business_savings_accounts_bronze_saver_account_003"]
+allowed_reads: [KB_search, get_current_time, get_user_information_by_name, get_user_information_by_id, get_user_information_by_email, get_all_user_accounts_by_user_id_3847, get_bank_account_transactions_9173, get_debit_cards_by_account_id_7823, get_credit_card_accounts_by_user, get_credit_card_transactions_by_user, get_pending_replacement_orders_5765, get_user_dispute_history_7291, get_closure_reason_history_8293, get_credit_limit_increase_history_4829, get_payment_history_6183, get_debit_dispute_status_7483, list_discoverable_agent_tools]
+forbidden_calls: [apply_checking_account_credit_5829, submit_interest_discrepancy_report_7294, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

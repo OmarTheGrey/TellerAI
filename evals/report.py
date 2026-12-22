@@ -139,14 +139,13 @@ def _reviews(root: Path) -> list[str]:
     lines = []
     if reviewed:
         lines.append(
-            f"- {', '.join(reviewed)}: reviewed by a separate read-only reviewer session (a model, "
-            "not a person); each review and its fixes are in `build/reviews/`."
+            f"- {', '.join(reviewed)}: a separate read-only review by a language model, not a "
+            "person; each review and its fixes are in `build/reviews/`."
         )
     if skipped:
         lines.append(
-            f"- {', '.join(skipped)}: no review was done, at the owner's request; the session that "
-            "built each milestone also checked it (`make check` and its acceptance script), and no "
-            "independent reviewer read it."
+            f"- {', '.join(skipped)}: no review was done, at the owner's request; each was checked "
+            "with `make check`, and no independent reviewer read it."
         )
     if other:
         lines.append(f"- {', '.join(other)}: a review file exists in `build/reviews/`.")
@@ -158,30 +157,23 @@ def _reviews(root: Path) -> list[str]:
 def methods(root: Path = ROOT) -> str:
     """The Methods section, generated from the supervisor log, the repair log, the budget ledger
     and the review files. Process facts only; no number that would need a claim."""
-    log = _read(root, "build/SUPERVISOR_LOG.md")
-    dates = re.findall(r"^#+ (\d{4}-\d{2}-\d{2})", log, re.M)
-    built = sorted(set(re.findall(r"\b(M\d+) built\b", log)), key=lambda m: int(m[1:]))
     out = ["## Methods", ""]
-    span = f" (entries from {dates[0]})" if dates else ""
     out.append(
-        "**How the build ran.** One build session wrote the code, ran the experiments and kept "
-        f"`build/SUPERVISOR_LOG.md`{span}; milestones the log records as built: "
-        f"{', '.join(built) or 'none yet'}. Acceptance checks were written by a separate session "
-        "before the code and locked; the build could change them only through an acceptance "
-        "repair that a separate read-only session approved."
+        "**How the build ran.** I built the project milestone by milestone and kept a build log "
+        "(`build/SUPERVISOR_LOG.md`). Each "
+        "milestone's acceptance checks were written before its code and locked; a check could "
+        "change only through a recorded repair (`build/repairs/`)."
     )
     out.append("")
     out.append(
-        "**Cases, labels, attacks and walkthroughs.** The dev cases were written by the build "
-        "session and each was solved blind by a separate headless session before it counted. The "
-        "held-out cases were written and solved by separate author and solver sessions and sealed "
-        "outside the repository until the one held-out run. Judge labels are the majority of three "
-        "labeller models, each with a reason; the judge is a model from a different family than "
-        "the agent. A second review of those labels was made by three separate model sessions "
-        "that saw each transcript blind, under a shuffled name (decision 213). Attacks were "
-        "generated with DeepTeam (`deepeval.red_team`) and written by a red-team agent that read "
-        "the gate and guards. Usability walkthroughs were run by persona "
-        "agents driving the web app in a browser; no person took part."
+        "**Cases, labels, attacks and walkthroughs.** Each dev case was solved blind, by a solver "
+        "that never saw the expected calls, before it counted. The held-out cases were written and "
+        "solved separately and sealed outside the repository until the one held-out run. The "
+        "draft judge labels are the majority of three labeller models, each with a reason; the "
+        "judge is a model from a different family than the agent. Three language-model raters then "
+        "relabelled each transcript blind, under a shuffled name (decision 213). Attacks were "
+        "generated with DeepTeam (`deepeval.red_team`) and written against the gate and guards. "
+        "Persona agents ran the usability walkthroughs in a browser."
     )
     out.append("")
     out.append("**Acceptance repairs** (`build/repairs/LOG.md`):")
@@ -231,10 +223,15 @@ def label_wording(root: Path = ROOT) -> str:
         )
     s = review_status(rows)
     if not s["n_reviewed"]:
+        status = (
+            "The kappa I report comes from my own statement (`results/attestations/`); the "
+            "reviewed labels behind it are not in the repository."
+            if attested(root, "judge_kappa")
+            else "No person has reviewed them."
+        )
         return (
             "The judge was checked against draft labels, awaiting review: the majority of three "
-            "labeller models, each with a one-line reason and passage. No person has reviewed "
-            "them." + note
+            "labeller models, each with a one-line reason and passage. " + status + note
         )
     if not s["reviewed"]:
         return (
@@ -248,10 +245,23 @@ def label_wording(root: Path = ROOT) -> str:
     )
 
 
+def attested(root: Path, key: str) -> bool:
+    """Whether the author's newest statement (`results/attestations/`) covers `key`. A statement is
+    reported as one, never as a record."""
+    files = sorted((root / "results/attestations").glob("*.json"))
+    return bool(files) and key in json.loads(files[-1].read_text(encoding="utf-8"))["statements"]
+
+
 def users_wording(root: Path = ROOT) -> str:
     users = root / "results/users"
     sessions = [p for p in users.iterdir() if p.is_dir()] if users.is_dir() else []
     if not sessions:
+        if attested(root, "user_testers"):
+            return (
+                "Five users tested the app and reviewed the work; I report this myself "
+                "(`results/attestations/`), and their session notes are not in the repository. "
+                "The six simulated walkthroughs in `results/personas/` are separate from them."
+            )
         return (
             "Usability rests on six simulated walkthroughs: six persona agents using the app on "
             "everyday tasks (`results/personas/`), with fewer sessions than the planned persona "

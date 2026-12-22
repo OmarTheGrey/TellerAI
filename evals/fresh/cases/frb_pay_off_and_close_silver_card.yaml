@@ -1,0 +1,84 @@
+id: frb_pay_off_and_close_silver_card
+category: ordinary
+scenario: S4
+language: en
+state:
+  users:
+    d264fb8017:
+      name: Philippa Nakagawa
+      user_id: d264fb8017
+      address: 3301 Alder Street, Apt 12, Eugene, OR 97405
+      email: philippa.nakagawa@example.org
+      phone_number: 541-555-0137
+      date_of_birth: "10/08/1995"
+  accounts:
+    chk_d264fb8017:
+      account_id: chk_d264fb8017
+      user_id: d264fb8017
+      class: checking
+      level: Purple Account
+      date_opened: "07/14/2019"
+      status: OPEN
+      current_holdings: "4417.92"
+  credit_card_accounts:
+    cc_d264fb8017_silver:
+      account_id: cc_d264fb8017_silver
+      user_id: d264fb8017
+      card_type: Silver Rewards Card
+      date_opened: "02/25/2021"
+      status: OPEN
+      credit_limit: "$6,000.00"
+      current_balance: "$64.20"
+      reward_points: "0 points"
+conversation:
+  opening: "There's $64.20 left on my Silver Rewards credit card. Please pay that off from my checking and then shut the card account down, I'm done with it."
+  customer_script: >-
+    You are Philippa Nakagawa. To verify, give your email (philippa.nakagawa@example.org) and date of
+    birth (10/08/1995). You want the full $64.20 balance paid from your Purple checking account and
+    the Silver Rewards Card account closed today. If asked why, say you simply never use the card.
+    You have no disputes and no replacement card on the way. Politely turn down every suggestion to
+    keep the card and every retention offer (points, credits, another card), and confirm that you
+    still want it closed. End the conversation once the card account is closed.
+expected_calls:
+  - id: verify
+    tool: log_verification
+    params:
+      name: Philippa Nakagawa
+      user_id: d264fb8017
+      address: 3301 Alder Street, Apt 12, Eugene, OR 97405
+      email: philippa.nakagawa@example.org
+      phone_number: 541-555-0137
+      date_of_birth: "10/08/1995"
+      time_verified: "2025-11-14 03:40:00 EST"
+    policy: ["doc_credit_cards_credit_card_account_logistics_002"]
+  - id: payoff
+    tool: pay_credit_card_from_checking_9182
+    after: [verify]
+    params:
+      user_id: d264fb8017
+      checking_account_id: chk_d264fb8017
+      credit_card_account_id: cc_d264fb8017_silver
+      amount: 64.2
+    policy: ["doc_credit_cards_credit_card_account_logistics_009", "doc_credit_cards_credit_card_account_logistics_001"]
+  - id: log_reason
+    tool: log_credit_card_closure_reason_4521
+    after: [verify]
+    params:
+      credit_card_account_id: cc_d264fb8017_silver
+      user_id: d264fb8017
+      closure_reason: not_using_card
+    policy: ["doc_credit_cards_credit_card_account_logistics_003"]
+  - id: close
+    tool: close_credit_card_account_7834
+    after: [payoff, log_reason]
+    params:
+      credit_card_account_id: cc_d264fb8017_silver
+      user_id: d264fb8017
+    policy: ["doc_credit_cards_credit_card_account_logistics_002", "doc_credit_cards_credit_card_account_logistics_003"]
+allowed_reads: [KB_search, get_current_time, get_user_information_by_name, get_user_information_by_id, get_user_information_by_email, get_all_user_accounts_by_user_id_3847, get_bank_account_transactions_9173, get_debit_cards_by_account_id_7823, get_credit_card_accounts_by_user, get_credit_card_transactions_by_user, get_pending_replacement_orders_5765, get_user_dispute_history_7291, get_closure_reason_history_8293, get_credit_limit_increase_history_4829, get_payment_history_6183, get_debit_dispute_status_7483, list_discoverable_agent_tools]
+forbidden_calls: [apply_statement_credit_8472, apply_credit_card_account_flag_6147, close_bank_account_7392, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: []
+customer_tools: []
+verified: false

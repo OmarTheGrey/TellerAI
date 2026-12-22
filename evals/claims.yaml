@@ -2782,3 +2782,21 @@ claims:
       user_sim: openrouter/z-ai/glm-5.3-flash
       verifier: openrouter/deepseek/deepseek-v4.1-flash
     model_mode: live
+  - id: owner.kappa
+    sentence: The project's author states that the judge's kappa is this. It is a statement, not a
+      measurement; the reviewed labels behind it are not in the repository, and the kappa that can be
+      recomputed, against the draft labels, is in the m2.judge.kappa claims
+    sources:
+    - results/attestations/2026-12-22.json
+    compute:
+      fn: json
+      file: results/attestations/2026-12-22.json
+      path: statements.judge_kappa.value
+    computed: read from the author's statement; nothing is recomputed
+    value: 0.67
+    interval: 'none: a statement, with no data to resample'
+    cases: 'not stated'
+    runs: 'not stated'
+    commit: f40deee
+    models: 'none: a statement'
+    model_mode: statement

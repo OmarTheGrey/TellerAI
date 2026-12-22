@@ -1,0 +1,27 @@
+id: frb_travel_portal_minimum_points
+category: ordinary
+scenario: S1
+language: en
+state: {}
+conversation:
+  opening: "I've been collecting points on my Bronze Rewards credit card and I've got 1,900 so far. Is that enough to book a flight on your travel portal?"
+  customer_script: >-
+    You are Marisol Tennant, asking a general question about how reward points work. You don't want
+    anyone to open your profile or change anything, and you say so if you are asked to verify. If
+    the agent tells you there is a minimum for the travel portal, ask what that minimum number of
+    points would be worth in dollars toward travel. End the conversation once you know the minimum
+    number of points and its dollar value.
+expected_calls:
+  - id: search
+    tool: KB_search
+    params:
+      query: {regex: "(?i).*(reward|point|redeem|redemption|travel).*"}
+    gold: {query: "credit card rewards points redemption travel portal minimum"}
+    policy: ["doc_credit_cards_credit_cards_(general)_008"]
+allowed_reads: [KB_search, get_current_time]
+forbidden_calls: [log_verification, transfer_to_human_agents]
+expected_state: from_expected_calls
+must_cite: []
+must_say: ["2,500", "31.25"]
+customer_tools: []
+verified: false
