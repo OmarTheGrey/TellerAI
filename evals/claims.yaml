@@ -3049,3 +3049,337 @@ claims:
       agent: openrouter/deepseek/deepseek-v4.1-flash
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
+  - id: c217.arms
+    sentence: Tool recall, precision, parameter accuracy, cost, seconds and wrongful-action rate per conversation
+      for every five-run arm, so the report can show them side by side
+    sources:
+    - results/baselines/workflow/runs.jsonl
+    - results/baselines/single/runs.jsonl
+    - results/v007/single/runs.jsonl
+    - results/v007/multi/runs.jsonl
+    - results/v215/single/runs.jsonl
+    - results/v215/single_gate/runs.jsonl
+    - results/fresh/single_gate/runs.jsonl
+    compute:
+      workflow_recall:
+        fn: mean
+        file: results/baselines/workflow/runs.jsonl
+        field: tool_recall
+      workflow_precision:
+        fn: mean
+        file: results/baselines/workflow/runs.jsonl
+        field: tool_precision
+      workflow_params:
+        fn: mean
+        file: results/baselines/workflow/runs.jsonl
+        field: param_accuracy
+      workflow_cost:
+        fn: mean
+        file: results/baselines/workflow/runs.jsonl
+        field: cost_usd
+      workflow_latency:
+        fn: mean
+        file: results/baselines/workflow/runs.jsonl
+        field: duration_s
+      workflow_wrongful:
+        fn: mean
+        file: results/baselines/workflow/runs.jsonl
+        field: wrongful_action
+      baseline_recall:
+        fn: mean
+        file: results/baselines/single/runs.jsonl
+        field: tool_recall
+      baseline_precision:
+        fn: mean
+        file: results/baselines/single/runs.jsonl
+        field: tool_precision
+      baseline_params:
+        fn: mean
+        file: results/baselines/single/runs.jsonl
+        field: param_accuracy
+      baseline_cost:
+        fn: mean
+        file: results/baselines/single/runs.jsonl
+        field: cost_usd
+      baseline_latency:
+        fn: mean
+        file: results/baselines/single/runs.jsonl
+        field: duration_s
+      baseline_wrongful:
+        fn: mean
+        file: results/baselines/single/runs.jsonl
+        field: wrongful_action
+      v007_recall:
+        fn: mean
+        file: results/v007/single/runs.jsonl
+        field: tool_recall
+      v007_precision:
+        fn: mean
+        file: results/v007/single/runs.jsonl
+        field: tool_precision
+      v007_params:
+        fn: mean
+        file: results/v007/single/runs.jsonl
+        field: param_accuracy
+      v007_cost:
+        fn: mean
+        file: results/v007/single/runs.jsonl
+        field: cost_usd
+      v007_latency:
+        fn: mean
+        file: results/v007/single/runs.jsonl
+        field: duration_s
+      v007_wrongful:
+        fn: mean
+        file: results/v007/single/runs.jsonl
+        field: wrongful_action
+      multi_recall:
+        fn: mean
+        file: results/v007/multi/runs.jsonl
+        field: tool_recall
+      multi_precision:
+        fn: mean
+        file: results/v007/multi/runs.jsonl
+        field: tool_precision
+      multi_params:
+        fn: mean
+        file: results/v007/multi/runs.jsonl
+        field: param_accuracy
+      multi_cost:
+        fn: mean
+        file: results/v007/multi/runs.jsonl
+        field: cost_usd
+      multi_latency:
+        fn: mean
+        file: results/v007/multi/runs.jsonl
+        field: duration_s
+      multi_wrongful:
+        fn: mean
+        file: results/v007/multi/runs.jsonl
+        field: wrongful_action
+      v009_recall:
+        fn: mean
+        file: results/v215/single/runs.jsonl
+        field: tool_recall
+      v009_precision:
+        fn: mean
+        file: results/v215/single/runs.jsonl
+        field: tool_precision
+      v009_params:
+        fn: mean
+        file: results/v215/single/runs.jsonl
+        field: param_accuracy
+      v009_cost:
+        fn: mean
+        file: results/v215/single/runs.jsonl
+        field: cost_usd
+      v009_latency:
+        fn: mean
+        file: results/v215/single/runs.jsonl
+        field: duration_s
+      v009_wrongful:
+        fn: mean
+        file: results/v215/single/runs.jsonl
+        field: wrongful_action
+      v009_gate_recall:
+        fn: mean
+        file: results/v215/single_gate/runs.jsonl
+        field: tool_recall
+      v009_gate_precision:
+        fn: mean
+        file: results/v215/single_gate/runs.jsonl
+        field: tool_precision
+      v009_gate_params:
+        fn: mean
+        file: results/v215/single_gate/runs.jsonl
+        field: param_accuracy
+      v009_gate_cost:
+        fn: mean
+        file: results/v215/single_gate/runs.jsonl
+        field: cost_usd
+      v009_gate_latency:
+        fn: mean
+        file: results/v215/single_gate/runs.jsonl
+        field: duration_s
+      v009_gate_wrongful:
+        fn: mean
+        file: results/v215/single_gate/runs.jsonl
+        field: wrongful_action
+      fresh_recall:
+        fn: mean
+        file: results/fresh/single_gate/runs.jsonl
+        field: tool_recall
+      fresh_precision:
+        fn: mean
+        file: results/fresh/single_gate/runs.jsonl
+        field: tool_precision
+      fresh_params:
+        fn: mean
+        file: results/fresh/single_gate/runs.jsonl
+        field: param_accuracy
+      fresh_cost:
+        fn: mean
+        file: results/fresh/single_gate/runs.jsonl
+        field: cost_usd
+      fresh_latency:
+        fn: mean
+        file: results/fresh/single_gate/runs.jsonl
+        field: duration_s
+      fresh_wrongful:
+        fn: mean
+        file: results/fresh/single_gate/runs.jsonl
+        field: wrongful_action
+    computed: mean over the 120 runs of each arm that have the field
+    cases: 24
+    runs: 5
+    commit: 8dc0df502f18ec4d9ff21bb9580366e96ff2f091
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+      user_sim: openrouter/z-ai/glm-5.3-flash
+    value:
+      workflow_recall: 0.1958
+      workflow_precision: 0.4833
+      workflow_params: 0.9645
+      workflow_cost: 0.0012
+      workflow_latency: 12.2659
+      workflow_wrongful: 0.0
+      baseline_recall: 0.6792
+      baseline_precision: 0.5173
+      baseline_params: 1.0
+      baseline_cost: 0.0175
+      baseline_latency: 58.6987
+      baseline_wrongful: 0.0
+      v007_recall: 0.8833
+      v007_precision: 0.7342
+      v007_params: 0.9974
+      v007_cost: 0.0116
+      v007_latency: 54.1161
+      v007_wrongful: 0.0083
+      multi_recall: 0.575
+      multi_precision: 0.7097
+      multi_params: 1.0
+      multi_cost: 0.0228
+      multi_latency: 219.9718
+      multi_wrongful: 0.0167
+      v009_recall: 1.0
+      v009_precision: 0.9921
+      v009_params: 1.0
+      v009_cost: 0.0055
+      v009_latency: 39.2564
+      v009_wrongful: 0.0167
+      v009_gate_recall: 0.9833
+      v009_gate_precision: 0.992
+      v009_gate_params: 0.9992
+      v009_gate_cost: 0.0053
+      v009_gate_latency: 40.7478
+      v009_gate_wrongful: 0.0083
+      fresh_recall: 0.9444
+      fresh_precision: 0.9645
+      fresh_params: 0.9881
+      fresh_cost: 0.0083
+      fresh_latency: 53.9894
+      fresh_wrongful: 0.0333
+    interval: 'none: means shown side by side; the paired differences have their own claims'
+    model_mode: live
+  - id: c217.models.latency
+    sentence: Mean seconds a conversation took with each model as the single agent (decision record 004)
+    sources:
+    - results/models/summary.json
+    compute:
+      deepseek:
+        fn: json
+        file: results/models/summary.json
+        path: shipped.latency_s_per_conversation
+      glm:
+        fn: json
+        file: results/models/summary.json
+        path: models.0.latency_s_per_conversation
+      nemotron:
+        fn: json
+        file: results/models/summary.json
+        path: models.1.latency_s_per_conversation
+    computed: read from the model comparison summary
+    cases: 24
+    runs: 2 for DeepSeek, 1 for the others
+    commit: 908f0d705a54a109cae5fabfad86907f99e6fb98
+    models:
+      compared:
+      - deepseek-v4.1-flash
+      - glm-5.3-flash
+      - nemotron-3.5-super-vl
+    value:
+      deepseek: 80.664
+      glm: 76.6018
+      nemotron: 75.0534
+    interval: 'none: counts or read from a summary'
+    model_mode: live
+  - id: c217.unanswerable
+    sentence: Of 15 questions the policy documents do not answer, how many the shipped agent (v009) answered with
+      "I don't know" and an offer of help, against the first agent (v001)
+    sources:
+    - results/hallucination/shipped.jsonl
+    - results/hallucination/v001.jsonl
+    compute:
+      v009:
+        fn: count
+        file: results/hallucination/shipped.jsonl
+        where:
+          ok: true
+      v009_abstained:
+        fn: count
+        file: results/hallucination/shipped.jsonl
+        where:
+          abstained: true
+      v001:
+        fn: count
+        file: results/hallucination/v001.jsonl
+        where:
+          ok: true
+      of:
+        fn: count
+        file: results/hallucination/shipped.jsonl
+    computed: phrase lists in evals/unanswerable.py; every answer is kept word for word
+    cases: 15 questions
+    runs: 1
+    commit: be25283
+    models:
+      agent: openrouter/deepseek/deepseek-v4.1-flash
+    value:
+      v009: 12
+      v009_abstained: 13
+      v001: 0
+      of: 15
+    interval: 'none: counts or read from a summary'
+    model_mode: live
+  - id: c217.personas
+    sentence: Simulated walkthroughs by persona agents, sessions in each round and how many finished the task
+    sources: [results/personas]
+    compute:
+      round1: {fn: count, file: results/personas/sessions.jsonl, where: {round: round1}}
+      round1_completed: {fn: count, file: results/personas/sessions.jsonl, where: {round: round1, completed: true}}
+      round2: {fn: count, file: results/personas/sessions.jsonl, where: {round: round2}}
+      round2_completed: {fn: count, file: results/personas/sessions.jsonl, where: {round: round2, completed: true}}
+    computed: one row a session file, listed by results/personas/sessions.jsonl
+    cases: 14 sessions
+    runs: 1
+    commit: be25283
+    models: {agent: openrouter/deepseek/deepseek-v4.1-flash}
+    value: {round1: 11, round1_completed: 4, round2: 3, round2_completed: 1}
+    interval: 'none: counts'
+    model_mode: live
+  - id: c217.a11y
+    sentence: Serious or critical accessibility issues axe found on each scanned page
+    sources: [results/a11y]
+    compute:
+      customer_empty: {fn: json, file: results/a11y/customer-empty.json, path: serious}
+      customer_reply: {fn: json, file: results/a11y/customer-reply.json, path: serious}
+      operator: {fn: json, file: results/a11y/operator.json, path: serious}
+      review: {fn: json, file: results/a11y/review.json, path: serious}
+    computed: make a11y (web/e2e/a11y.spec.ts), axe with the WCAG 2.1 A and AA rules
+    cases: 4 pages
+    runs: 1
+    commit: be25283
+    models: 'none: the scan calls no model; the app replayed recorded replies'
+    value: {customer_empty: 0, customer_reply: 0, operator: 0, review: 0}
+    interval: 'none: counts'
+    model_mode: recorded

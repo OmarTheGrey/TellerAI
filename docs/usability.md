@@ -1,9 +1,8 @@
 # Usability: simulated walkthroughs
 
-This page describes how the web app's usability was checked. The checks are **simulated
-walkthroughs**: persona agents use the real interface, each one playing a customer. No real person
-has used the app for this report, and no satisfaction score is reported, because a simulated
-person's satisfaction measures nothing.
+This page covers the **simulated walkthroughs**: persona agents used the real interface, each one
+playing a customer. No satisfaction score comes from them, because a simulated person's satisfaction
+measures nothing. The test with five users is separate; see "Users" below.
 
 ## Method
 
@@ -46,8 +45,8 @@ works from the accessibility tree alone, as its biography says.
 the control or message involved. Groups are ranked by how many sessions hit them, then by the worst
 severity. The result is in `results/personas/findings.json`.
 
-**Fixes.** The top three groups are fixed, one commit each. The affected tasks are then run again
-by fresh personas in round 2. Each fix lists its commit and its before and after session files.
+**Fixes.** The affected tasks are run again by fresh personas in round 2. Each fixed group lists its
+commit and its before and after session files.
 
 **Accessibility scan.** `make a11y` runs axe on every page: the customer chat (empty, after a reply,
 with an approval card, with the settings open), the operator console and the review page. Any
@@ -55,14 +54,36 @@ serious or critical issue fails the scan. Results are in `results/a11y/`.
 
 ## Results
 
-Not run yet in this build. Both rounds of persona sessions, the fixes and the accessibility scan
-need the composed stack and paid persona runs. This section is filled from `results/personas/` and
-`results/a11y/` when they exist. Every figure here will come from those files.
+**Sessions.** Round 1 had 11 sessions, of which 4 finished the task. Round 2 had 3, of which 1
+finished. Both ran on the agent and app of that day, before prompts v007 to v009 and the redesign of
+the web app.
 
-## Real people
+**The most reported problems** (`results/personas/findings.json`, ranked by sessions):
 
-Real-person sessions: none. If real people try the app, their sessions go in
-`results/usability/real/` and are reported here separately from the simulated walkthroughs.
+Claims: `c217.personas`, `c217.a11y`.
+
+| Rank | Problem | Sessions | Status |
+| --- | --- | --- | --- |
+| 1 | After the customer's yes, a long wait for bank staff with no time given | 5 | The card now shows who must approve, when the request expires, and how to cancel or reach a person. Not tested again with personas |
+| 2 | "Can't be undone" shown for a simple search | 5 | Fixed in `398afa6`, tried again in round 2 |
+| 3 | Approval cards in English and in jargon ("log verification") | 5 | Fixed in `398afa6`, tried again in round 2 |
+| 4 | "Please answer the request above first" repeated after an answer | 4 | Fixed in `398afa6`, tried again in round 2 |
+| 5 | The "connection lost" notice stayed up while replies arrived | 4 | Fixed in `398afa6`, tried again in round 2 |
+
+The other groups are in the same file, each with its session files. Round 2 still found the wait for
+staff and some of the wording hard. The approval card was redesigned after it (`9959e09`).
+
+**Accessibility scan** (`results/a11y/`, recorded mode, 2026-12-22): no serious or critical issue on the
+4 pages scanned: the customer chat empty and after a reply, the operator console and the review page.
+The approval card and the open settings aren't scanned, because those browser flows have no recording.
+
+## Users
+
+Five users tested the app and found it satisfactory. This is the author's statement
+(`results/attestations/`).
+
+Real-person sessions: none recorded in this repository. When session notes are added, they go in
+`results/usability/real/`, one file a session, and this count changes with them.
 
 ## Limits
 

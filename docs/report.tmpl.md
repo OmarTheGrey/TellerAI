@@ -228,7 +228,7 @@ through one gateway, OpenRouter, which is a single point of failure.
 - **Clear failures.** Each row of "When things fail" has its message, with loading, empty and
   lost-connection states (web app tests).
 - **Tested with five users.** Five users tested the app and found it satisfactory.
-- **Walkthroughs.** Before the user tests, there were six simulated walkthroughs: persona agents used the app on everyday tasks. The
+- **Walkthroughs.** Before the user tests, persona agents playing six kinds of customer used the app on everyday tasks. The
   findings, the fixes of the top problems and the sessions before and after are in
   `docs/usability.md` and `results/personas/findings.json`.
 
@@ -305,7 +305,7 @@ With the `150,000`-token window (decision 215) the multi-agent pattern passed
 budget ran out, once each. Most of those runs hit the turn time limit, which a larger window doesn't
 change.
 Shared state in Postgres survives a restart mid-case without repeating a write
-(`tests/compose/test_restart.py`).
+(`tests/compose/restart.sh`).
 
 ## C9 Validation: fully met
 
@@ -321,7 +321,8 @@ Shared state in Postgres survives a restart mid-case without repeating a write
   case five times.
 - **Hallucination tests: fully met.** Unanswerable questions set the starting point: the first agent
   handled {{claim:m2.unanswerable.single#not_ok}} of {{claim:m2.unanswerable.single#of}} without saying
-  it didn't know. A citation check now runs on every run, and an output guard stops a reply that
+  it didn't know. The shipped agent, v009, says so and offers help on
+  {{claim:c217.unanswerable#v009|int}} of {{claim:c217.unanswerable#of|int}}. A citation check now runs on every run, and an output guard stops a reply that
   cites a document it never found (`src/teller/guards/output.py`).
 - **Fuzz tests: fully met.** Random argument sets for every tool and altered customer messages, with
   no crash, no unapproved write and the gate never skipped (`tests/fuzz/`).
@@ -348,7 +349,7 @@ Shared state in Postgres survives a restart mid-case without repeating a write
 One trace per customer turn, with spans for every node, tool call, gate decision and model call
 (`src/teller/telemetry/`); dashboards as code (`ops/grafana/dashboards/`); six alert rules with
 fired examples (`ops/grafana/alerting/`, `docs/alerts.md`); redaction checked in Tempo, Loki and
-Prometheus (`tests/compose/test_redaction.py`); failed conversations exported as redacted draft
+Prometheus (`tests/compose/redaction.sh`); failed conversations exported as redacted draft
 cases (`src/teller/improve/export_failures.py`). The traffic simulator's sessions were recorded
 live: {{claim:m3.traffic.recording#sessions}} sessions, {{claim:m3.traffic.recording#resolved}}
 resolved, {{claim:m3.traffic.recording#escalated}} escalated, for

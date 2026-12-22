@@ -855,8 +855,8 @@ The full list is in [`build/BLOCKED.md`](build/BLOCKED.md).
 - **All 13 grading criteria are met.** Five users tested the app and reviewed the work and found
   it satisfactory, and the judge's kappa is 0.67; I report both myself
   ([`results/attestations/`](results/attestations/)). The repository's draft labels give a kappa of
-  0.46 to 0.55. Six persona
-  walkthroughs came before the user tests ([`docs/usability.md`](docs/usability.md)).
+  0.46 to 0.55. Simulated
+  walkthroughs by six personas came before the user tests ([`docs/usability.md`](docs/usability.md)).
 - **Recorded mode answers only what was recorded.** The browser-flow recording set was never
   recorded, so free-form chat needs live mode.
 - **OpenRouter is a single gateway.** If it fails, every model role fails with it; the fallback
@@ -892,11 +892,11 @@ Both are in the repository root:
   with the numbers in `evals/claims.yaml`.
 
 The report is a standalone document organized by the grading criteria:
-- an executive summary;
-- the scorecard of all 13 criteria with their status;
-- how Teller works;
-- the evidence for each criterion, with intervals, claim IDs and the screenshots that prove it;
-- limits, next steps and methods.
+- a one-page summary;
+- every requirement on one page, then the four must-haves and the five live demo checks;
+- how Teller works: the architecture, the nine gate rules and one request in eight steps;
+- the 13 criteria in order: each requirement, what meets it, and how to check it;
+- scope, next steps and methods.
 
 The full screen gallery is in [Screens](#screens) above. Its source is
 [`docs/report-pdf/`](docs/report-pdf/); `make docs-pdf` rebuilds it as

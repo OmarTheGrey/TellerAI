@@ -231,7 +231,7 @@ a11y: dev-image ; SPEC=a11y bash scripts/check_e2e.sh
 capture: dev-image ; GREP="$(GREP)" LIVE="$(LIVE)" bash scripts/capture.sh
 # The project report as a PDF (docs/report-pdf/ -> docs/teller-project-report.pdf), from docs/media/.
 .PHONY: docs-pdf
-docs-pdf: dev-image ; $(DEV) uv run python scripts/report_pdf.py && $(DEV) sh -c 'cd web && node scripts/report-pdf.mjs'
+docs-pdf: dev-image ; $(DEV) uv run python -m scripts.report_pdf && $(DEV) sh -c 'cd web && node scripts/report-pdf.mjs'
 # The slide deck (docs/deck/ -> teller-deck.pdf); its numbers come from evals/claims.yaml.
 .PHONY: deck
 deck: dev-image ; $(DEV) uv run python -m scripts.deck && $(DEV) sh -c 'cd web && node scripts/deck-pdf.mjs'

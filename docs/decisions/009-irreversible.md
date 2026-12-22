@@ -25,8 +25,9 @@ doesn't name.
   tool needs an operator under every autonomy setting.
 - The dev rerun with the gate on (WP 6.7, row `gate_rerun_m6`) measures what the choice costs in
   pass rate and over-blocking: `results/gate/dev/comparison.json`, written by `make overblock`.
-  **Not run yet.** It is a paid run left for the orchestrator after the merge; until it exists,
-  this record makes no claim about the choice's cost.
+  With the first agent the gate gave 0.583 against 0.625 without it, two runs a case, and
+  wrongly blocked 4% of runs. The shipped agent was measured the same way later (v009, 24 cases, five runs each): 0.967 with
+  the gate against 0.983 without, a difference of −0.017 [−0.050, 0.017] (claim `c215.gate.diff`).
 
 **Decision.** Option 2 (decision 160 gives the reasoning per tool). Option 1 would let a PIN reset,
 a fraud-alert removal or an account flag run without anyone looking; option 3 would let a document

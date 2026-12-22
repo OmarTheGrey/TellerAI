@@ -126,6 +126,38 @@ figcaption b { font-family: var(--mono); font-weight: 500; color: var(--blue); m
 .diagram { border: 1px solid var(--line); background: #fafafa; padding: 4mm; }
 .diagram svg { width: 100%; height: auto; display: block; }
 
+/* ---- one criterion: requirement left, what meets it right, how to check it last ---- */
+.head { display: flex; align-items: center; gap: 3mm; background: var(--ink); color: #fff; padding: 2.6mm 4mm; margin: 9mm 0 0; break-after: avoid; break-inside: avoid; }
+.head > b { font-family: var(--mono); font-weight: 500; font-size: 12pt; color: #78a9ff; }
+.head > span:nth-child(2) { font-size: 13.5pt; font-weight: 500; }
+.head i { font-style: normal; font-family: var(--mono); font-size: 8pt; color: #c6c6c6; margin-left: auto; }
+.r { break-inside: avoid; display: grid; grid-template-columns: 36mm 1fr; gap: 5mm; padding: 3.2mm 0 1.6mm; border-bottom: 1px solid var(--line); }
+.q { font-size: 9.2pt; font-weight: 600; line-height: 1.35; break-after: avoid; }
+.q::before { content: "✓"; color: #198038; font-weight: 700; margin-right: 1.4mm; }
+.a > *:first-child { margin-top: 0; }
+.a p { font-size: 9.1pt; line-height: 1.46; margin-bottom: 2mm; }
+.a ul { margin-bottom: 1.5mm; } .a li { font-size: 9.1pt; }
+.a table { margin: .5mm 0 2.2mm; font-size: 8.3pt; }
+.a th { padding: 1.3mm 2mm; } .a td { padding: 1.15mm 2mm; }
+.a .two { gap: 4mm; } .a figure { margin: 1.5mm 0 2.5mm; }
+.a .note { font-size: 8pt; color: var(--muted); }
+tr.win td { background: var(--blue-10); font-weight: 500; }
+pre { font-family: var(--mono); font-size: 7.5pt; line-height: 1.5; background: #161616; color: #e0e0e0; padding: 2.4mm 3.4mm; margin: .5mm 0 2.4mm; white-space: pre-wrap; break-inside: avoid; }
+.check { background: var(--field); padding: 2.2mm 4mm; font-size: 8.2pt; line-height: 1.75; break-inside: avoid; break-before: avoid; }
+.check b { margin-right: 2.5mm; }
+.check code { background: #fff; border: 1px solid var(--line); padding: .3mm 1.4mm; margin-right: 1mm; font-size: 7.4pt; white-space: nowrap; }
+table.map { font-size: 8pt; } table.map td { padding: 1.45mm 1.8mm; line-height: 1.36; }
+.bars { display: grid; gap: 1.4mm; margin: 1mm 0 2mm; }
+.bars > div { display: grid; grid-template-columns: 56mm 1fr 12mm; gap: 3mm; align-items: center; font-size: 8.6pt; }
+.bars u { text-decoration: none; display: block; height: 4.4mm; background: #a6c8ff; }
+.bars > div:last-child u { background: var(--blue); }
+.bars em { font-style: normal; font-weight: 600; }
+
+/* One part of a screenshot, at a size that can be read. */
+.crop { position: relative; overflow: hidden; border: 1px solid var(--line-2); background: var(--field); margin: 0 auto; }
+.crop img { position: absolute; max-width: none !important; max-height: none !important; border: 0; }
+.two.wide { grid-template-columns: 1.55fr 1fr; }
+
 /* ---- contents ---- */
 .toc { columns: 2; column-gap: 10mm; font-size: 9.4pt; }
 .toc ol { list-style: none; padding: 0; margin: 0; }

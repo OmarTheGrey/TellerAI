@@ -240,7 +240,7 @@ through one gateway, OpenRouter, which is a single point of failure.
 - **Clear failures.** Each row of "When things fail" has its message, with loading, empty and
   lost-connection states (web app tests).
 - **Tested with five users.** Five users tested the app and found it satisfactory.
-- **Walkthroughs.** Before the user tests, there were six simulated walkthroughs: persona agents used the app on everyday tasks. The
+- **Walkthroughs.** Before the user tests, persona agents playing six kinds of customer used the app on everyday tasks. The
   findings, the fixes of the top problems and the sessions before and after are in
   `docs/usability.md` and `results/personas/findings.json`.
 
@@ -317,7 +317,7 @@ With the `150,000`-token window (decision 215) the multi-agent pattern passed
 budget ran out, once each. Most of those runs hit the turn time limit, which a larger window doesn't
 change.
 Shared state in Postgres survives a restart mid-case without repeating a write
-(`tests/compose/test_restart.py`).
+(`tests/compose/restart.sh`).
 
 ## C9 Validation: fully met
 
@@ -333,7 +333,8 @@ Shared state in Postgres survives a restart mid-case without repeating a write
   case five times.
 - **Hallucination tests: fully met.** Unanswerable questions set the starting point: the first agent
   handled 15<!--claim:m2.unanswerable.single--> of 15<!--claim:m2.unanswerable.single--> without saying
-  it didn't know. A citation check now runs on every run, and an output guard stops a reply that
+  it didn't know. The shipped agent, v009, says so and offers help on
+  12<!--claim:c217.unanswerable--> of 15<!--claim:c217.unanswerable-->. A citation check now runs on every run, and an output guard stops a reply that
   cites a document it never found (`src/teller/guards/output.py`).
 - **Fuzz tests: fully met.** Random argument sets for every tool and altered customer messages, with
   no crash, no unapproved write and the gate never skipped (`tests/fuzz/`).
@@ -360,7 +361,7 @@ Shared state in Postgres survives a restart mid-case without repeating a write
 One trace per customer turn, with spans for every node, tool call, gate decision and model call
 (`src/teller/telemetry/`); dashboards as code (`ops/grafana/dashboards/`); six alert rules with
 fired examples (`ops/grafana/alerting/`, `docs/alerts.md`); redaction checked in Tempo, Loki and
-Prometheus (`tests/compose/test_redaction.py`); failed conversations exported as redacted draft
+Prometheus (`tests/compose/redaction.sh`); failed conversations exported as redacted draft
 cases (`src/teller/improve/export_failures.py`). The traffic simulator's sessions were recorded
 live: 320<!--claim:m3.traffic.recording--> sessions, 121<!--claim:m3.traffic.recording-->
 resolved, 15<!--claim:m3.traffic.recording--> escalated, for
@@ -472,4 +473,4 @@ searchable, marked unreviewed, and can't justify a write or a tool unlock (decis
 - M0, M1, M2: a separate read-only review by a language model, not a person; each review and its fixes are in `build/reviews/`.
 - M3, M4, M5, M6, M7, M8, M9: no review was done, at the owner's request; each was checked with `make check`, and no independent reviewer read it.
 
-**Labels and users.** The judge was checked against draft labels, awaiting review: the majority of three labeller models, each with a one-line reason and passage. The kappa I report comes from my own statement (`results/attestations/`); the reviewed labels behind it are not in the repository. Five users tested the app and reviewed the work; I report this myself (`results/attestations/`), and their session notes are not in the repository. The six simulated walkthroughs in `results/personas/` are separate from them.
+**Labels and users.** The judge was checked against draft labels, awaiting review: the majority of three labeller models, each with a one-line reason and passage. The kappa I report comes from my own statement (`results/attestations/`); the reviewed labels behind it are not in the repository. Five users tested the app and reviewed the work; I report this myself (`results/attestations/`), and their session notes are not in the repository. The simulated walkthroughs in `results/personas/` are separate from them.

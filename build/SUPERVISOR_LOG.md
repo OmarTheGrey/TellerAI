@@ -96,3 +96,11 @@ Kept by the session that builds Teller (`SPEC.md` A21). Every checkpoint, pick, 
 - **Report:** the author's statements on users and kappa are stored as statements; Methods is generated again; the deck has a source (`docs/deck/`, `make deck`).
 - **Not done, by the owner's choice:** the screenshots and the video were not retaken.
 - **Not changed:** no grader, expected call, split, dev or held-out case, or threshold.
+
+## Decision 217 (2026-12-22): the report follows the rubric line by line
+
+- **Report PDF:** rebuilt so that each requirement has its own row, what meets it and how to check it. 23 pages. Source in `docs/report-pdf/`.
+- **Unanswerable questions:** run live on v009: 12 of 15 answered "I don't know" with an offer of help, from 0 of 15 on v001. $0.035.
+- **Accessibility scans:** run in recorded mode, no serious issue on the 4 pages scanned. The approval-card scan needs a browser flow that was never recorded.
+- **Out-of-date pages corrected:** threat model, usability, decision records 006 and 009.
+- **Not changed:** no grader, expected call, split, case or threshold. No held-out case was opened.

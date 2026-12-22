@@ -260,10 +260,10 @@ def users_wording(root: Path = ROOT) -> str:
             return (
                 "Five users tested the app and reviewed the work; I report this myself "
                 "(`results/attestations/`), and their session notes are not in the repository. "
-                "The six simulated walkthroughs in `results/personas/` are separate from them."
+                "The simulated walkthroughs in `results/personas/` are separate from them."
             )
         return (
-            "Usability rests on six simulated walkthroughs: six persona agents using the app on "
+            "Usability rests on simulated walkthroughs: six persona agents using the app on "
             "everyday tasks (`results/personas/`), with fewer sessions than the planned persona "
             "and task grid; no real users took part and no satisfaction score is given."
         )

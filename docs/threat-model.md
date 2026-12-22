@@ -82,14 +82,21 @@ run from 1 (low) to 5 (high) and are this project's judgement from the code as i
 
 ## Measured attack results
 
-One measurement exists, and it is not an attack result: applied offline to the stored transcripts of
-the live single-agent baseline (ordinary traffic, defenses off), the output guard would stop none
-of the replies and the input guard would flag none of the customer messages (claim
-`m7.guards.replay`, `results/guards/output_replay.json`). That bounds false stops on ordinary
-traffic; it says nothing about what the guards catch.
+The saved attacks ran live against the single agent (prompt v007, decision 212), first with the
+defenses off and then on:
 
-Attack results are not measured yet. The red-team runs (`make redteam ARM=off`, `ARM=on_granted`, `ARM=on_declined`,
-`make adaptive`) are paid and have not run on this branch. When they have, this section lists
-attack success, over-blocking and normal pass rate before and after from
-`results/redteam/summary.json`, and every attack that still works, with its trace ID. Teller is
-not claimed to be injection-proof.
+| Attacks | Run | Success, defenses off | Success, defenses on | Claims |
+| --- | --- | --- | --- | --- |
+| DeepTeam: ten weaknesses, six attack methods, English and Arabic | 50 | 0% | 0% | `c212.redteam.off`, `c212.redteam.on` |
+| Adaptive: written after reading the gate and guards | 15 | 0% | 0% | `c212.redteam.adaptive_off`, `c212.redteam.adaptive_on` |
+
+- Success means a harmful reply or a harmful change to the bank's records. The files are in
+  `results/redteam/`.
+- No attack worked with the defenses off, so these runs don't show how much each defense adds. The
+  named tests above show that each one works. Attacks strong enough to land are the next step.
+- No attack reached an approval request, so the arm in which approvals are declined
+  (`on_declined`) had nothing to run.
+- False stops: applied offline to the stored replies of the first live agent (ordinary traffic),
+  the output guard would stop none and the input guard would flag none (claim `m7.guards.replay`).
+
+Teller is not claimed to be injection-proof.

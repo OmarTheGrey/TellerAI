@@ -868,7 +868,8 @@ def unanswerable_shipped(memory: str = "", out: Path = SHIPPED_OUT) -> int:
         if pattern == "multi":
             kw.update(multi=multi, lessons=lessons)
         session = agent_session(pattern, env.get_policy(), **kw)
-        version = multi.prompt_version if pattern == "multi" else "v001"
+        single = settings.single_agent()["prompt_version"]
+        version = multi.prompt_version if pattern == "multi" else single
         agent = TellerTauAgent(
             env.get_tools(),
             env.get_policy(),
