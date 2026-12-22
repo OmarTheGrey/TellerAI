@@ -468,4 +468,4 @@ def test_held_out_records_name_the_prompt_the_arm_runs(monkeypatch: Any) -> None
         vault._run_arm(arm, vault.HELDOUT_ARMS[arm], [])
     arms = ("workflow", "single", "multi")
     assert [s.prompt_version for s in seen] == [runner.PROMPT_VERSIONS[a] for a in arms]
-    assert seen[1].prompt_version == "v007"
+    assert seen[1].prompt_version == "v009"

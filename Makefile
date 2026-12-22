@@ -14,6 +14,11 @@ DEV_ENV := docker compose run --rm -T dev-env
 # Installs exactly what uv.lock pins (--frozen); without a lock file, uv sync writes one.
 setup:  ; docker compose build dev && $(DEV) uv sync $(if $(wildcard uv.lock),--frozen) && { [ ! -f scripts/install_hooks.sh ] || bash scripts/install_hooks.sh; } && { [ ! -f web/package.json ] || $(DEV) sh -c 'cd web && pnpm install --frozen-lockfile'; }
 check: dev-image ; $(DEV) bash scripts/check.sh
+# The same three parts as scripts/check.sh, one target each, so they can run at the same time.
+.PHONY: check-static check-tests check-web
+check-static: dev-image ; $(DEV) sh -c 'uv run ruff check && uv run ruff format --check && uv run mypy src mcp_server'
+check-tests: dev-image ; $(DEV) uv run pytest -q -m "not slow and not paid" -n $(or $(WORKERS),6) --dist loadfile
+check-web: dev-image ; $(DEV) sh -c 'cd web && pnpm install --frozen-lockfile --prefer-offline --reporter=silent && pnpm typecheck && pnpm test --reporter=dot'
 test: dev-image ; $(DEV) uv run pytest $(T) -q
 accept: ; bash build/accept/$(M).sh
 lock: dev-image ; $(DEV) uv lock

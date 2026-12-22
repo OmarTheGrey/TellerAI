@@ -4,6 +4,7 @@
 | 40 tool calls a customer turn | escalate                                           |
 | 80 tool calls a conversation  | escalate                                           |
 | 3 identical calls             | stop the loop, replan                              |
+| 10 searches a customer turn   | refuse more searches, with a note (prompts v009 on) |
 | 2 replans a step              | escalate (the third replan)                        |
 | 45 s a model call             | retry once, then the fallback model (teller.llm)   |
 | 120 s a customer turn         | escalate (a progress message can't be sent mid-turn |
@@ -48,12 +49,13 @@ class Limits:
     model_retries: int
     turn_s: float
     spend_per_conversation_usd: float
+    searches_per_turn: int = 10
 
     @classmethod
     def from_config(cls, path: Path = LIMITS_FILE, **overrides: Any) -> Limits:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))["orchestration"]
         data.update(overrides)
-        return cls(**{k: data[k] for k in cls.__dataclass_fields__})
+        return cls(**{k: data[k] for k in cls.__dataclass_fields__ if k in data})
 
     def check_turn_calls(self, made: int, adding: int) -> None:
         if made + adding > self.tool_calls_per_turn:

@@ -27,7 +27,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from teller.core.citations import reply_citations
-from teller.core.context import Budget, ContextOverflow, build_messages
+from teller.core.context import SEARCH_TOOLS, Budget, ContextOverflow, build_messages
 from teller.core.deps import Deps
 from teller.core.escalation import (
     BREAKER_TEXT,
@@ -265,6 +265,19 @@ def build_graph(pattern: Literal["single", "multi"], deps: Deps) -> Any:
     return _build_single(deps)[0]
 
 
+def _searches_this_turn(log: list[dict[str, Any]]) -> int:
+    """Policy searches made since the customer's last message."""
+    n = 0
+    for m in reversed(log):
+        if m.get("role") == "user":
+            break
+        n += sum(
+            (tc.get("function") or {}).get("name") in SEARCH_TOOLS
+            for tc in m.get("tool_calls") or []
+        )
+    return n
+
+
 def _build_single(deps: Deps) -> tuple[Any, dict[str, Any]]:
     """The single agent's graph and its node functions (the multi-agent graph reuses check,
     approve and act, so the gate code is the same in both patterns)."""
@@ -373,9 +386,10 @@ def _build_single(deps: Deps) -> tuple[Any, dict[str, Any]]:
         verdicts: list[GateVerdict] = []
         blocked: dict[str, str] = {}
         repeated = False
+        searches = _searches_this_turn(s["log"])
 
         def judge(c: ToolCall) -> None:
-            nonlocal repeated
+            nonlocal repeated, searches
             out.append(c)
             try:
                 validate_args(c.tool, c.args)
@@ -399,6 +413,24 @@ def _build_single(deps: Deps) -> tuple[Any, dict[str, Any]]:
                 )
                 blocked[c.id] = ToolError(ErrorCode.POLICY_BLOCKED, note, retryable=False).to_json()
                 return
+            if c.tool in SEARCH_TOOLS and "search_limit" in notices:
+                # Decision 215: rewording one search over and over is a loop too.
+                if searches >= deps.limits.searches_per_turn:
+                    repeated = True
+                    kind = "search_limit_verified" if customer else "search_limit_unverified"
+                    note = notices["search_limit"].format(
+                        limit=deps.limits.searches_per_turn, next=notices[kind].strip()
+                    )
+                    verdicts.append(
+                        GateVerdict(
+                            call_id=c.id, rule_id="search_limit", verdict="block", reason=note
+                        )
+                    )
+                    blocked[c.id] = ToolError(
+                        ErrorCode.POLICY_BLOCKED, note.strip(), retryable=False
+                    ).to_json()
+                    return
+                searches += 1
             counts[c.call_hash] = counts.get(c.call_hash, 0) + 1
             verdicts.append(deps.gate.check(c, ctx))
 
