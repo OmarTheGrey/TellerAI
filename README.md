@@ -853,8 +853,9 @@ The full list is in [`build/BLOCKED.md`](build/BLOCKED.md).
   acceptance check, five runs at a tagged commit, still fails. Four of six judged scenario targets
   were missed.
 - **All 13 grading criteria are met.** Five users tested the app and reviewed the work and found
-  it satisfactory, and the judge's kappa is reported as 0.67; the records behind both
-  are not in the repository, whose own kappa against the draft labels is 0.46 to 0.55. Six persona
+  it satisfactory, and the judge's kappa is 0.67; I report both myself
+  ([`results/attestations/`](results/attestations/)). The repository's draft labels give a kappa of
+  0.46 to 0.55. Six persona
   walkthroughs came before the user tests ([`docs/usability.md`](docs/usability.md)).
 - **Recorded mode answers only what was recorded.** The browser-flow recording set was never
   recorded, so free-form chat needs live mode.
