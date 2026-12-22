@@ -17,6 +17,21 @@ experiments ran one or two runs a case (`evals/sizing.yaml`, decision 196), so t
 wider than five runs would give, and "no significant difference" is not "equal". Each claim states
 its own cases and runs.
 
+## The four must-haves: all met
+
+Each was checked again on commit `c20ab15`, with no key and no paid call (`make musthaves`,
+`docs/decisions/214-tau2-in-repo-and-musthaves.md`). The logs and summary are in `results/musthaves/`.
+
+| Must-have | Status | Evidence |
+| --- | --- | --- |
+| One-command `docker compose up` | **Met** | A clean copy of the repo, with no `.env` and no key, starts every service healthy with one `docker compose up` (`tests/compose/up.sh`). Host ports bind to `127.0.0.1` only; local passwords are generated into a volume, never into git. |
+| Eval set in the repo | **Met** | `evals/cases/` holds {{claim:c214.musthaves#dev_cases|int}} dev and {{claim:c214.musthaves#heldout_cases|int}} held-out cases; `make validate` finds {{claim:c214.musthaves#case_problems|int}} problems. `evals/tau2-bench/` holds τ²-bench's `banking_knowledge` data at the pinned commit: {{claim:c214.musthaves#tau2_tasks|int}} tasks, split {{claim:c214.musthaves#tau_dev|int}} dev and {{claim:c214.musthaves#tau_heldout|int}} held out (decision 107), with the database, documents and policy. A test proves it is byte for byte the copy the runs read. |
+| Traffic simulator with injected faults, feeding live monitoring | **Met** | The `simulator` service starts with `docker compose up` and replays {{claim:c214.musthaves#recorded_sessions|int}} sessions, {{claim:c214.musthaves#fault_sessions|int}} of them with one of {{claim:c214.musthaves#fault_kinds|int}} injected faults (tool timeouts, server errors, malformed results, rate limits, slow model, poisoned documents, search outage, duplicate messages), through the real graph, gate and tools. Prometheus counted {{claim:c214.musthaves#prometheus_sessions|int}} conversations in Grafana; a separate replay of {{claim:c214.musthaves#replay_sessions|int}} sessions had {{claim:c214.musthaves#replay_misses|int}} recording misses. |
+| No secrets in git | **Met** | gitleaks over all {{claim:c214.musthaves#commits_scanned|int}} commits found {{claim:c214.musthaves#leaks|int}} leaks; `.env` is ignored and was never committed; every commit is scanned before it is made. |
+
+The sessions were first recorded live, once (claim `m3.traffic.recording`); the stack replays
+those recorded model replies, so the dashboards fill without a key or any spend.
+
 ## Headline: the improved agent (decision 212)
 
 The single agent was improved from its dev failures (`docs/decisions/212-grounded-single-agent.md`).

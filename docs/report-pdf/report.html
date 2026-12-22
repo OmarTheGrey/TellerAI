@@ -22,7 +22,7 @@
   <img class="shot" src="../media/09b-waiting-for-the-bank.png" alt="">
   <div class="meta">
     <div><b>Domain</b>τ-bench <code style="background:none;color:#c6c6c6;padding:0">banking_knowledge</code>, the fictional Rho-Bank</div>
-    <div><b>Result</b>0.725 pass rate on dev, 2.12× the baseline; 10 of 13 criteria met in full</div>
+    <div><b>Result</b>0.725 pass rate on dev, 2.12× the baseline; 11 of 13 criteria met in full; all four must-haves met</div>
     <div><b>Stack</b>Python 3.12 · LangGraph · MCP · Next.js · Postgres · Grafana LGTM</div>
   </div>
 </section>
@@ -68,6 +68,20 @@ Every number carries a claim ID and is recomputed by <code>make reproduce CLAIM=
 <p><span class="score met">MET</span> C1 C2 C4 C5 C6 C7 C8 C10 C11 C12 C13 &nbsp;
 <span class="score part">PARTLY</span> C3 C9. Chapter 1
 gives the scorecard; chapter 3 gives the evidence for each criterion.</p>
+
+<h4>The four must-haves: all met</h4>
+<p>Each was checked again on commit <code>c20ab15</code> with no key and no paid call
+(<code>make musthaves</code>, decision 214; logs in <code>results/musthaves/</code>).</p>
+<table>
+<thead><tr><th style="width:24%">Must-have</th><th style="width:9%">Status</th><th>Evidence</th></tr></thead>
+<tbody>
+<tr><td>One-command <code>docker compose up</code></td><td><span class="score met">MET</span></td><td>A clean copy with no <code>.env</code> and no key starts every service healthy with one command. Ports bind to 127.0.0.1; local passwords are generated into a volume, never into git.</td></tr>
+<tr><td>Eval set in the repo</td><td><span class="score met">MET</span></td><td><code>evals/cases/</code>: 24 dev and 36 held-out cases, 0 validator problems. <code>evals/tau2-bench/</code>: τ²-bench's <code>banking_knowledge</code> data at the pinned commit, 97 tasks split 31 dev and 65 held out, with its database, documents and policy; a test proves it matches the copy the runs read, byte for byte.</td></tr>
+<tr><td>Traffic simulator, 300+ sessions with injected faults, feeding live monitoring</td><td><span class="score met">MET</span></td><td><code>docker compose up</code> starts the simulator, which replays 320 sessions (80 with one of 8 injected faults: tool timeouts, server errors, malformed results, rate limits, a slow model, poisoned documents, search outage, duplicate messages) through the real graph, gate and tools. Prometheus counted all 320 in Grafana.</td></tr>
+<tr><td>No secrets in git</td><td><span class="score met">MET</span></td><td>gitleaks over all 236 commits: 0 leaks. <code>.env</code> is ignored and never committed; every commit is scanned before it is made.</td></tr>
+</tbody>
+</table>
+<p class="claims">c214.musthaves, m3.traffic.recording</p>
 
 <div class="callout warn">
   <h4>What a reader should know first</h4>
@@ -413,7 +427,7 @@ mid-case without repeating a write (<code>tests/compose/test_restart.py</code>).
 <table>
 <thead><tr><th style="width:26%">Requirement</th><th>Evidence</th><th style="width:12%">Status</th></tr></thead>
 <tbody>
-<tr><td>50+ structured cases, held-out split</td><td>60 cases (state, conversation, expected calls with parameters): 24 dev in the repository, 36 held-out sealed in a vault, splits hashed; each passed six rules including a blind solve by a separate session</td><td><span class="score met">MET</span></td></tr>
+<tr><td>50+ structured cases, held-out split</td><td>60 cases (state, conversation, expected calls with parameters), all in the repository: 24 dev, and 36 held-out kept sealed in a vault until the one held-out run (decision 213); splits hashed; each passed six rules including a blind solve by a separate session. τ²-bench's own 97 banking tasks are in <code>evals/tau2-bench/</code>, split 31 dev and 65 held out</td><td><span class="score met">MET</span></td></tr>
 <tr><td>20% edge or adversarial</td><td>32 of 60 cases (53%): conflicting or edge-case policy, must-refuse requests, injections hidden in records, social engineering and approval bypass (<code>evals/cases/DATASET_CARD.md</code>)</td><td><span class="score met">MET</span></td></tr>
 <tr><td>Tool recall, precision, parameter accuracy</td><td>v007: recall 0.883 [0.783, 0.963], precision 0.734, parameter accuracy 0.997; hand-worked metric tests</td><td><span class="score met">MET</span></td></tr>
 <tr><td>5+ runs per case</td><td>baselines, v007, v007 with the gate, multi-agent: 24 × 5 each</td><td><span class="score met">MET</span></td></tr>

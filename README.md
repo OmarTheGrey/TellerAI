@@ -592,7 +592,8 @@ and unsent messages ([`lib/useThread.ts`](web/lib/useThread.ts)). Browser tests 
 | [`prompts/`](prompts/) | released prompt versions v000–v006 and their hashes | prompts are never inlined or edited after release |
 | [`web/`](web/) | the Next.js app, browser and component tests, capture script | the product's face |
 | [`evals/`](evals/) | case format and validator, runner, metrics, judge, claims, report, vault, experiment scripts (`m5.py`, `m8.py`), retrieval experiment | evaluation |
-| [`evals/cases/`](evals/cases/) | the 24 dev cases, their solutions, index and dataset card | our own test set (held-out cases are sealed in the vault) |
+| [`evals/cases/`](evals/cases/) | the 24 dev and 36 held-out cases, the dev solutions, index and dataset card | our own test set (held-out cases were sealed in the vault until the held-out run) |
+| [`evals/tau2-bench/`](evals/tau2-bench/) | τ²-bench's `banking_knowledge` data at the pinned commit: 97 tasks, the bank database, documents and policy, with its MIT licence | the benchmark eval set, byte for byte what the runs read (decision 214) |
 | [`simulator/`](simulator/) | 320 session specs, runner, replay service, drift test, recordings | traffic for dashboards, alerts, drift and the A/B test |
 | [`redteam/`](redteam/) | DeepTeam (`deepeval.red_team`) harness, attacks, adaptive attacks, poison drill, scoring | security testing |
 | [`ops/`](ops/) | Grafana dashboards and alerts, SQL migrations, the live-api overlay | infrastructure as files |
@@ -617,6 +618,13 @@ and unsent messages ([`lib/useThread.ts`](web/lib/useThread.ts)). Browser tests 
 - **Splits**: 24 dev cases; 36 held-out cases written and solved by separate sessions and sealed
   in a vault outside the repo until the one held-out run (decision 213), which unsealed them into
   `evals/cases/heldout/` against their frozen hashes. `make heldout` refuses a second run.
+- **τ²-bench** ([`evals/tau2-bench/`](evals/tau2-bench/)): the benchmark's `banking_knowledge`
+  tasks, database, documents and policy at commit `d9222900`, split by scenario family into 31 dev
+  and 65 held-out tasks ([`evals/splits/`](evals/splits/), decision 107). A test checks the copy
+  against the pinned checkout the runs read.
+- **Must-haves** (`make musthaves`, decision 214): a clean-copy `docker compose up`, the eval
+  set, 320 simulator sessions (80 with injected faults) counted in Prometheus, and a secret scan
+  over the whole history. All four pass; logs in [`results/musthaves/`](results/musthaves/).
 - **Metrics** ([`evals/metrics.py`](evals/metrics.py)): pass rate, tool recall and precision,
   parameter accuracy, wrongful-action rate, cost, latency, escalations; each with a bootstrap
   interval over cases.
@@ -746,6 +754,7 @@ Every operation is a make target; the targets run inside the dev image.
 | Setup and checks | `setup`, `check` (lint, types, unit, contract, gate, recorded evals), `test T=…`, `check-e2e`, `a11y`, `web-test` |
 | Demo checks | `case FILE=…`, `break TOOL=… MODE=…`, `unbreak`, `kb-add FILE=…`, `escalate REASON=…`, `reproduce CLAIM=…` |
 | Running things | `traffic N=…`, `capture [LIVE=1]`, `record SET=…`, `record-check`, `drift-test`, `canary-demo` |
+| Must-haves and benchmark data | `musthaves`, `musthaves-summary`, `tau2-vendor` |
 | Experiments (paid) | `ablation`, `models`, `gate-rerun`, `learning-dev`, `rca-run`, `ab-run`, `improve`, `retrieval-eval` |
 | Knowledge | `kb-add`, `kb-review`, `kb-index`, `retrieval-probe Q=…` |
 | Report | `claims-fill`, `report`, `report-check`, `reproduce-all`, `submission-check`, `docs-pdf` |

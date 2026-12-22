@@ -848,6 +848,40 @@ claims:
       agent: openrouter/deepseek/deepseek-v4.1-flash
       user_sim: openrouter/z-ai/glm-5.3-flash
     model_mode: live
+  - id: c214.musthaves
+    sentence: All four must-haves pass on commit c20ab15. No leaks in 236 commits; a clean copy with no key starts healthy with one docker compose up; the eval set (24 dev and 36 held-out cases with 0 problems, plus 97 tau2-bench banking tasks split 31 dev and 65 held out) is in the repo; the simulator's 320 sessions (80 with one of 8 injected faults) reach Prometheus
+    value: {all_met: true, commits_scanned: 236, leaks: 0, clean_copy_healthy: true, dev_cases: 24, heldout_cases: 36, case_problems: 0, tau2_tasks: 97, tau_dev: 31, tau_heldout: 65, replay_sessions: 20, replay_misses: 0, prometheus_sessions: 320, recorded_sessions: 320, fault_sessions: 80, fault_kinds: 8}
+    interval: "none: pass or fail checks and counts, not estimates"
+    compute:
+      all_met: {fn: json, file: results/musthaves/summary.json, path: all_met}
+      commits_scanned: {fn: json, file: results/musthaves/summary.json, path: secrets.commits_scanned}
+      leaks: {fn: json, file: results/musthaves/summary.json, path: secrets.leaks}
+      clean_copy_healthy: {fn: json, file: results/musthaves/summary.json, path: compose_up.clean_copy_healthy}
+      dev_cases: {fn: json, file: results/musthaves/summary.json, path: eval_set.dev_cases}
+      heldout_cases: {fn: json, file: results/musthaves/summary.json, path: eval_set.heldout_cases}
+      case_problems: {fn: json, file: results/musthaves/summary.json, path: eval_set.problems}
+      tau2_tasks: {fn: json, file: results/musthaves/summary.json, path: eval_set.tau2_tasks}
+      tau_dev: {fn: json, file: results/musthaves/summary.json, path: eval_set.tau_dev}
+      tau_heldout: {fn: json, file: results/musthaves/summary.json, path: eval_set.tau_heldout}
+      replay_sessions: {fn: json, file: results/musthaves/summary.json, path: simulator.replay.sessions}
+      replay_misses: {fn: json, file: results/musthaves/summary.json, path: simulator.replay.misses}
+      prometheus_sessions: {fn: json, file: results/musthaves/summary.json, path: simulator.prometheus_sessions}
+      recorded_sessions: {fn: json, file: results/musthaves/summary.json, path: simulator.recorded.sessions}
+      fault_sessions: {fn: json, file: results/musthaves/summary.json, path: simulator.recorded.fault_sessions}
+      fault_kinds: {fn: json, file: results/musthaves/summary.json, path: simulator.recorded.fault_kinds}
+    commit: c20ab159cf0b66de1e2c29236814c42d22de1920
+    cases: the four must-haves; the eval set's own cases and tasks as counted
+    runs: 1
+    sources:
+    - results/musthaves/summary.json
+    - results/musthaves/secrets.log
+    - results/musthaves/checks.log
+    - results/musthaves/sessions.log
+    - results/simulator/m3/sessions.jsonl
+    - evals/tau2-bench/data/tau2/domains/banking_knowledge/tasks.json
+    computed: make musthaves-summary over the logs of make secrets-history, tests/compose/musthaves.sh and tests/compose/sessions300.sh, all run on 2026-12-22 against commit c20ab15 (decision 214); the tau2-bench count is read from the copy added in decision 214
+    models: {none: "no model call (the stack replays recorded replies of the m3.traffic.recording run)"}
+    model_mode: recorded replay in the stack; no model call
   # --- M4 retrieval: BM25 needs no model call (provisional until the query-checker agrees;
   # decision 005). The model-backed retrievers' claims come with the paid make retrieval-eval. ---
   - id: m4.retrieval.bm25

@@ -65,3 +65,16 @@ Kept by the session that builds Teller (`SPEC.md` A21). Every checkpoint, pick, 
   - `_run_arm` now records the prompt version the arm runs. The main run's records say v001, but the arms ran v007 and v003.
 - **Acceptance:** unchanged. M10 wants five runs a case at a tagged commit.
 - **Not changed:** no grader, expected call, split, case or threshold. The held-out cases were not read or tuned on; only aggregates are reported.
+
+## Decision 214 (2026-12-22): τ²-bench in the repo; the four must-haves checked again
+
+- **τ²-bench:** `evals/tau2-bench/` now holds the pinned commit's data folders unchanged (847 files, MIT licence). `make tau2-vendor` copies them; `tests/evals/test_tau2_vendored.py` checks them byte for byte against the checkout the runs read. The runtime is unchanged. The τ-bench held-out tasks are in the copy because the benchmark ships one `tasks.json`; a counts-only check found no held-out case text there.
+- **Must-haves on `c20ab15`, no key, no paid call:**
+  - gitleaks: 236 commits, no leaks.
+  - Clean-copy `docker compose up`: every service healthy.
+  - `make validate`: 24 dev and 36 held-out cases, 0 problems.
+  - Replay: 20 sessions, 0 misses.
+  - Prometheus counted 320 conversations from one `docker compose up` on a clean copy.
+- **Recorded:** `results/musthaves/`, claim `c214.musthaves`, `make musthaves`.
+- **Report:** a must-haves section in `docs/report.md` and the PDF (now 18 pages). The PDF cover said 10 of 13 criteria; it now says 11, as chapter 1 already did.
+- **Not changed:** no grader, split, case, expected call or threshold.

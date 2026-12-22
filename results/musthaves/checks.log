@@ -1,0 +1,105 @@
+== 1. clean start
+ Network teller-uptest_back Creating 
+ Network teller-uptest_back Created 
+ Network teller-uptest_front Creating 
+ Network teller-uptest_front Created 
+ Volume teller-uptest_pgdata Creating 
+ Volume teller-uptest_pgdata Created 
+ Volume teller-uptest_secrets Creating 
+ Volume teller-uptest_secrets Created 
+ Container teller-uptest-web-1 Creating 
+ Container teller-uptest-init-secrets-1 Creating 
+ Container teller-uptest-lgtm-1 Creating 
+ Container teller-uptest-init-secrets-1 Created 
+ Container teller-uptest-postgres-1 Creating 
+ Container teller-uptest-web-1 Created 
+ Container teller-uptest-lgtm-1 Created 
+ Container teller-uptest-simulator-1 Creating 
+ Container teller-uptest-postgres-1 Created 
+ Container teller-uptest-mcp-bank-1 Creating 
+ Container teller-uptest-db-migrate-1 Creating 
+ Container teller-uptest-simulator-1 Created 
+ Container teller-uptest-mcp-bank-1 Created 
+ Container teller-uptest-db-migrate-1 Created 
+ Container teller-uptest-worker-1 Creating 
+ Container teller-uptest-api-1 Creating 
+ Container teller-uptest-worker-1 Created 
+ Container teller-uptest-api-1 Created 
+ Container teller-uptest-web-1 Starting 
+ Container teller-uptest-init-secrets-1 Starting 
+ Container teller-uptest-lgtm-1 Starting 
+ Container teller-uptest-init-secrets-1 Started 
+ Container teller-uptest-init-secrets-1 Waiting 
+ Container teller-uptest-web-1 Started 
+ Container teller-uptest-lgtm-1 Started 
+ Container teller-uptest-lgtm-1 Waiting 
+ Container teller-uptest-init-secrets-1 Exited 
+ Container teller-uptest-postgres-1 Starting 
+ Container teller-uptest-postgres-1 Started 
+ Container teller-uptest-init-secrets-1 Waiting 
+ Container teller-uptest-postgres-1 Waiting 
+ Container teller-uptest-postgres-1 Waiting 
+ Container teller-uptest-init-secrets-1 Exited 
+ Container teller-uptest-postgres-1 Healthy 
+ Container teller-uptest-db-migrate-1 Starting 
+ Container teller-uptest-postgres-1 Healthy 
+ Container teller-uptest-mcp-bank-1 Starting 
+ Container teller-uptest-mcp-bank-1 Started 
+ Container teller-uptest-db-migrate-1 Started 
+ Container teller-uptest-mcp-bank-1 Waiting 
+ Container teller-uptest-init-secrets-1 Waiting 
+ Container teller-uptest-db-migrate-1 Waiting 
+ Container teller-uptest-init-secrets-1 Waiting 
+ Container teller-uptest-db-migrate-1 Waiting 
+ Container teller-uptest-init-secrets-1 Exited 
+ Container teller-uptest-init-secrets-1 Exited 
+ Container teller-uptest-db-migrate-1 Exited 
+ Container teller-uptest-db-migrate-1 Exited 
+ Container teller-uptest-worker-1 Starting 
+ Container teller-uptest-worker-1 Started 
+ Container teller-uptest-mcp-bank-1 Healthy 
+ Container teller-uptest-api-1 Starting 
+ Container teller-uptest-api-1 Started 
+ Container teller-uptest-lgtm-1 Healthy 
+ Container teller-uptest-simulator-1 Starting 
+ Container teller-uptest-simulator-1 Started 
+ Container teller-uptest-mcp-bank-1 Waiting 
+ Container teller-uptest-api-1 Waiting 
+ Container teller-uptest-simulator-1 Waiting 
+ Container teller-uptest-db-migrate-1 Waiting 
+ Container teller-uptest-postgres-1 Waiting 
+ Container teller-uptest-worker-1 Waiting 
+ Container teller-uptest-init-secrets-1 Waiting 
+ Container teller-uptest-web-1 Waiting 
+ Container teller-uptest-lgtm-1 Waiting 
+ Container teller-uptest-web-1 Healthy 
+ Container teller-uptest-postgres-1 Healthy 
+ Container teller-uptest-lgtm-1 Healthy 
+ Container teller-uptest-init-secrets-1 Exited 
+ Container teller-uptest-worker-1 Healthy 
+ Container teller-uptest-mcp-bank-1 Healthy 
+ Container teller-uptest-db-migrate-1 Exited 
+ Container teller-uptest-simulator-1 Healthy 
+ Container teller-uptest-api-1 Healthy 
+ Container teller-uptest-api-1 Restarting 
+ Container teller-uptest-api-1 Started 
+ok: stack starts healthy with no key
+== 2. eval set
+docker compose run --rm -T dev uv run python -m evals.validate 
+ Container tellerai-pg-test-1 Recreate 
+ Container tellerai-pg-test-1 Recreated 
+ Container tellerai-pg-test-1 Starting 
+ Container tellerai-pg-test-1 Started 
+ Container tellerai-pg-test-1 Waiting 
+ Container tellerai-pg-test-1 Healthy 
+ Container tellerai-dev-run-e3f1e4553e3b Creating 
+ Container tellerai-dev-run-e3f1e4553e3b Created 
+2026-12-22 06:55:26.313 +00:00 | DEBUG    | tau2.registry:<module>:297 - Voice dependencies not installed, skipping voice user registration
+validate: 36 held-out entries checked
+validate: 24 dev cases checked; 0 problems
+== 3. traffic simulator (make traffic N=20)
+Failed to export spans batch due to timeout, max retries or shutdown.
+Failed to export metrics batch due to timeout, max retries or shutdown.
+simulator: 20 sessions run (replay-20261222T065555); 0 with a recording miss; 0 missed requests
+ok: must-haves pass
+exit 0

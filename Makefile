@@ -81,6 +81,10 @@ restart-probe: dev-image ; $(DEV_BANK) uv run python scripts/restart_probe.py $(
 fmt: dev-image ; $(DEV) sh -c 'uv run ruff format && uv run ruff check --fix'
 # Compute the τ-bench split once (scripts/tau_split.py writes evals/splits/tau_*.txt; M2 freezes it).
 tau-split: dev-image ; $(DEV) uv run python scripts/tau_split.py
+# Copy τ²-bench's data folders from the image's pinned checkout into evals/tau2-bench (decision 214);
+# tests/evals/test_tau2_vendored.py proves the copy matches byte for byte.
+.PHONY: tau2-vendor
+tau2-vendor: dev-image ; $(DEV) sh -c 'set -eu; d=evals/tau2-bench; rm -rf "$$d/data"; for f in domains/banking_knowledge domains/mock benchmarks judge_catalog task_subsets multilingual/en; do mkdir -p "$$d/data/tau2/$$(dirname $$f)"; cp -r "$$TAU2_DATA_DIR/tau2/$$f" "$$d/data/tau2/$$f"; done; cp "$$TAU2_DATA_DIR/../LICENSE" "$$d/LICENSE"; find "$$d/data" -type f | wc -l'
 # One scripted conversation turn through the real runtime against the bank (tests/compose/break.sh).
 break-probe: dev-image ; $(DEV_BANK) uv run python scripts/break_probe.py "$(WORLD)" "$(SCENARIO)"
 # The M1 cost pilot: 5 dev tasks with each baseline, live. Paid: reserves the pilot row first.
@@ -254,6 +258,17 @@ alert-evidence: dev-image ; $(DEV) uv run python scripts/alert_evidence.py watch
 alert-render: dev-image ; $(DEV) uv run python scripts/alert_evidence.py render
 export-failures: dev-image ; $(DEV) uv run python -m teller.improve.export_failures $(if $(SINCE),--since $(SINCE))
 redaction-test: ; bash tests/compose/redaction.sh
+# The four must-haves (decision 214): secret scan over all history, clean-copy compose up, eval set,
+# simulator replay, and 300+ sessions in Prometheus. Logs and summary.json go to results/musthaves/.
+# No key, no paid call; about an hour. musthaves-summary only re-reads the logs.
+.PHONY: musthaves musthaves-summary
+musthaves:
+	@mkdir -p results/musthaves
+	bash scripts/secrets_scan.sh > results/musthaves/secrets.log 2>&1 || true
+	bash tests/compose/musthaves.sh > results/musthaves/checks.log 2>&1 || true
+	bash tests/compose/sessions300.sh > results/musthaves/sessions.log 2>&1 || true
+	$(MAKE) musthaves-summary COMMIT=$$(git rev-parse HEAD)
+musthaves-summary: dev-image ; $(DEV) uv run python -m evals.musthaves --commit "$(or $(COMMIT),$(shell git rev-parse HEAD))"
 
 
 # M6: approval and audit SQL against one throwaway Postgres (no host port), removed afterwards.
