@@ -1,6 +1,7 @@
 """The context budget (HANDOFF "Context budget"; decision 114).
 
-Each model call gets at most `total_input` (16,000) tokens. `build_messages` turns the conversation
+Each model call gets at most `total_input` tokens: 150,000 (decision 215), or the 16,000 the older
+recordings were made with. `build_messages` turns the conversation
 log into the messages a model sees, without changing the log itself (hosts still pass results
 through untouched; this is only the core's view):
 
@@ -21,6 +22,11 @@ through untouched; this is only the core's view):
   ID and title. Over budget: earlier turns' results go to IDs and titles, then this turn's results
   to the shortened form, then earlier turns are left out, and only then are this turn's results cut
   to IDs and titles. The default, "titles", is decision 114's view, which the recordings replay.
+- **Full evidence** ("full", decision 215; the single agent's setting with the 150,000-token
+  window). Earlier turns stay exactly as they were first shown, so the prompt only grows at its end
+  for the whole conversation, and the conversation may use everything the instructions and tools
+  leave of `total_input`. Over budget: earlier search results to the shortened form, then the
+  "kept" order.
 
 Tokens are estimated at one per three characters of JSON, deliberately high for English text.
 """
@@ -67,16 +73,24 @@ class Budget:
     default_k: int
     # "titles": decision 114's view (earlier search results as IDs and titles). "kept" (decision
     # 212): earlier search results keep each document's first `trimmed_doc_chars`, and over budget
-    # earlier turns go before this turn's policy text is cut to titles.
+    # earlier turns go before this turn's policy text is cut to titles. "full" (decision 215):
+    # earlier turns stay whole, and the conversation may fill what is left of `total_input`.
     evidence: str = "titles"
     trimmed_doc_chars: int = 1200
 
     @classmethod
-    def from_config(cls, path: Path = LIMITS_FILE) -> Budget:
+    def from_config(
+        cls,
+        path: Path = LIMITS_FILE,
+        *,
+        changes: dict[str, int] | None = None,
+        evidence: str = "titles",
+    ) -> Budget:
+        """`changes`: what the model mode changes in `context_budget` (Settings.context_window)."""
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        cb = data["context_budget"]
+        cb = {**data["context_budget"], **(changes or {})}
         return cls(
-            evidence=str(cb.get("evidence", "titles")),
+            evidence=evidence,
             trimmed_doc_chars=int(cb.get("trimmed_doc_chars", 1200)),
             total_input=int(cb["total_input"]),
             instructions_and_policy=int(cb["instructions_and_policy"]),
@@ -91,6 +105,8 @@ class Budget:
 
     @property
     def conversation(self) -> int:
+        if self.evidence == "full":
+            return self.total_input
         return self.plan_and_state + self.facts + self.recent_turns
 
 
@@ -178,11 +194,13 @@ def build_messages(
                 args = {}
             calls[tc["id"]] = (fn.get("name", ""), args if isinstance(args, dict) else {})
 
-    kept = budget.evidence == "kept"
+    full = budget.evidence == "full"
+    kept = full or budget.evidence == "kept"
     view: list[dict[str, Any]] = []
     briefs: dict[int, str] = {}  # this turn's results, in their short form, for the budget step
     trims: dict[int, str] = {}  # kept: this turn's search results with each document shortened
     old_briefs: dict[int, str] = {}  # kept: earlier turns' search results as IDs and titles
+    old_trims: dict[int, str] = {}  # full: earlier turns' search results with documents shortened
     for i, m in enumerate(log):
         if m.get("role") != "tool":
             view.append(dict(m))
@@ -195,7 +213,10 @@ def build_messages(
             raw_k = args.get("k")
             k = max(1, raw_k if isinstance(raw_k, int) else budget.default_k)
             brief = v.brief_search(docs[:k])
-            if old and kept:
+            if old and full:
+                shown = v.full_search(docs, k)
+                old_trims[i], old_briefs[i] = v.trimmed_search(docs, k), brief
+            elif old and kept:
                 shown = v.trimmed_search(docs, k)
                 old_briefs[i] = brief
             elif old:
@@ -205,7 +226,8 @@ def build_messages(
                 if kept:
                     trims[i] = v.trimmed_search(docs, k)
         else:
-            shown = v.cut(content, budget.old_result_chars if old else budget.tool_result_chars)
+            short = old and not full
+            shown = v.cut(content, budget.old_result_chars if short else budget.tool_result_chars)
             brief = v.cut(content, budget.old_result_chars)
         view.append({**m, "content": shown})
         if not old:
@@ -228,6 +250,7 @@ def build_messages(
                 view[i - offset] = {**view[i - offset], "content": steps[i]}
 
     if kept:
+        shrink(old_trims)  # full only: earlier turns' policy text to each document's first part
         shrink(old_briefs)  # 1. earlier turns' policy text to IDs and titles
         shrink(trims)  # 2. this turn's policy text, oldest first, to each document's first part
     else:
@@ -258,7 +281,8 @@ def build_messages(
 # ---------------------------------------------------------------------------------------------
 #
 # Every multi-agent model call is laid out by `build_prompt` in the hand-off's six sections, each
-# held to its share of `total_input`:
+# held to its share of `total_input` (the table shows the 16,000-token shares; limits.yaml
+# `context_budget_by_mode` has the 150,000-token ones):
 #
 # | Section                   | Share | When too long                                          |
 # | instructions_and_policy   | 3,000 | Fixed: `BudgetExceeded`; never truncated                |
@@ -303,8 +327,11 @@ class ContextBudget:
     tool_schemas: int
 
     @classmethod
-    def from_config(cls, path: Path = LIMITS_FILE) -> ContextBudget:
+    def from_config(
+        cls, path: Path = LIMITS_FILE, *, changes: dict[str, int] | None = None
+    ) -> ContextBudget:
         cb = yaml.safe_load(path.read_text(encoding="utf-8"))["context_budget"]
+        cb = {**cb, **(changes or {})}
         return cls(**{k: int(cb[k]) for k in cls.__dataclass_fields__})
 
     def share(self, section: str) -> int:

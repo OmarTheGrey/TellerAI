@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from teller.core.context import Budget
+from teller.core.context import Budget, ContextBudget
 from teller.core.limits import Limits
 from teller.core.types import ToolCall
 
@@ -35,6 +35,7 @@ class Deps:
     # The multi-agent pattern only (plan 06): its settings (None reads limits.yaml `multi_agent`)
     # and the planner's lessons and exemplars for a request, best match first (M4/M8 supply them).
     multi: MultiConfig | None = None
+    sections: ContextBudget | None = None  # the shares of each call; None reads limits.yaml
     lessons: Callable[[str], list[str]] | None = None
     # M6. The reviewed-document list the gate's context marks documents with (M4's manifest, or
     # the benchmark's documents); None uses the gate's own list when it has one.

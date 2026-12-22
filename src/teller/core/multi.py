@@ -126,7 +126,7 @@ def build_multi(deps: Deps) -> Any:
     single_graph, shared = _build_single(deps)
     _ = single_graph
     cfg = deps.multi or MultiConfig.from_config()
-    budget = ContextBudget.from_config()
+    budget = deps.sections or ContextBudget.from_config()
     notices: dict[str, Any] = deps.prompts["notices"]
     t: dict[str, Any] = notices["multi"]
     limits = replace(deps.limits, spend_per_conversation_usd=cfg.spend_per_conversation_usd)

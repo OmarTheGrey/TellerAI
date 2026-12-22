@@ -35,7 +35,8 @@ SENSITIVE_FIELDS = frozenset(
     {"name", "email", "phone_number", "phone", "date_of_birth", "dob", "address", "user_id"}
 )
 MIN_VALUE = 5  # shorter values ("USD", "1") are too common to mean anything
-_DOC_ID = re.compile(r"\bdoc_[A-Za-z0-9][A-Za-z0-9_\-]*[A-Za-z0-9]")
+# Some IDs carry a part in parentheses or a plus sign: doc_bank_accounts_(general)_017.
+_DOC_ID = re.compile(r"\bdoc_(?:[A-Za-z0-9_+\-]|\([A-Za-z0-9_+\-]+\))*[A-Za-z0-9]")
 _WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
 _DIGIT_RUN = re.compile(r"\+?\d[\d\s().\-]{5,}\d")
 _MARKUP = re.compile(r"</?\s*(instructions|policy)\s*>", re.IGNORECASE)

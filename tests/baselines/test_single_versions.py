@@ -15,16 +15,17 @@ def _session(mode: str):  # type: ignore[no-untyped-def]
     return single_agent_session("p", settings=Settings(model_mode=mode, models={"single": "m"}))
 
 
-def test_live_uses_v007_and_kept_evidence() -> None:
+def test_live_uses_v007_and_the_150k_window() -> None:
     d = _session("live").deps
     assert d.prompts["single"] == load_prompts("v007")["single"]
-    assert d.budget is not None and d.budget.evidence == "kept"
+    assert d.budget is not None and d.budget.evidence == "full"
+    assert d.budget.total_input == 150_000 and d.budget.conversation == 150_000
 
 
 def test_recorded_replays_v001_and_titles() -> None:
     d = _session("recorded").deps
     assert d.prompts["single"] == load_prompts("v001")["single"]
-    assert d.budget is None or d.budget.evidence == "titles"
+    assert d.budget is None or (d.budget.evidence, d.budget.total_input) == ("titles", 16_000)
 
 
 def test_settings_report_the_single_prompt_version() -> None:

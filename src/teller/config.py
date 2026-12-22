@@ -80,6 +80,9 @@ class Settings(BaseModel):
     retrieval: dict[str, Any] = Field(default_factory=dict)
     # The OpenRouter embedding model the dense retrievers use (limits.yaml retrieval).
     embedding_model: str = ""
+    # limits.yaml: what each model mode changes in context_budget and multi_agent (decision 215).
+    context_budget_by_mode: dict[str, dict[str, int]] = Field(default_factory=dict)
+    multi_agent_by_mode: dict[str, dict[str, int]] = Field(default_factory=dict)
     # limits.yaml single_agent: the single agent's prompt and context view by model mode.
     single_agent_modes: dict[str, dict[str, str]] = Field(default_factory=dict)
 
@@ -115,6 +118,8 @@ class Settings(BaseModel):
             "limits": Limits.from_config(limits_path),
             "runtime": limits["tool_runtime"],
             "context_budget": limits["context_budget"],
+            "context_budget_by_mode": limits.get("context_budget_by_mode") or {},
+            "multi_agent_by_mode": limits.get("multi_agent_by_mode") or {},
             "pricing": pricing,
             "openrouter_api_key": get("OPENROUTER_API_KEY") or None,
             "recorded_url": get("TELLER_RECORDED_URL") or "http://api:8000/recorded",
@@ -156,6 +161,14 @@ class Settings(BaseModel):
         212). Recorded runs replay the version the recordings were made with."""
         default = {"prompt_version": "v001", "evidence": "titles"}
         return {**default, **(self.single_agent_modes.get(self.model_mode) or {})}
+
+    def context_window(self) -> dict[str, int]:
+        """The changes to `context_budget` for this model mode (decision 215)."""
+        return dict(self.context_budget_by_mode.get(self.model_mode) or {})
+
+    def multi_sizes(self) -> dict[str, int]:
+        """The changes to `multi_agent` for this model mode (decision 215)."""
+        return dict(self.multi_agent_by_mode.get(self.model_mode) or {})
 
     def model_for(self, role: str) -> str:
         if role not in self.models:

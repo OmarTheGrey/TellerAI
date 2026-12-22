@@ -433,3 +433,55 @@ def test_all_tools_arm_shows_every_visible_tool_within_the_total() -> None:
     assert len(seen["tools"]) == len(tool_schemas()), "every visible tool"
     assert seen["tools"][0]["function"]["name"] == "get_current_time", "the step's tools first"
     assert total(seen["messages"], seen["tools"]) <= CB.total_input
+
+
+# --- decision 215: the live single agent's 150,000-token window ("full" evidence) --------------
+
+
+FULL = replace(BUDGET, evidence="full", total_input=150_000)
+
+
+def test_full_evidence_keeps_earlier_turns_whole() -> None:
+    log = _search_log(6)
+    record = "Record ID: u1\n" + "field: value\n" * 200  # longer than old_result_chars
+    log[4:4] = [
+        {"role": "user", "content": "my date of birth is 05/02/1969"},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "u",
+                    "type": "function",
+                    "function": {"name": "get_user_information_by_id", "arguments": "{}"},
+                }
+            ],
+        },
+        {"role": "tool", "tool_call_id": "u", "content": record},
+        {"role": "assistant", "content": "verified"},
+    ]
+    msgs = build_messages("SYSTEM", log, tool_schemas(), FULL, NOTICES)
+    assert msgs[0]["content"] == "SYSTEM", "nothing was left out"
+    assert [m["content"] for m in msgs if m["role"] == "user"] == [
+        m["content"] for m in log if m["role"] == "user"
+    ]
+    tools = [m["content"] for m in msgs if m["role"] == "tool"]
+    assert record in tools, "an earlier record is not cut"
+    first = next(t for t in tools if "doc_t0_1" in t)
+    assert first.count("word") > 1000, "an earlier policy text is whole"
+
+
+def test_full_evidence_prompt_only_grows_across_turns() -> None:
+    # The provider's prompt cache needs an unchanged prefix, from one turn to the next as well.
+    log = _search_log(3)
+    before = build_messages("SYSTEM", log[:-1], tool_schemas(), FULL, NOTICES)
+    after = build_messages("SYSTEM", log, tool_schemas(), FULL, NOTICES)
+    assert after[: len(before)] == before
+
+
+def test_full_evidence_still_obeys_its_budget() -> None:
+    small = replace(FULL, total_input=12_000)
+    log = _search_log(12)
+    msgs = build_messages("SYSTEM", log, tool_schemas(), small, NOTICES)
+    assert total(msgs, tool_schemas()) <= small.total_input
+    assert msgs[-1]["content"] == "next question"

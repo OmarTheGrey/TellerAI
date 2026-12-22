@@ -6,7 +6,6 @@ run) and the released prompt `prompts/v000/single.md`.
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import Any
 
 from teller.config import Settings
@@ -43,8 +42,7 @@ def single_agent_session(
         policy=policy,
         signer=signer,
     )
-    if cfg["evidence"] != "titles":
-        deps.budget = replace(Budget.from_config(), evidence=cfg["evidence"])
+    deps.budget = Budget.from_config(changes=settings.context_window(), evidence=cfg["evidence"])
     if settings.model_mode == "recorded":
         # A replay reproduces a live run's decisions: the turn-time limit must not trip on a slow
         # machine where the live run didn't (decision 139). The clock only times turns.

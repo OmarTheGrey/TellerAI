@@ -7,10 +7,12 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from teller.config import Settings
 from teller.core.agents.common import MultiConfig
+from teller.core.context import ContextBudget
 from teller.core.deps import Deps
 from teller.core.session import Session
 from teller.gate.policy import AllowAllGate
@@ -31,7 +33,9 @@ def multi_agent_session(
 ) -> Session:
     """`lessons` (M8): the planner's lessons and exemplars for a request (`MemoryProvider`)."""
     settings = settings or Settings()
-    multi = multi or MultiConfig.from_config()
+    # The mode's window (decision 215): the text sizes, whatever version or arm the caller chose.
+    sizes: dict[str, Any] = dict(settings.multi_sizes())
+    multi = replace(multi or MultiConfig.from_config(), **sizes)
     if llm is None:
         from teller.llm import LiteLLMClient
 
@@ -45,6 +49,7 @@ def multi_agent_session(
         policy=policy,
         signer=signer,
         multi=multi,
+        sections=ContextBudget.from_config(changes=settings.context_window()),
         lessons=lessons,
     )
     return Session(deps, checkpointer=checkpointer, pattern="multi")
